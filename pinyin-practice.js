@@ -1,6 +1,10 @@
 import {shuffled} from './data.js';
 
 const toneMarks = ['', '\u0304', '\u0301', '\u030c', '\u0300', ''];
+const baseTones = new Map([
+  ['bú xiè','bù xiè'], ['bú yòng','bù yòng'], ['bú kèqi','bù kèqi'],
+  ['yì diǎnr','yī diǎnr'], ['yígòng','yīgòng'], ['hǎojiǔ bú jiàn','hǎojiǔ bù jiàn']
+]);
 
 function spellPinyin(value) {
   return value.normalize('NFKC').toLowerCase().replace(/u:|v/g, 'ü');
@@ -22,7 +26,7 @@ export function matchesPinyin(answer, expected) {
   const normalized = withoutSeparators(
     spellPinyin(answer).replace(/([a-züê]+)([0-5])/gu, applyNumberedTone)
   );
-  const options = expected === 'yígòng' ? [expected, 'yīgòng'] : expected.split('/');
+  const options = expected.split('/').flatMap(option => baseTones.has(option) ? [option,baseTones.get(option)] : [option]);
   return normalized !== '' && options.some(option => (
     normalized === withoutSeparators(spellPinyin(option))
   ));
@@ -43,6 +47,9 @@ export function createPinyinPractice(root, t) {
   const empty = root.querySelector('#pinyinEmpty');
   const complete = root.querySelector('#pinyinComplete');
   const filters = [...root.querySelectorAll('[data-pinyin-kind]')];
+  const amount = root.querySelector('#pinyinAmount');
+  const score = root.querySelector('#pinyinScore');
+  const review = root.querySelector('#pinyinReview');
 
   let kind = 'all';
   let selection;
@@ -50,20 +57,25 @@ export function createPinyinPractice(root, t) {
   let queue = [];
   let index = 0;
   let result = '';
+  let missed = new Set();
+  const preferenceKey = () => 'hanyu-pinyin-options-v2:' + selection;
+  const sessionKey = () => 'hanyu-pinyin-session-v2:' + [selection,kind,amount.value].join(':');
 
   function save() {
-    HanyuCourse.writeStored(storageKey, {selection, kind, ids:queue.map(word => word.id), index, result, draft:input.value});
+    HanyuCourse.writeStored(preferenceKey(), {kind,amount:amount.value});
+    HanyuCourse.writeStored(sessionKey(), {selection,kind,ids:queue.map(word=>word.id),index,result,draft:input.value,missed:[...missed]});
   }
 
   function restore() {
-    const stored = HanyuCourse.readStored(storageKey);
+    const legacy = amount.value === 'all' ? HanyuCourse.readStored(storageKey) : null;
+    const stored = HanyuCourse.readStored(sessionKey()) || (legacy?.kind === kind ? legacy : null);
     if (!stored || stored.selection !== selection || !Array.isArray(stored.ids) ||
         !['all','characters','words'].includes(stored.kind) || !Number.isInteger(stored.index) ||
         stored.index < 0 || stored.index > stored.ids.length) return false;
     const wordsById = new Map(source.map(word => [word.id, word]));
     if (!stored.ids.every(id => wordsById.has(id))) return false;
-    kind = stored.kind;
     queue = stored.ids.map(id => wordsById.get(id));
+    missed = new Set(Array.isArray(stored.missed) ? stored.missed : []);
     index = stored.index;
     result = ['empty','correct','incorrect','revealed'].includes(stored.result) ? stored.result : '';
     input.value = typeof stored.draft === 'string' ? stored.draft : '';
@@ -78,7 +90,17 @@ export function createPinyinPractice(root, t) {
     activity.hidden = !word;
     empty.hidden = queue.length > 0;
     complete.hidden = queue.length === 0 || Boolean(word);
-    if (!word) return;
+    if (!word) {
+      const errors = queue.filter(item=>missed.has(item.id));
+      score.textContent = t(`С первого раза ${queue.length-errors.length} из ${queue.length}`,
+        `Birinchi urinishda ${queue.length} tadan ${queue.length-errors.length}`);
+      review.replaceChildren(...errors.map(item=>{
+        const line = document.createElement('li');
+        line.textContent = item.hanzi + ' · ' + item.pinyin;
+        return line;
+      }));
+      return;
+    }
 
     position.textContent = `${index + 1} / ${queue.length}`;
     prompt.textContent = word.hanzi;
@@ -112,6 +134,8 @@ export function createPinyinPractice(root, t) {
     });
     const unique = new Map(filtered.map(word => [`${word.hanzi}\0${word.pinyin}`, word]));
     queue = shuffled([...unique.values()]);
+    if (amount.value !== 'all') queue = queue.slice(0,Number(amount.value));
+    missed = new Set();
     index = 0;
     resetAnswer();
   }
@@ -121,9 +145,14 @@ export function createPinyinPractice(root, t) {
       if (kind === button.dataset.pinyinKind) return;
       kind = button.dataset.pinyinKind;
       for (const filter of filters) filter.setAttribute('aria-pressed', String(filter === button));
-      start();
+      if (!restore()) start();
+      else save();
     });
   }
+  amount.addEventListener('change',()=>{
+    if (!restore()) start();
+    else save();
+  });
 
   input.addEventListener('input', () => {
     result = '';
@@ -137,6 +166,7 @@ export function createPinyinPractice(root, t) {
     const answer = input.value.trim();
     if (!answer) result = 'empty';
     else result = matchesPinyin(answer, word.pinyin) ? 'correct' : 'incorrect';
+    if (result === 'incorrect') missed.add(word.id);
 
     renderQuestion();
     save();
@@ -150,6 +180,7 @@ export function createPinyinPractice(root, t) {
     checkAnswer();
   });
   show.addEventListener('click', () => {
+    missed.add(queue[index].id);
     result = 'revealed';
     renderQuestion();
     save();
@@ -172,6 +203,12 @@ export function createPinyinPractice(root, t) {
     if (selection !== newSelection) {
       selection = newSelection;
       source = words.filter(word => word.pinyin.trim());
+      const legacy = HanyuCourse.readStored(storageKey);
+      const options = HanyuCourse.readStored(preferenceKey()) ||
+        (legacy?.selection === selection ? {kind:legacy.kind,amount:'all'} : {});
+      kind = ['characters','words'].includes(options.kind) ? options.kind : 'all';
+      amount.value = ['20','all'].includes(options.amount) ? options.amount : '10';
+      for (const filter of filters) filter.setAttribute('aria-pressed',String(filter.dataset.pinyinKind===kind));
       if (!restore()) start();
     } else {
       renderQuestion();

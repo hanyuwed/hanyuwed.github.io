@@ -139,7 +139,8 @@ function stopAudio() {
 }
 
 function audioUrl(text) {
-  return new URL('audio/' + ES_AUDIO[text] + '.mp3', courseBase).href;
+  const id = Object.hasOwn(ES_AUDIO,text) ? ES_AUDIO[text] : '';
+  return /^[a-f0-9]{20}$/.test(id) ? new URL('audio/' + id + '.mp3', courseBase).href : null;
 }
 
 function speak(text, slow, origin, onStart) {
@@ -151,11 +152,13 @@ function speak(text, slow, origin, onStart) {
 function lessonAudio(unit) {
   const {rules,scene,model,drills} = ES_LESSONS[unit];
   const words = wordsForUnit(unit);
-  return [...new Set([
+  const texts = new Set([
     ...words.map(word => word.es),
     ...rules.flatMap(rule => rule[4]), ...scene.map(line => line[0]), model[0],
     ...drills.map(drill => drill[4])
-  ].map(audioUrl))];
+  ]);
+  const urls = [...texts].map(audioUrl);
+  return {files:[...new Set(urls.filter(Boolean))],incomplete:urls.includes(null)};
 }
 
 function downloadControls(unit) {
@@ -164,12 +167,15 @@ function downloadControls(unit) {
     downloading.has(unit) ? t('Загружается…','Yuklanmoqda…') :
     downloadErrors.has(unit) ? t('Продолжить загрузку аудио','Audioni yuklashni davom ettirish') :
     t('Скачать звук урока','Dars audiosini yuklash');
-  const total = lessonAudio(unit).length;
+  const {files,incomplete} = lessonAudio(unit);
+  const total = files.length;
   const count = downloading.get(unit);
-  const megabytes = lessonAudio(unit).reduce((total,url) => total + ES_AUDIO_BYTES[url.split('/').pop().slice(0,-4)],0) / 1e6;
+  const sizes = files.map(url => ES_AUDIO_BYTES[url.split('/').pop().slice(0,-4)]);
+  const megabytes = sizes.every(Number.isFinite) ? sizes.reduce((sum,size) => sum + size,0) / 1e6 : null;
   const detail = count === undefined ? '' : count + ' / ' + total;
   return button(label,'download',unit,'btn',downloaded.has(unit) || downloading.has(unit) ? 'disabled' : '') +
-    '<p class="meta" role="status">' + (detail || megabytes.toFixed(2) + ' MB') + '</p>';
+    '<p class="meta" role="status">' + (detail || (megabytes === null ? total + ' MP3' : megabytes.toFixed(2) + ' MB')) +
+    (incomplete ? ' · ' + t('Часть записей пока недоступна','Ayrim yozuvlar hali mavjud emas') : '') + '</p>';
 }
 
 function refreshDownload(unit) {
@@ -184,7 +190,7 @@ async function downloadAudio(unit) {
   refreshDownload(unit);
   try {
     const cache = await caches.open(audioCache);
-    const files = lessonAudio(unit);
+    const {files,incomplete} = lessonAudio(unit);
     for (let i=0;i<files.length;i+=4) {
       const results = await Promise.allSettled(files.slice(i,i+4).map(async url => {
         if (await cache.match(url)) return;
@@ -198,7 +204,8 @@ async function downloadAudio(unit) {
       refreshDownload(unit);
       if (results.some(result => result.status === 'rejected')) throw new Error('Audio download interrupted');
     }
-    downloaded.add(unit);
+    if (incomplete) downloadErrors.add(unit);
+    else downloaded.add(unit);
   } catch {
     downloadErrors.add(unit);
   } finally {
@@ -213,7 +220,8 @@ async function restoreDownloads() {
     const cache = await caches.open(audioCache);
     const paths = new Set((await cache.keys()).map(request => request.url));
     for (const {id} of ES_UNITS) {
-      if (lessonAudio(id).every(url => paths.has(url))) downloaded.add(id);
+      const {files,incomplete} = lessonAudio(id);
+      if (!incomplete && files.length && files.every(url => paths.has(url))) downloaded.add(id);
     }
     refreshDownload(practiceUnit);
   } catch {}
@@ -256,7 +264,7 @@ function renderTopics() {
   const disabled = !chosen.size ? 'disabled' : '';
   return '<section><div class="tile-grid">' + list + '</div><div class="selection actions">' +
     btn('Перемешать и повторять','Aralashtirib takrorlash','shuffle','','primary',disabled) +
-    btn('Тест по юниту','Dars bo‘yicha test','route','practice') + '</div></section>';
+    btn('Тест по юниту','Dars bo‘yicha test','unit-practice') + '</div></section>';
 }
 
 function restoreDeck() {
@@ -518,8 +526,8 @@ function renderQuestion() {
     '<input id="answer" lang="' + q.language + '" type="' + (choices ? 'hidden' : 'text') + '" autocomplete="off" autocapitalize="off" spellcheck="false" value="' +
     esc(a.text) + '"' + (locked?' readonly':'') + '>' + keys + '<p id="feedback" role="status" data-tone="' + tone + '">' + esc(feedback) + '</p>' +
     (a.assisted ? '<p>' + q.accepted.map(s=>q.language === 'es' ? es(s) : esc(s)).join(' · ') + '</p>' : '') +
-    ((a.solved || a.assisted) && q.model && Object.hasOwn(ES_AUDIO,q.model) ?
-      '<div class="audio-answer">' + es(q.model) + ' ' + player(q.model,true) + '</div>' : '') +
+    ((a.solved || a.assisted) && q.model ?
+      '<div class="audio-answer">' + es(q.model) + (audioUrl(q.model) ? ' ' + player(q.model,true) : '') + '</div>' : '') +
     '<div class="actions">' + (locked ? '' : btn('Проверить','Tekshirish','check','','primary',needsAudio?'disabled':'') +
     btn('Показать образец','Namunani ko‘rsatish','answer')) +
     btn('Назад','Oldingi','question-move','-1','btn',session.index ? '' : 'disabled') +
@@ -662,6 +670,12 @@ document.addEventListener('click',event => {
     return;
   }
   if (action === 'route') { go(value); return; }
+  if (action === 'unit-practice') {
+    if (!session && chosen.size === 1) practiceUnit = [...chosen][0];
+    go('practice');
+    if (!session && chosen.size > 1) $('practice-unit')?.focus();
+    return;
+  }
   if (action === 'unit') {
     const unit = Number(value);
     if (chosen.has(unit)) chosen.delete(unit);

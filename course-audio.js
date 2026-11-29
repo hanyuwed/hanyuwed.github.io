@@ -173,11 +173,17 @@ const HanyuPlayback = (() => {
     audio.addEventListener('error', () => { if (currentMedia() && audio.error) fail(active); });
     replay.onclick = speak;
     silence.onclick = () => { stopSpeech(); setStatus('paused'); };
-    close.onclick = () => {
+    function closePlayer() {
       const origin = active?.origin;
       stop();
       if (origin?.isConnected) origin.focus({preventScroll:true});
-    };
+    }
+    close.onclick = closePlayer;
+    document.addEventListener('keydown',event=>{
+      if(event.key !== 'Escape' || event.defaultPrevented || panel.hidden) return;
+      event.preventDefault();
+      closePlayer();
+    });
     window.addEventListener('pagehide',stop);
 
     function play({src,slow,onStart,fallback,origin=document.activeElement}) {
@@ -187,6 +193,7 @@ const HanyuPlayback = (() => {
       const item = {src:src && new URL(src,document.baseURI).href,onStart,fallback,origin,started:false};
       active = item;
       panel.hidden = false;
+      if(origin?.matches(':focus-visible')) speed.field.querySelector('select').focus();
       audio.hidden = !item.src;
       speechControls.hidden = true;
       if (item.src && audio.src !== item.src) audio.src = item.src;

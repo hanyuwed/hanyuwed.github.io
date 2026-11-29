@@ -15,8 +15,8 @@
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./courses.css">
   <link rel="stylesheet" href="./ui.css">
-  <script src="./course-common.js" defer></script>
-  <script src="./courses.js" defer></script>
+  <script src="./course-common.js?v=2" defer></script>
+  <script src="./courses.js?v=2" defer></script>
 
   <meta property="og:type" content="website">
   <meta property="og:title" content="hanyuwed — Выбери язык">
@@ -29,8 +29,8 @@
     <header>
       <a class="brand" href="./"><span class="seal" aria-hidden="true">学</span><span>HanyuWed</span></a>
       <div id="interface-language" class="language-switch" role="group" aria-label="Язык интерфейса">
-        <button type="button" lang="ru" data-language="ru" aria-label="Русский" aria-pressed="true">RU</button>
-        <button type="button" lang="uz" data-language="uz" aria-label="O‘zbekcha" aria-pressed="false">UZ</button>
+        <button type="button" lang="ru" data-language="ru" aria-label="RU — Русский" aria-pressed="true">RU</button>
+        <button type="button" lang="uz" data-language="uz" aria-label="UZ — O‘zbekcha" aria-pressed="false">UZ</button>
       </div>
     </header>
     <main>
@@ -91,6 +91,15 @@
           </a>
         </li>
       </ul>
+      <details class="course-feedback">
+        <summary data-uz="Natijalar zaxira nusxasi">Резервная копия прогресса</summary>
+        <p data-uz="Nusxa shu brauzerdagi natijalarni saqlaydi. Tiklash mos yozuvlarni almashtiradi.">Копия сохраняет прогресс из этого браузера. При восстановлении совпадающие записи будут заменены.</p>
+        <button type="button" class="btn" id="export-progress" data-uz="Nusxani saqlash">Сохранить копию</button>
+        <label><span data-uz="Nusxadan tiklash">Восстановить из копии</span>
+          <input id="import-progress" type="file" accept=".json,application/json">
+        </label>
+        <p id="backup-status" role="status"></p>
+      </details>
       <footer class="course-feedback">
         <p data-uz="Taklifing bormi yoki muammoga duch keldingmi?">Есть идея или возникла проблема?</p>
         <a href="https://t.me/raiiis070" data-uz="Telegramda yoz · @raiiis070">Напиши в Telegram · @raiiis070</a>

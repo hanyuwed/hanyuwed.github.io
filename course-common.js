@@ -53,57 +53,69 @@ const HanyuCourse = (() => {
   }
 
   function initOfflineAudio(container, paths, siteBase) {
-    if (!container || !paths.length || !('caches' in window) || !('serviceWorker' in navigator)) return;
+    if (!container || !('caches' in window) || !('serviceWorker' in navigator)) return;
     const button = container.querySelector('button');
     const status = container.querySelector('[role="status"]');
-    const urls = [...new Set(paths.map(path => new URL(path, location.href).href))];
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = button.className;
+    button.after(cancel);
+    const toUrls = items => [...new Set(items.map(path => new URL(path,location.href).href))];
+    let urls = toUrls(paths);
     const cacheName = 'hanyuwed-media:' + siteBase.pathname;
-    let count = 0;
-    let running = false;
+    let available = new Set();
+    let download = null;
     let error = false;
 
     function render() {
       const t = (ru, uz) => document.documentElement.lang === 'uz' ? uz : ru;
-      button.disabled = running || count === urls.length || !navigator.serviceWorker.controller;
-      button.textContent = count === urls.length ? t('Аудио сохранено', 'Audio saqlandi') : running ?
+      const count = urls.filter(url=>available.has(url)).length;
+      container.hidden = !urls.length;
+      button.disabled = !!download || count === urls.length || !navigator.serviceWorker.controller;
+      cancel.hidden = !download;
+      cancel.textContent = t('Остановить загрузку','Yuklashni to‘xtatish');
+      button.textContent = count === urls.length ? t('Аудио сохранено', 'Audio saqlandi') : download ?
         t('Загрузка аудио…', 'Audio yuklanmoqda…') : t('Скачать аудио для офлайн-занятий', 'Oflayn mashqlar uchun audio yuklash');
       status.textContent = error ? t(`Сохранено ${count} из ${urls.length}. Нажми кнопку, чтобы продолжить.`,
         `${urls.length} tadan ${count} tasi saqlandi. Davom etish uchun tugmani bos.`) : `${count} / ${urls.length}`;
     }
 
     async function readCount(cache) {
-      const available = new Set((await cache.keys()).map(request => request.url));
-      count = urls.filter(url => available.has(url)).length;
+      available = new Set((await cache.keys()).map(request => request.url));
     }
 
+    cancel.onclick = () => download?.abort();
     button.addEventListener('click', async () => {
-      if (running || !navigator.serviceWorker.controller) return;
-      running = true;
+      if (download || !navigator.serviceWorker.controller) return;
+      download = new AbortController();
+      const {signal} = download;
+      const requested = urls;
       error = false;
       render();
       try {
         const cache = await caches.open(cacheName);
         await readCount(cache);
-        const available = new Set((await cache.keys()).map(request => request.url));
-        const missing = urls.filter(url => !available.has(url));
+        const missing = requested.filter(url => !available.has(url));
         for (let index = 0; index < missing.length; index += 5) {
+          if (signal.aborted) break;
           const batch = await Promise.allSettled(missing.slice(index,index+5).map(async url => {
-            const response = await fetch(url);
-            if (response.status !== 200) throw new Error('Audio download failed');
+            const response = await fetch(url,{signal});
+            if (response.status !== 200 || !response.headers.get('Content-Type')?.startsWith('audio/')) throw new Error('Audio download failed');
             if (!await cache.match(url)) await cache.put(url,response);
+            available.add(url);
           }));
-          count += batch.filter(item => item.status === 'fulfilled').length;
           render();
           if (batch.some(item => item.status === 'rejected')) throw new Error('Audio download incomplete');
         }
-      } catch { error = true; }
-      finally { running = false; render(); }
+      } catch { error = !signal.aborted; }
+      finally { download = null; render(); }
     });
     container.hidden = false;
     render();
     caches.open(cacheName).then(readCount).then(render).catch(() => { error = true; render(); });
     new MutationObserver(render).observe(document.documentElement, {attributeFilter:['lang']});
     navigator.serviceWorker.addEventListener('controllerchange', render);
+    return {setPaths(items) { urls=toUrls(items); error=false; render(); }};
   }
 
   return Object.freeze({languageKey, labels, readLanguage, readStored, writeStored, normalizeSearch, rankedDictionary, initOfflineAudio, keepHeaderOnEntry});

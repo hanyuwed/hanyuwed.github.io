@@ -2,7 +2,7 @@
 export function createPronunciationPlayer({audio,panel,wordLabel,status,close,translate}) {
   const speed=HanyuPlayback.addSpeedControl(audio);
   audio.after(speed.field);
-  let request=0, active=false;
+  let request=0, active=false, opener;
   const say=(text,state)=>{status.textContent=text;status.dataset.state=state;};
   const mediaError=()=>{
     if(!active||audio.error?.code===1)return;
@@ -14,9 +14,11 @@ export function createPronunciationPlayer({audio,panel,wordLabel,status,close,tr
   audio.addEventListener('pause',()=>{if(active&&audio.paused&&!audio.ended&&audio.currentTime>0)say(translate('Пауза · ▶ — продолжить', 'To‘xtatib turildi · davom ettirish uchun ▶ tugmasini bos'),'paused');});
   audio.addEventListener('error',mediaError);
   function stop(){request++;active=false;audio.pause();panel.hidden=true;}
-  function play(word){
+  function play(word,origin=document.activeElement){
     const ownRequest=++request;active=false;audio.pause();active=true;
     panel.hidden=false;wordLabel.textContent=`${word.hanzi} · ${word.pinyin}`;
+    opener=origin;
+    if(opener?.matches(':focus-visible')) speed.field.querySelector('select').focus();
     say(translate('Загружается запись…', 'Yozuv yuklanyapti…'),'loading');
     const src=new URL(`./audio/${word.id}.mp3`,import.meta.url).href;
     if(audio.getAttribute('src')!==src)audio.setAttribute('src',src);
@@ -37,6 +39,15 @@ export function createPronunciationPlayer({audio,panel,wordLabel,status,close,tr
       else mediaError();
     }
   }
-  close.onclick=stop;
+  function dismiss(){
+    stop();
+    if(opener?.isConnected) opener.focus({preventScroll:true});
+  }
+  close.onclick=dismiss;
+  document.addEventListener('keydown',event=>{
+    if(event.key !== 'Escape' || event.defaultPrevented || panel.hidden) return;
+    event.preventDefault();
+    dismiss();
+  });
   return {play,stop};
 }

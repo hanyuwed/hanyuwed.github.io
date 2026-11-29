@@ -1,5 +1,5 @@
-import {entries, units} from './data.js';
-import {contextTasks, evaluate, forSearch, numberTasks, spellingTask} from './answers.js?v=2';
+import {entries, units} from './data.js?v=2';
+import {contextTasks, evaluate, forSearch, numberTasks, spellingTask} from './answers.js?v=3';
 import {KO_AUDIO} from './audio-index.js';
 
 const $ = id => document.getElementById(id);
@@ -92,10 +92,10 @@ function stopAudio() {
 function koreanVoice() {
   return window.speechSynthesis?.getVoices().find(item => /^ko(?:[-_]|$)/i.test(item.lang));
 }
-function speak(ko, origin) {
+function speak(ko, origin, onStart) {
   const path = KO_AUDIO[ko.trim()];
   pronunciation.play({
-    src:path && new URL(path,import.meta.url).href, origin,
+    src:path && new URL(path,import.meta.url).href, origin, onStart,
     fallback:() => {
       const voice = koreanVoice();
       return voice && window.SpeechSynthesisUtterance ? {text:ko,voice} : null;
@@ -308,17 +308,17 @@ let compositionJustEnded = false;
 function currentTask() {
   return practice?.queue[practice.index];
 }
-function practiceTasks() {
+function practiceTasks(locale = language) {
   const mode = $('practice-mode').value;
   const words = chosen();
   if (mode === 'context') return contextTasks(selected);
-  if (mode === 'numbers') return numberTasks(words, language, $('number-kind').value, entries);
+  if (mode === 'numbers') return numberTasks(words, locale, $('number-kind').value, entries);
   const type = mode === 'meaning' ? practiceDirection === 'translation' ? 'translation' :
     $('practice-strict').checked ? 'spelling' : 'meaning' : mode;
-  return words.map(word => spellingTask(word, language, type));
+  return words.map(word => spellingTask(word, locale, type));
 }
 function taskKey(task) {
-  return task.contextual ? task.prompt : `${task.word.id}:${task.type}`;
+  return task.contextual ? task.id : `${task.word.id}:${task.type}`;
 }
 function setupKey() {
   const mode = $('practice-mode').value;
@@ -333,7 +333,7 @@ function persistPractice() {
     controls:practiceControls.map(id => $(id).value),
     direction:practiceDirection,
     strict:$('practice-strict').checked,
-    locale:language,
+    locale:practice.locale,
     queue:practice.queue.map(taskKey),
     index:practice.index,
     outcomes:practice.report.map(item => item.outcome),
@@ -341,6 +341,7 @@ function persistPractice() {
     result:practice.result,
     hadMistake:practice.hadMistake,
     completed:practice.completed,
+    heard:practice.heard === true,
     draft:$('answer').value
   });
   save(practiceKey,record);
@@ -357,19 +358,23 @@ function restorePractice(session = json(practiceKey)) {
   if (legacyStrict) $('practice-mode').value = 'meaning';
   $('practice-strict').checked = legacyStrict || session.strict === true;
   practiceDirection = !legacyStrict && session.direction === 'translation' ? 'translation' : 'hangul';
-  const tasks = new Map(practiceTasks().map(task => [taskKey(task), task]));
+  const locale = ['ru','uz'].includes(session.locale) ? session.locale : language;
+  const tasks = new Map();
+  for (const task of practiceTasks(locale)) {
+    tasks.set(taskKey(task),task);
+    if (task.legacyPrompt) tasks.set(task.legacyPrompt,task);
+  }
   const queue = session.queue.map(key => tasks.get(key));
   const completed = session.completed === true && session.index < queue.length;
   if (queue.some(task => !task) || session.outcomes.length !== session.index + Number(completed) ||
-      session.outcomes.some(outcome => !['first','fixed','shown'].includes(outcome))) return;
-  const staleTranslation = session.locale !== language && queue[session.index]?.reverse && !completed;
+      session.outcomes.some(outcome => !['first','fixed','shown','skipped'].includes(outcome))) return;
   practice = {
-    queue,index:session.index,completed,
+    queue,index:session.index,completed,locale,heard:session.heard===true,
     report:session.outcomes.map((outcome,index) => ({task:queue[index],outcome,answer:session.answers?.[index] || ''})),
-    result:!staleTranslation && (session.result === 'context' || Object.hasOwn(feedbackMessages,session.result)) ? session.result : '',
-    hadMistake:!staleTranslation && session.hadMistake === true
+    result:session.result === 'context' || Object.hasOwn(feedbackMessages,session.result) ? session.result : '',
+    hadMistake:session.hadMistake === true
   };
-  $('answer').value = !staleTranslation && typeof session.draft === 'string' ? session.draft : '';
+  $('answer').value = typeof session.draft === 'string' ? session.draft : '';
   persistPractice();
 }
 function loadPracticeSetup() {
@@ -379,12 +384,12 @@ function loadPracticeSetup() {
   restorePractice(json(setupKey()));
   if (!practice) persistPractice();
 }
-function newPractice(queue) {
+function newPractice(queue, locale = language) {
   if (!queue) {
     queue = randomOrder(practiceTasks());
     if ($('practice-limit').value !== 'all') queue = queue.slice(0, Number($('practice-limit').value));
   }
-  practice = {queue, index:0, report:[], result:'', hadMistake:false, completed:false};
+  practice = {queue,locale,index:0,report:[],result:'',hadMistake:false,completed:false,heard:false};
   $('answer').value = '';
   persistPractice();
 }
@@ -405,7 +410,7 @@ function renderPractice() {
   show('practice-directions', mode === 'meaning');
   show('practice-strict-option', mode === 'meaning' && practiceDirection === 'hangul');
   show('number-options', mode === 'numbers' && !$('number-kind').options[0].disabled);
-  show('question', Boolean(task) && voiceAvailable);
+  show('question', Boolean(task));
   show('practice-end', !task && (practice?.queue.length ?? 0) > 0 && voiceAvailable);
   const notice = !voiceAvailable
     ? t('Для диктанта нужен корейский голос устройства. Выбери письменное упражнение или включи корейский голос.',
@@ -416,11 +421,11 @@ function renderPractice() {
   show('practice-notice', Boolean(notice));
   text('practice-notice', notice);
   if (!practice) return;
-  if (!task || !voiceAvailable) {
+  if (!task) {
     const n = outcome => practice.report.filter(item => item.outcome === outcome).length;
     text('practice-score', t(
-      `С первой попытки ${n('first')} · Исправлено ${n('fixed')} · Ответ показан ${n('shown')}`,
-      `Birinchi urinishda ${n('first')} · Tuzatildi ${n('fixed')} · Javob ko‘rsatildi ${n('shown')}`));
+      `С первой попытки ${n('first')} · Исправлено ${n('fixed')} · Ответ показан ${n('shown')} · Пропущено ${n('skipped')}`,
+      `Birinchi urinishda ${n('first')} · Tuzatildi ${n('fixed')} · Javob ko‘rsatildi ${n('shown')} · O‘tkazildi ${n('skipped')}`));
     $('retry-practice').disabled = practice.report.every(item => item.outcome === 'first');
     const review = practice.report.filter(item=>item.outcome!=='first').map(({task,answer}) => {
       const line = node('li','','');
@@ -435,7 +440,8 @@ function renderPractice() {
     return;
   }
   const [ru,uz] = task.reverse
-    ? ['Напиши перевод по-русски.', 'Tarjimani o‘zbekcha yoz.']
+    ? practice.locale === 'ru' ? ['Напиши перевод по-русски.','Tarjimani ruscha yoz.'] :
+      ['Напиши перевод по-узбекски.','Tarjimani o‘zbekcha yoz.']
     : instructions[task.type];
   text('question-unit', nameFor(task.word.unit));
   text('question-count', positionFor(practice.index, practice.queue.length));
@@ -444,7 +450,7 @@ function renderPractice() {
   $('prompt').lang = task.reverse || task.contextual ? 'ko' : language;
   show('prompt', Boolean(task.prompt));
   show('listen-question', Boolean(task.audio));
-  $('answer').lang = task.reverse ? language : 'ko';
+  $('answer').lang = task.reverse ? practice.locale : 'ko';
   show('practice-keyboard',!task.reverse);
   text('answer-label', task.instruction?.[language] ?? t(ru,uz));
   $('answer').readOnly = practice.completed;
@@ -456,9 +462,11 @@ function renderPractice() {
   $('feedback').dataset.tone = result === 'shown' ? 'shown' : practice.completed ? 'good' : result ? 'bad' : '';
   const showSolution = ['shown','meaning-spacing'].includes(result);
   text('solution', showSolution ? task.accepted.slice(0, 4).join(' · ') : '');
-  $('solution').lang = task.reverse ? language : 'ko';
+  $('solution').lang = task.reverse ? practice.locale : 'ko';
   show('solution', showSolution);
   show('check', !practice.completed);
+  $('check').disabled = mode === 'dictation' && !practice.heard;
+  show('skip-question',mode === 'dictation' && !practice.completed);
   show('show', !practice.completed);
   show('next-question', practice.completed);
 }
@@ -474,6 +482,7 @@ function finishAnswer(outcome) {
 function checkAnswer() {
   const task = currentTask();
   if (!task || practice.completed || composing || compositionJustEnded) return;
+  if ($('practice-mode').value === 'dictation' && !practice.heard) return;
   const result = evaluate(task, $('answer').value);
   practice.result = result;
   if (result === 'correct') {
@@ -556,7 +565,7 @@ for (const button of navigation) button.onclick = () => {
 function changeLanguage(next) {
   if (next === language) return;
   language = next;
-  if (practice) {
+  if (practice && !practice.queue.some(task=>task.reverse)) {
     const mode = $('practice-mode').value;
     const localizeTask = task => {
       if (mode === 'numbers') return numberTasks([task.word], language, task.type, entries)[0];
@@ -564,11 +573,7 @@ function changeLanguage(next) {
     };
     practice.queue = practice.queue.map(localizeTask);
     practice.report = practice.report.map(item => ({...item, task:localizeTask(item.task)}));
-    if (!practice.completed && currentTask()?.reverse) {
-      $('answer').value = '';
-      practice.result = '';
-      practice.hadMistake = false;
-    }
+    practice.locale = language;
     persistPractice();
   }
   localize();
@@ -670,7 +675,21 @@ $('answer').addEventListener('input', () => {
   persistPractice();
   renderPractice();
 });
-$('listen-question').onclick = event => speak(currentTask().audio,event.currentTarget);
+$('listen-question').onclick = event => {
+  const task = currentTask();
+  if (!task?.audio) return;
+  speak(task.audio,event.currentTarget,()=>{
+    if (task!==currentTask()) return;
+    practice.heard = true;
+    persistPractice();
+    renderPractice();
+  });
+};
+$('skip-question').onclick = () => {
+  if (!practice || practice.completed) return;
+  stopAudio();
+  finishAnswer('skipped');
+};
 $('show').onclick = () => {
   if (practice.completed) return;
   practice.result = 'shown';
@@ -681,7 +700,7 @@ $('next-question').onclick = () => {
   stopAudio();
   practice.index++;
   practice.result = '';
-  practice.hadMistake = practice.completed = false;
+  practice.hadMistake = practice.completed = practice.heard = false;
   $('answer').value = '';
   persistPractice();
   renderPractice();
@@ -690,7 +709,7 @@ $('next-question').onclick = () => {
 $('restart-practice').onclick = restartPractice;
 $('retry-practice').onclick = () => {
   const queue = practice.report.filter(item => item.outcome !== 'first').map(item => item.task);
-  newPractice(queue);
+  newPractice(queue,practice.locale);
   renderPractice();
   $('answer').focus();
 };

@@ -30,8 +30,8 @@
       </a>
       <div class="header-tools">
         <div class="language-switch" role="group" id="language-switch" aria-label="Язык обучения">
-          <button type="button" data-lang="ru" lang="ru" aria-label="Русский">RU</button>
-          <button type="button" data-lang="uz" lang="uz" aria-label="O‘zbekcha">UZ</button>
+          <button type="button" data-lang="ru" lang="ru" aria-label="RU — Русский">RU</button>
+          <button type="button" data-lang="uz" lang="uz" aria-label="UZ — O‘zbekcha">UZ</button>
         </div>
         <button id="help" type="button" class="icon" data-action="help" aria-label="Как пользоваться">?</button>
       </div>
@@ -39,7 +39,7 @@
     <main>
       <a href="../" id="course-picker" class="text-button course-picker">Выбрать язык</a>
       <div class="intro">
-        <h1 id="page-title">Уроки</h1>
+        <h1 id="page-title" tabindex="-1">Уроки</h1>
         <p id="page-subtitle">Можно повторять одну тему или смешать несколько.</p>
       </div>
       <nav id="nav" class="tabs" aria-label="Разделы"></nav>
@@ -48,12 +48,12 @@
     <footer><div id="offline-audio" hidden><button type="button" class="secondary"></button><p role="status"></p></div><span>HanyuWed</span><p id="footer-detail"></p></footer>
   </div>
   <dialog id="help-dialog" aria-labelledby="help-title"></dialog>
-  <script src="../course-common.js" defer></script>
-  <script src="../course-audio.js" defer></script>
+  <script src="../course-common.js?v=2" defer></script>
+  <script src="../course-audio.js?v=2" defer></script>
   <script src="course-data.js" defer></script>
-  <script src="grammar.js?v=2" defer></script>
+  <script src="grammar.js?v=3" defer></script>
   <script src="answers.js" defer></script>
   <script src="audio-index.js" defer></script>
-  <script src="app.js?v=4" defer></script>
+  <script src="app.js?v=5" defer></script>
 </body>
 </html>

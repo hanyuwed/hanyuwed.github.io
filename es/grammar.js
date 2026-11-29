@@ -40,7 +40,7 @@ const ES_LESSONS = [
       ['«Он идёт на почту».','“U pochtaga boradi.”','Va ___ correos.','a','Va a correos.','A указывает направление.','A yo‘nalishni bildiradi.'],
       ['Сообщи, что на столе есть книга.','Stol ustida kitob borligini ayting.','___ un libro en la mesa.','hay','Hay un libro en la mesa.','Hay вводит новый предмет.','Hay narsaning borligini bildiradi.','','hay|está|tiene'],
       ['Укажи, где лежит эта книга.','Ma’lum kitob qayerdaligini ayting.','El libro ___ en la mesa.','está','El libro está en la mesa.','Estar указывает местонахождение.','Estar joylashuvni bildiradi.'],
-      ['Направь друга на почту: «Почта рядом с банком». Впиши предлог после al lado.','Do‘stingizga yo‘l ko‘rsating: “Pochta bank yonida.” Al lado dan keyin predlogni yozing.','Correos está al lado ___ banco.','del','Correos está al lado del banco.','Al lado de обозначает соседство. Перед el форму de сокращаем до del.','Al lado de yaqin joylashuvni bildiradi. De + el qisqarib del bo‘ladi.']
+      ['Направь друга на почту: «Почта рядом с банком». Впиши предлог после al lado.','Do‘stingizga yo‘l ko‘rsating: “Pochta bank yonida.” Al lado dan keyin predlogni yozing.','Correos está al lado ___ banco.','del','Correos está al lado del banco.','В выражении al lado de предлог сливается с определённым артиклем мужского рода.','Al lado de birikmasida predlog erkak jinsidagi aniq artikl bilan qo‘shiladi.']
     ]
   },
   {

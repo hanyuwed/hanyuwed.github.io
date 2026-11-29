@@ -87,7 +87,8 @@ let wordQuery = '';
 let dictFilter = 'all';
 const defaultSettings = {direction:'to-fr', amount:'10', verb:'all', person:'all', form:'verb', pastAux:'all', pastForm:'full'};
 const cardsKey = PREFIX + 'cards:v1';
-const practiceKey = forMode => PREFIX + 'practice:v1:' + forMode;
+let scopedVerb = '';
+const practiceKey = forMode => PREFIX + 'practice:v1:' + forMode + (scopedVerb ? ':' + encodeURIComponent(scopedVerb) : '');
 let settings = {...defaultSettings};
 let voices = [];
 const pronunciation = HanyuPlayback.createPlayer();
@@ -182,10 +183,10 @@ const speechText = text => variants(text)[0].replaceAll('…','').trim();
 const recordingFor = text => typeof FR_AUDIO === 'object' ? FR_AUDIO[speechText(text)] : undefined;
 const hasFrenchVoice = () => voices.length && 'SpeechSynthesisUtterance' in window;
 
-function say(text, origin) {
+function say(text, origin, onStart) {
   updateVoices();
   pronunciation.play({
-    src:recordingFor(text), origin,
+    src:recordingFor(text), origin, onStart,
     fallback:() => hasFrenchVoice() ? {
       text:speechText(text), voice:voices.find(voice=>voice.lang==='fr-FR') || voices[0]
     } : null
@@ -299,7 +300,7 @@ function cardsPage() {
     actionButton(hardOnly ? t('Все карточки','Barcha kartochkalar') : t('Трудные','Qiyinlar') + ' · ' + hardCount,
       'hard','secondary','aria-pressed="' + hardOnly + '"') +
     actionButton((toFrench ? lang.toUpperCase() + ' → FR' : 'FR → ' + lang.toUpperCase()),'card-direction','secondary',
-      'aria-label="' + esc(t('Сменить направление','Yo‘nalishni almashtirish')) + '"') +
+      'title="' + esc(t('Сменить направление','Yo‘nalishni almashtirish')) + '"') +
     actionButton(t('Перемешать','Aralashtirish'),'shuffle','text-button') + '</div>';
   const backButton = actionButton(t('Назад','Oldingi'),'previous-card','secondary',index===0 ? 'disabled' : '');
   if (!entry) return '<section class="study stack">' + controls +
@@ -496,14 +497,15 @@ function restorePosition(saved, length, fallbackIndex = 0) {
       feedback:Object.hasOwn(MESSAGES,reply.feedback) ? reply.feedback : null,
       attempts:Number.isSafeInteger(reply.attempts) && reply.attempts>0 ? reply.attempts : 0,
       firstCorrect:reply.firstCorrect===true,correct:reply.correct===true,shown:reply.shown===true,
-      hintUsed:reply.hintUsed===true
+      hintUsed:reply.hintUsed===true,heard:reply.heard===true
     };
   }) : [];
   return {index,replies};
 }
 
 function restorePractice() {
-  const saved = storage.read(practiceKey(mode),null);
+  const legacy = scopedVerb ? storage.read(PREFIX + 'practice:v1:' + mode,null) : null;
+  const saved = storage.read(practiceKey(mode),null) || (legacy?.settings?.verb===scopedVerb ? legacy : null);
   const options = {
     direction:['to-fr','from-fr'], amount:['10','20','all'],
     verb:['all',...(mode==='past'?COURSE.past:COURSE.present).map(entry => entry.verb)],
@@ -512,6 +514,10 @@ function restorePractice() {
   settings = {...defaultSettings};
   for (const [key,values] of Object.entries(options)) {
     if (values.includes(saved?.settings?.[key])) settings[key] = saved.settings[key];
+  }
+  if (scopedVerb) {
+    settings.verb = scopedVerb;
+    settings.pastAux = 'all';
   }
   practice = null;
   const run = saved?.run;
@@ -548,7 +554,8 @@ function practiceStart(items) {
 }
 
 function selectField(name,title,options) {
-  return '<label class="field"><span>' + esc(title) + '</span><select name="' + name + '" data-setting="' + name + '">' +
+  return '<label class="field"><span>' + esc(title) + '</span><select name="' + name + '" data-setting="' + name + '"' +
+    (scopedVerb && ['verb','pastAux'].includes(name) ? ' disabled' : '') + '>' +
     options.map(([value,label])=>'<option value="' + esc(value) + '"' + (settings[name]===value?' selected':'') + '>' +
       esc(label) + '</option>').join('') + '</select></label>';
 }
@@ -666,7 +673,8 @@ function questionPage() {
     '<p id="instruction">'+esc(tr(item.label))+'</p>'+(item.title?'<p class="prompt"'+(item.promptFr||!item.entry?' lang="fr"':'')+'>'+
       esc(item.title)+'</p>':'')+
     (item.hint?'<p class="detail" id="question-context">'+esc(tr(item.hint))+'</p>':'')+
-    (item.clip?'<div>'+sound(item.clip)+'</div>':'')+detail+
+    (item.clip ? '<div>' + actionButton(t('Прослушать','Tinglash'),'dictation-audio','secondary',
+      'data-text="' + esc(item.clip) + '"') + '</div>' : '')+detail+
     '<form id="answer-form" class="answer-form" novalidate><label class="field"><span>'+t('Твой ответ','Javobingiz')+
     '</span><input id="answer" type="text" lang="'+(item.fr?'fr':lang)+'" value="'+esc(reply?.draft || '')+
     '" aria-describedby="instruction '+(item.hint?'question-context ':'')+'feedback" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></label>'+accents+
@@ -674,7 +682,8 @@ function questionPage() {
     t('Проверить','Tekshirish')+'</button>'+actionButton(t('Показать ответ','Javobni ko‘rish'),'reveal','text-button','id="reveal"')+
     '</div></form><div class="row">'+
     actionButton(t('Назад','Oldingi'),'previous-question','secondary',practice.index===0 ? 'disabled' : '')+
-    actionButton(last ? t('Результат','Natija') : t('Вперёд','Keyingi'),'next-question','secondary','id="next"')+
+    actionButton(mode==='dictation' && !reply?.correct && !reply?.shown ? t('Пропустить','O‘tkazish') :
+      last ? t('Результат','Natija') : t('Вперёд','Keyingi'),'next-question','secondary','id="next"')+
     '</div>'+soundRegion()+'</section>';
 }
 
@@ -789,6 +798,7 @@ function updateFeedback() {
   const locked = reply?.correct || reply?.shown;
   $('answer').readOnly = Boolean(locked);
   $('check').hidden = Boolean(locked);
+  $('check').disabled = mode === 'dictation' && !reply?.heard;
   $('reveal').hidden = Boolean(locked);
   for (const button of document.querySelectorAll('[data-action=accent]')) button.disabled = Boolean(locked);
   box.replaceChildren();
@@ -822,6 +832,7 @@ function check() {
   const current = practice?.queue[practice.index];
   if (!current) return;
   const reply = replyRecord();
+  if (mode === 'dictation' && !reply.heard) return;
   if (reply.correct || reply.shown) return;
   reply.draft = $('answer').value;
   const result = evaluateAnswer(reply.draft,current);
@@ -868,34 +879,33 @@ function clearSound() {
   soundStatus = '';
 }
 
-function updateRoute() {
+function updateRoute(focus = false) {
   const [target,targetMode,rawVerb] = location.hash.slice(1).split('/');
   const requested = Object.hasOwn(VIEWS,target) ? target : 'topics';
   const requestedMode = Object.hasOwn(MODES,targetMode)||Object.hasOwn(CONTEXT_MODES,targetMode) ? targetMode : 'writing';
-  if (requested==='practice' && requestedMode!==mode) {
-    mode = requestedMode;
-    restorePractice();
-  }
+  let nextVerb = '';
   if (requested==='practice' && rawVerb) {
     try {
       const verb = decodeURIComponent(rawVerb);
-      const list = mode==='present'?COURSE.present:mode==='past'?COURSE.past:[];
-      if (!practice && list.some(e => e.verb===verb) && settings.verb!==verb) {
-        settings.verb = verb;
-        settings.pastAux = 'all';
-        savePractice();
-      }
+      const list = requestedMode==='present'?COURSE.present:requestedMode==='past'?COURSE.past:[];
+      if (list.some(e => e.verb===verb)) nextVerb = verb;
     } catch { /* Malformed hash: keep the current selection. */ }
+  }
+  if (requested==='practice' && (requestedMode!==mode || nextVerb!==scopedVerb)) {
+    mode = requestedMode;
+    scopedVerb = nextVerb;
+    restorePractice();
   }
   view = requested;
   clearSound();
   render();
+  if (focus) $('page-title').focus({preventScroll:true});
 }
 function go(route) {
-  if (location.hash==='#'+route) updateRoute();
+  if (location.hash==='#'+route) updateRoute(true);
   else location.hash = route;
 }
-window.addEventListener('hashchange', updateRoute);
+window.addEventListener('hashchange', () => updateRoute(true));
 window.addEventListener('storage',event=>{
   if (event.key === languageKey) {
     setLanguage(readLanguage());
@@ -933,6 +943,15 @@ document.addEventListener('click',event=>{
   const {action,id,text,letter} = button.dataset;
   if (action==='sound') {
     say(text,button);
+    return;
+  }
+  if (action==='dictation-audio' && mode==='dictation' && practice) {
+    const current = replyRecord();
+    say(text,button,()=>{
+      current.heard = true;
+      savePractice();
+      updateFeedback();
+    });
     return;
   }
   if (action==='help') {

@@ -1,5 +1,11 @@
 // Spanish (Spain) · Piper sharvard female voice. See audio attribution.
 const ES_AUDIO = {
+  "Abre la ventana, por favor.": "b8f948b8c96a12ccac66",
+  "Ella abre la ventana cada mañana.": "e51e55e90fd6aed35a64",
+  "Correos está al lado del banco.": "74127744a97a9e3c5fa8",
+  "Mis amigos suelen viajar juntos.": "e30ab2477206e560585b",
+  "Yo suelo viajar en verano.": "c919dfdf05637b9c8ad9",
+  "Solemos viajar juntos.": "7d3b47011d8da4324e4f",
   "Abre el libro.": "d04515d6f5961958d525",
   "América": "e2ab6f9aa698b103cab1",
   "América Latina": "54c9a674628592977070",
@@ -482,6 +488,12 @@ const ES_AUDIO = {
   "último": "cbac769bff81c3e69cc6"
 };
 const ES_AUDIO_BYTES = {
+  "b8f948b8c96a12ccac66": 10971,
+  "e51e55e90fd6aed35a64": 11755,
+  "74127744a97a9e3c5fa8": 11128,
+  "e30ab2477206e560585b": 12068,
+  "c919dfdf05637b9c8ad9": 9404,
+  "7d3b47011d8da4324e4f": 9561,
   "003818d1686bed1c77c6": 3047,
   "025cfae5976ac77cde2e": 3047,
   "026c537b7c62de4aeecd": 5398,

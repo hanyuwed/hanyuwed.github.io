@@ -23,6 +23,8 @@ const prefix = solo ? 'hanyuwed:ar:preview:' : 'hanyuwed:ar:manhaj-a1:';
 const languageKey = solo ? prefix + 'language' : HanyuCourse.languageKey;
 const settingsKey = prefix + 'settings:v1';
 const studyKey = prefix + 'study:v1';
+const sessionKey = id => prefix + 'practice:v2:' + id;
+const cardsKey = () => prefix + 'cards:v2:' + selectionKey();
 const markKey = id => prefix + 'marks:v1:' + id;
 const unitIds = units.map((_, index) => index + 1);
 let memoryOnly = false;
@@ -80,6 +82,8 @@ for (const entry of entries) {
 let view = 'units';
 let deck = null;
 const practices = new Map();
+const sessionSnapshots = new Map();
+const legacyStudy = HanyuCourse.readStored(studyKey);
 let filterUnit = 0;
 let filterKind = 'all';
 let filterHard = false;
@@ -130,8 +134,13 @@ const count = (index, total) => t(index + ' из ' + total, index + ' / ' + tota
 const activePool = () => entries.filter(entry => entry.units.some(id => selected.has(id)) &&
   (kind === 'all' || entry.kind === kind));
 const hardPool = () => activePool().filter(entry => marks.get(entry.id) === 'hard');
-const practiceKey = (language = lang, type = mode) => [language,[...selected].sort((a,b)=>a-b).join(','),kind,type,size].join(':');
-const practice = () => practices.get(practiceKey());
+const selectionKey = () => [[...selected].sort((a,b)=>a-b).join(','),kind].join(':');
+const practiceKey = (language = lang, type = mode) => [language,selectionKey(),type,size].join(':');
+function practice() {
+  const id = practiceKey();
+  if (!practices.has(id)) restorePractice(id);
+  return practices.get(id);
+}
 const translationAnswers = entry => [...entry[lang],...(translationVariants[entry.ar]?.[lang] || [])];
 
 function shuffle(values) {
@@ -585,8 +594,8 @@ function playAudio(id, origin, onStart) {
 const views = {units:renderUnits,alphabet:renderAlphabet,cards:renderCards,practice:renderPractice,dictionary:renderDictionary};
 function showStatus() {
   const status = $('storage-message');
-  status.textContent = memoryOnly ? t('Отметки сохранятся только в этой вкладке.',
-    'Belgilar faqat shu varaqda saqlanadi.') : '';
+  status.textContent = memoryOnly ? t('Часть изменений сохранена только в этой вкладке.',
+    'Ayrim o‘zgarishlar faqat shu varaqda saqlandi.') : '';
   status.hidden = !status.textContent;
 }
 function restoreFocus(previous) {
@@ -641,37 +650,59 @@ function changeLang(next) {
   render();
 }
 function resetPools() {
-  deck = null;
+  restoreCards();
   storeSettings();
-  saveStudy();
 }
 
-function saveStudy() {
-  const cards = deck ? {...deck, revealed:[...deck.revealed]} : null;
-  const sessions = Object.fromEntries([...practices].map(([language, session]) => [language, {
-    ...session, queue:session.queue.map(question => ({...question, entry:question.entry.id}))
-  }]));
-  if (!HanyuCourse.writeStored(studyKey, {units:[...selected], kind, cards, sessions})) memoryOnly = true;
+function saveCards() {
+  if (deck) save(cardsKey(),JSON.stringify({...deck,revealed:[...deck.revealed]}));
 }
 
-function restoreStudy() {
-  const stored = HanyuCourse.readStored(studyKey);
-  if (!stored || !Array.isArray(stored.units)) return;
-  const {cards, sessions} = stored;
-  const sameSelection = stored.units.join() === [...selected].join() && stored.kind === kind;
-  if (sameSelection && Array.isArray(cards?.queue) && cards.queue.every(id => byId.has(id)) && Array.isArray(cards.revealed) &&
+function matchesLegacySelection() {
+  return Array.isArray(legacyStudy?.units) && [...legacyStudy.units].sort((a,b)=>a-b).join() ===
+    [...selected].sort((a,b)=>a-b).join() && legacyStudy.kind === kind;
+}
+
+function restoreCards() {
+  const cards = HanyuCourse.readStored(cardsKey()) || (matchesLegacySelection() ? legacyStudy.cards : null);
+  deck = null;
+  if (Array.isArray(cards?.queue) && cards.queue.every(id => byId.has(id)) && Array.isArray(cards.revealed) &&
       Number.isInteger(cards.index) && cards.index >= 0 && cards.index <= cards.queue.length) {
     deck = {...cards, revealed:new Set(cards.revealed)};
   }
-  for (const [key,session] of Object.entries(sessions || {})) {
-    if (!session || !Object.hasOwn(modes,session.mode) || !Array.isArray(session.queue) ||
+}
+
+function restorePractice(id) {
+  const stored = read(sessionKey(id));
+  const snapshot = sessionSnapshots.get(id);
+  if (snapshot && snapshot.stored === stored) return;
+  const legacy = legacyStudy?.sessions?.[lang];
+  const session = stored === null ?
+    legacyStudy?.sessions?.[id] || (matchesLegacySelection() && legacy?.mode === mode && size === (saved.size ?? 10) ? legacy : null) :
+    HanyuCourse.readStored(sessionKey(id));
+  sessionSnapshots.set(id,{stored});
+  if (!session || !Object.hasOwn(modes,session.mode) || !Array.isArray(session.queue) ||
         !Number.isInteger(session.index) || session.index < 0 || session.index > session.queue.length ||
         !session.queue.every(question => byId.has(question?.entry) && Array.isArray(question.chips) &&
-          Array.isArray(question.parts) && Array.isArray(question.options) && typeof question.draft === 'string')) continue;
-    if (['ru','uz'].includes(key) && !sameSelection) continue;
-    const id = ['ru','uz'].includes(key) ? practiceKey(key,session.mode) : key;
-    practices.set(id, {...session,queue:session.queue.map(question => ({...question,entry:byId.get(question.entry)}))});
+          Array.isArray(question.parts) && Array.isArray(question.options) && typeof question.draft === 'string')) return;
+  practices.set(id, {...session,queue:session.queue.map(question => ({...question,entry:byId.get(question.entry)}))});
+}
+
+function savePractice() {
+  const id = practiceKey();
+  const session = practices.get(id);
+  if (!session) return;
+  const key = sessionKey(id);
+  const stored = JSON.stringify({...session,queue:session.queue.map(question => ({...question,entry:question.entry.id}))});
+  const previous = sessionSnapshots.get(id)?.stored ?? null;
+  if (stored === previous) return;
+  if (read(key) !== previous) {
+    memoryOnly = true;
+    showStatus();
+    return;
   }
+  save(key,stored);
+  if (read(key) === stored) sessionSnapshots.set(id,{stored});
 }
 
 $('navigation').innerHTML = Object.keys(tabs).map(key => button('', 'view', {value:key})).join('');
@@ -697,7 +728,7 @@ document.addEventListener('click', event => {
   if (action === 'play-question' && question) {
     return playAudio(question.entry.id,selectedButton,() => {
       question.heard = true;
-      saveStudy();
+      savePractice();
       const check = $('content').querySelector('[data-action=check]');
       if (check) check.disabled = false;
     });
@@ -728,7 +759,7 @@ document.addEventListener('click', event => {
     resetPools();
   } else if (action === 'start-cards' || action === 'hard-cards' || action === 'all-cards') {
     startDeck(action === 'hard-cards');
-    saveStudy();
+    saveCards();
     return changeView('cards');
   } else if (['card-to-translation','card-to-arabic','toggle-marks'].includes(action)) {
     if (action === 'toggle-marks') decorated = !decorated;
@@ -762,7 +793,7 @@ document.addEventListener('click', event => {
       if (field.selectionStart === 0) return field.focus();
       field.setRangeText(value,field.selectionStart,field.selectionStart,'end');
       question.draft = field.value;
-      saveStudy();
+      savePractice();
       return field.focus();
     } else if (!answerQuestion(question,action)) {
       const feedback = $('feedback');
@@ -781,7 +812,8 @@ document.addEventListener('click', event => {
     } else $('search').focus();
     return;
   }
-  if (view === 'cards' || view === 'practice') saveStudy();
+  if (view === 'cards') saveCards();
+  if (view === 'practice') savePractice();
   render();
   if (['check','hint','skip'].includes(action)) $('content').querySelector('[data-action=next-question]')?.focus();
   if (['prev-question','next-question','start-practice','retry-practice'].includes(action))
@@ -798,12 +830,10 @@ document.addEventListener('change', event => {
     stopAudio();
     mode = id === 'mode' ? value : practiceGroups[value][1][0];
     storeSettings();
-    saveStudy();
   } else if (id === 'size') {
     stopAudio();
     size = Number(value);
     storeSettings();
-    saveStudy();
   } else if (id === 'filter-unit') filterUnit = Number(value);
   else if (id === 'filter-kind') filterKind = value;
   else return;
@@ -818,7 +848,7 @@ document.addEventListener('input', event => {
     const q = practice()?.queue[practice()?.index];
     if (q && q.result === null) {
       q.draft = event.target.value;
-      saveStudy();
+      savePractice();
       $('feedback').textContent = '';
     }
   }
@@ -831,6 +861,7 @@ document.addEventListener('keydown', event => {
 });
 window.addEventListener('storage', event => {
   if (event.key === languageKey) changeLang(event.newValue);
+  if (event.key === sessionKey(practiceKey()) && !practices.has(practiceKey()) && view === 'practice') render();
   const markPrefix = markKey('');
   if (!event.key?.startsWith(markPrefix)) return;
   const id = event.key.slice(markPrefix.length);
@@ -846,7 +877,7 @@ window.addEventListener('pageshow', () => {
 window.addEventListener('popstate',applyLocation);
 window.addEventListener('hashchange',applyLocation);
 window.addEventListener('pagehide',stopAudio);
-restoreStudy();
+restoreCards();
 applyLocation();
 render();
 if (!solo && 'serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});

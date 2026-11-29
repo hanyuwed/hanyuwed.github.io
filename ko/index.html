@@ -26,8 +26,8 @@
   <header>
     <a class="brand" href="../" title="Выбрать язык" data-uz-title="Tilni tanlash"><span class="seal" aria-hidden="true">学</span><div><strong>HanyuWed</strong><small data-uz="Koreys tili · SNU 1A">Корейский · SNU 1A</small></div></a>
     <div id="languages" class="languages" role="group" aria-label="Язык" data-uz-aria-label="Til">
-      <button type="button" data-language="ru" aria-label="Русский" lang="ru">RU</button>
-      <button type="button" data-language="uz" aria-label="O‘zbekcha" lang="uz">UZ</button>
+      <button type="button" data-language="ru" aria-label="RU — Русский" lang="ru">RU</button>
+      <button type="button" data-language="uz" aria-label="UZ — O‘zbekcha" lang="uz">UZ</button>
     </div>
   </header>
   <main>
@@ -170,6 +170,7 @@
           <div class="actions">
             <button type="submit" id="check" class="primary" data-uz="Tekshirish">Проверить</button>
             <button type="button" id="show" class="btn" data-uz="Javobni ko‘rsatish">Показать ответ</button>
+            <button type="button" id="skip-question" class="btn" data-uz="O‘tkazish" hidden>Пропустить</button>
             <button type="button" id="next-question" class="primary" data-uz="Keyingi" hidden>Дальше</button>
           </div>
         </form>
@@ -193,8 +194,8 @@
     <div id="offline-audio" class="below" hidden><button type="button" class="btn"></button><p class="meta" role="status"></p></div>
   </main>
 </div>
-<script defer src="../course-common.js"></script>
-<script defer src="../course-audio.js"></script>
-<script type="module" src="./app.js?v=3"></script>
+<script defer src="../course-common.js?v=2"></script>
+<script defer src="../course-audio.js?v=2"></script>
+<script type="module" src="./app.js?v=4"></script>
 </body>
 </html>

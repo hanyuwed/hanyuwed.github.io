@@ -1,6 +1,6 @@
 import {words,selectWords,shuffled,restoreUnits} from './data.js';
-import {createPronunciationPlayer} from './audio-player.js?v=2';
-import {createPinyinPractice} from './pinyin-practice.js';
+import {createPronunciationPlayer} from './audio-player.js?v=3';
+import {createPinyinPractice} from './pinyin-practice.js?v=2';
 const $=id=>document.getElementById(id), key='hanyu-progress-v1';
 const {languageKey, readLanguage, readStored, writeStored, rankedDictionary, normalizeSearch} = HanyuCourse;
 const deckKey = 'hanyu-deck-v1';
@@ -69,6 +69,7 @@ let draftUnits=[...units];
 let mode='all',reverse=false,showPy=false,revealed=false,queue=[],index=0,done=false,view='units',graded=new Set();
 let unitDestination = 'study';
 const renderPinyin = createPinyinPractice($('pinyinPractice'), t);
+const unitAudio = HanyuCourse.initOfflineAudio($('unitAudioDownload'),[],new URL('./',location.href));
 const topicTitle = unit => t(unit.title, unit.uz);
 const wordTranslation = word => t(word.ru, word.uz);
 const wordNote = word => t(word.note, word.noteUz);
@@ -85,18 +86,30 @@ function selectionTitle() {
   return t(`Юниты ${units.join(', ')}`, `Darslar: ${units.join(', ')}`);
 }
 function selectedWords(){return selectWords(units,'all',progress);}
-function renderUnits(){const root=$('unitGrid');root.replaceChildren();for(const u of unitInfo){const group=unitWords(u.id),known=group.filter(w=>progress[w.id]==='known').length,hard=group.filter(w=>progress[w.id]==='hard').length;const b=document.createElement('button');const checked=draftUnits.includes(u.id);b.className='unit-tile'+(checked?' is-current':'');b.setAttribute('aria-pressed',String(checked));b.setAttribute('aria-label',`${unitNumber(u.id)}. ${topicTitle(u)}. ${cardCount(group.length)}. ${studyStats(known, hard)}.`);const symbol=document.createElement('span');symbol.className='unit-symbol';symbol.textContent=u.symbol;const body=document.createElement('span');body.className='unit-body';const label=document.createElement('span');label.className='unit-number';label.textContent=unitNumber(u.id).toUpperCase();const title=document.createElement('span');title.className='unit-title';title.textContent=topicTitle(u);const count=document.createElement('span');count.className='unit-count';count.textContent=cardCount(group.length);const stats=document.createElement('span');stats.className='unit-stats';stats.textContent=studyStats(known, hard);const track=document.createElement('span');track.className='unit-track';const bar=document.createElement('span');bar.style.width=`${known/group.length*100}%`;track.append(bar);body.append(label,title,count,track,stats);const check=document.createElement('span');check.className='unit-check';check.setAttribute('aria-hidden','true');check.textContent=checked?'✓':'';b.append(symbol,body,check);b.onclick=()=>{draftUnits=checked?draftUnits.filter(id=>id!==u.id):[...draftUnits,u.id].sort((a,b)=>a-b);renderUnits();root.children[u.id-1].focus({preventScroll:true});};root.append(b);}
+function renderUnits(){const root=$('unitGrid');root.replaceChildren();for(const u of unitInfo){const group=unitWords(u.id),known=group.filter(w=>progress[w.id]==='known').length,hard=group.filter(w=>progress[w.id]==='hard').length;const b=document.createElement('button');const checked=draftUnits.includes(u.id);b.className='unit-tile'+(checked?' is-current':'');b.setAttribute('aria-pressed',String(checked));const symbol=document.createElement('span');symbol.className='unit-symbol';symbol.setAttribute('aria-hidden','true');symbol.textContent=u.symbol;const body=document.createElement('span');body.className='unit-body';const label=document.createElement('span');label.className='unit-number';label.textContent=unitNumber(u.id).toUpperCase();const title=document.createElement('span');title.className='unit-title';title.textContent=topicTitle(u);const count=document.createElement('span');count.className='unit-count';count.textContent=cardCount(group.length);const stats=document.createElement('span');stats.className='unit-stats';stats.textContent=studyStats(known, hard);const track=document.createElement('span');track.className='unit-track';const bar=document.createElement('span');bar.style.width=`${known/group.length*100}%`;track.append(bar);body.append(label,title,count,track,stats);const check=document.createElement('span');check.className='unit-check';check.setAttribute('aria-hidden','true');check.textContent=checked?'✓':'';b.append(symbol,body,check);b.onclick=()=>{draftUnits=checked?draftUnits.filter(id=>id!==u.id):[...draftUnits,u.id].sort((a,b)=>a-b);renderUnits();root.children[u.id-1].focus({preventScroll:true});};root.append(b);}
 const n=selectWords(draftUnits,'all',progress).length;$('selectionSummary').textContent=draftUnits.length
   ? t(`Выбрано юнитов: ${draftUnits.length}`, `Tanlangan darslar: ${draftUnits.length}`) + ' · ' + cardCount(n)
-  : t('Выбери хотя бы один юнит', 'Kamida bitta darsni tanla');$('startSelected').disabled=!draftUnits.length;$('selectAllUnits').disabled=draftUnits.length===unitInfo.length;$('clearUnits').disabled=!draftUnits.length;}
+  : t('Выбери хотя бы один юнит', 'Kamida bitta darsni tanla');$('startSelected').disabled=!draftUnits.length;$('selectAllUnits').disabled=draftUnits.length===unitInfo.length;$('clearUnits').disabled=!draftUnits.length;
+  unitAudio?.setPaths(selectWords(draftUnits).map(word=>'audio/'+word.id+'.mp3'));
+}
 $('selectAllUnits').onclick=()=>{draftUnits=unitInfo.map(u=>u.id);renderUnits();};
 $('clearUnits').onclick=()=>{draftUnits=[];renderUnits();};
-$('startSelected').onclick=()=>{if(!draftUnits.length)return;units=[...draftUnits];mode='all';$('search').value='';try{localStorage.setItem(selectedUnitsKey,JSON.stringify(units));}catch{}start(true);navigate(unitDestination);window.scrollTo({top:0,behavior:'smooth'});};
+$('startSelected').onclick=()=>{
+  if(!draftUnits.length)return;
+  if(draftUnits.join()!==units.join()){
+    units=[...draftUnits];
+    mode='all';
+    try{localStorage.setItem(selectedUnitsKey,JSON.stringify(units));}catch{}
+    start(true);
+  }
+  navigate(unitDestination);
+  window.scrollTo({top:0,behavior:'smooth'});
+};
 function navigate(nextView, writeHistory = true) {
   pronunciation.stop();
   if (nextView === 'units' && view !== 'units') {
     draftUnits = [...units];
-    unitDestination = view === 'pinyin' ? 'pinyin' : 'study';
+    unitDestination = view;
   }
   view = nextView;
   if (writeHistory && location.hash !== `#${view}`) history.pushState(null, '', `#${view}`);
@@ -121,6 +134,8 @@ function navigate(nextView, writeHistory = true) {
     `${selectionTitle()} · ${cardCount(total)}`;
   $('selectedUnit').textContent = selectionTitle();
   $('dictionaryUnit').textContent = selectionTitle() + t(' · Сменить', ' · O‘zgartirish');
+  $('startSelected').textContent = unitDestination === 'study' ? t('Начать карточки','Kartochkalarni boshlash') :
+    t('Применить выбор','Tanlovni qo‘llash');
   if (view === 'units') renderUnits();
   else if (view === 'dictionary') renderDict();
   else if (view === 'pinyin') renderPinyin(selectedWords(), selectionTitle());
@@ -164,8 +179,7 @@ function render(){
 const w=queue[index];$('unitLabel').textContent=unitTitle(w.unit);$('position').textContent=`${index+1} / ${queue.length}`;$('progressBar').style.width=`${(index+1)/queue.length*100}%`;
 const content=$('cardContent');content.replaceChildren();function line(text,cls){const s=document.createElement('span');s.className=cls;s.textContent=text;content.append(s);}
 if(reverse&&!revealed){line(wordTranslation(w),'front-ru');}else{line(w.hanzi,'hanzi');content.lastChild.lang='zh-Hans';if(revealed||showPy)line(w.pinyin,'pinyin');if(revealed){line(wordTranslation(w),'translation');if(wordNote(w))line(wordNote(w),'note');}}
-const visibleText = [...content.children].map(part => part.textContent).join(' · ');
-$('flashcard').classList.toggle('revealed',revealed);$('flashcard').setAttribute('aria-label',`${visibleText}. ${revealed?t('Скрыть ответ','Javobni yashirish'):t('Показать ответ','Javobni ko‘rsatish')}`);$('flipHint').textContent=revealed?t('Нажми, чтобы скрыть ответ','Javobni yashirish uchun bos'):t('Нажми, чтобы проверить себя ↗','Javobni ko‘rish uchun bos ↗');$('assess').hidden=!revealed;$('beforeAnswer').hidden=revealed;$('previous').disabled=index===0;$('pinyinToggle').hidden=reverse;$('pinyinToggle').textContent=showPy?t('Пиньинь: виден','Pinyin: ko‘rsatilgan'):t('Пиньинь: скрыт','Pinyin: yashirilgan');}
+$('flashcard').classList.toggle('revealed',revealed);$('flashcard').setAttribute('aria-pressed',String(revealed));$('flipHint').textContent=revealed?t('Нажми, чтобы скрыть ответ','Javobni yashirish uchun bos'):t('Нажми, чтобы проверить себя ↗','Javobni ko‘rish uchun bos ↗');$('assess').hidden=!revealed;$('beforeAnswer').hidden=revealed;$('previous').disabled=index===0;$('pinyinToggle').hidden=reverse;$('pinyinToggle').textContent=showPy?t('Пиньинь: виден','Pinyin: ko‘rsatilgan'):t('Пиньинь: скрыт','Pinyin: yashirilgan');}
 function advance(){pronunciation.stop();revealed=false;if(index<queue.length-1)index++;else done=true;render();}
 function grade(value){if(!revealed||done||!queue[index])return;const id=queue[index].id;progress[id]=value;graded.add(id);save(id,value);advance();}
 $('flashcard').onclick=()=>{revealed=!revealed;render();};$('again').onclick=()=>grade('hard');$('remember').onclick=()=>grade('known');$('next').onclick=advance;$('previous').onclick=()=>{if(index>0){pronunciation.stop();index--;revealed=false;render();}};
@@ -176,13 +190,22 @@ $('pinyinUnit').onclick=()=>navigate('units');
 function normalizeDictionary(value) {
   const normalized = normalizeSearch(value);
   if (/\p{Script=Cyrillic}/u.test(normalized)) return normalized;
-  const text = normalized.normalize('NFD').replace(/\p{M}/gu, '').replace(/\s/gu, '');
-  return /^(?:[a-z:]+[0-5])+[a-z:]*$/u.test(text) ? text.replace(/[0-5]/gu, '') : text;
+  return normalized.normalize('NFD').replace(/\p{M}/gu, '').replace(/\s/gu, '');
+}
+
+function normalizePinyinSearch(value) {
+  return value.toLowerCase().replace(/u:|v/g,'ü').normalize('NFD')
+    .replace(/[\u0300\u0301\u0304\u030c]/gu,'').replace(/[0-5\s'’·-]/gu,'').normalize('NFC');
 }
 
 function renderDict() {
-  const list = rankedDictionary(selectedWords(), $('search').value,
-    word => [word.hanzi, word.pinyin, word.ru, word.uz], normalizeDictionary);
+  const query = $('search').value.trim();
+  const pool = selectedWords();
+  const pinyinOnly = /[a-zü][0-5]|u:|^[nl]v(?:e|[0-5]|$)|[āēīōūǎěǐǒǔǖǘǚǜ]/iu.test(query);
+  const pinyin = query ? rankedDictionary(pool,query,word=>[word.pinyin],normalizePinyinSearch) : [];
+  const list = pinyinOnly ? pinyin : [...new Set([
+    ...rankedDictionary(pool,query,word=>[word.hanzi,word.ru,word.uz],normalizeDictionary), ...pinyin
+  ])];
   $('results').textContent = t(`Найдено: ${list.length}`, `Topildi: ${list.length}`);
   const root = $('wordList');
   root.replaceChildren();
@@ -210,7 +233,7 @@ function renderDict() {
     const sound = document.createElement('button');
     sound.textContent = '♪';
     sound.setAttribute('aria-label', t(`Прослушать ${word.hanzi}`, `${word.hanzi} talaffuzini tinglash`));
-    sound.onclick = () => pronunciation.play(word);
+    sound.onclick = () => pronunciation.play(word,sound);
     row.append(hanzi, info, sound);
     root.append(row);
   }

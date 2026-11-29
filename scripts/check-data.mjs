@@ -15,6 +15,8 @@ const spanish = readData('es/course-data.js', 'ES_WORDS');
 const frAudio = readData('fr/audio-index.js', 'FR_AUDIO');
 const itAudio = readData('it/audio-index.js', 'IT_AUDIO');
 const esAudio = readData('es/audio-index.js', 'ES_AUDIO');
+const esSizes = readData('es/audio-index.js', 'ES_AUDIO_BYTES');
+const esLessons = readData('es/grammar.js', 'ES_LESSONS');
 
 function populated(value) {
   return Array.isArray(value) ? value.length > 0 && value.every(populated) : typeof value === 'string' && value.trim().length > 0;
@@ -55,6 +57,18 @@ verifyAudio('ko',Object.values(koAudio));
 verifyAudio('ar',Object.values(arAudio));
 verifyAudio('it',Object.values(itAudio).map(id => `audio/${id}.mp3`));
 verifyAudio('es',Object.values(esAudio).map(id => `audio/${id}.mp3`));
+const spanishTexts = [
+  ...spanish.flatMap(word=>[word.es,...(word.aliases || [])]),
+  ...esLessons.flatMap(lesson=>[...lesson.rules.flatMap(rule=>rule[4]),...lesson.scene.map(line=>line[0]),
+    lesson.model[0],...lesson.drills.map(drill=>drill[4])])
+];
+for (const text of new Set(spanishTexts)) {
+  assert(Object.hasOwn(esAudio,text), `Missing Spanish recording for ${text}`);
+  const id = esAudio[text];
+  assert.match(id,/^[a-f0-9]{20}$/u);
+  assert.equal(esSizes[id],statSync(new URL(`../es/audio/${id}.mp3`,import.meta.url)).size,
+    `Stale Spanish audio size for ${text}`);
+}
 
 const shell = vm.runInNewContext(`${read('sw.js')}\nASSETS`, {
   self:{registration:{scope:'https://check.local/'},addEventListener() {}}, URL
@@ -66,8 +80,16 @@ for (const url of shell) {
   assert(statSync(new URL('../' + file, import.meta.url)).isFile(), `${file} missing in offline shell`);
 }
 for (const url of shell.filter(url => url.endsWith('.html'))) {
-  for (const match of read(new URL(url).pathname.slice(1)).matchAll(/<script[^>]+src="([^"]+)"/gu)) {
-    assert(shellUrls.has(new URL(match[1],url).href), `${match[1]} was omitted from the offline shell`);
+  for (const match of read(new URL(url).pathname.slice(1)).matchAll(/<script[^>]+src="([^"]+)"|<link[^>]+rel="(?:stylesheet|manifest|(?:apple-touch-)?icon)"[^>]+href="([^"]+)"/gu)) {
+    const dependency = match[1] || match[2];
+    assert(shellUrls.has(new URL(dependency,url).href), `${dependency} was omitted from the offline shell`);
   }
 }
-console.log('Audio references and offline page scripts verified');
+for (const url of shell) {
+  const file = new URL(url).pathname.slice(1);
+  if (!file.endsWith('.js') && !file.endsWith('.css')) continue;
+  for (const [,dependency] of read(file).matchAll(/(?:^import\s.*?\sfrom\s|^@import\s)["'](\.[^"']+)["']/gmu)) {
+    assert(shellUrls.has(new URL(dependency,url).href), `${file} imports uncached ${dependency}`);
+  }
+}
+console.log('Audio references, sizes and offline dependencies verified');

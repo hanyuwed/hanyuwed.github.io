@@ -273,7 +273,7 @@ const IT_WORDS = [
   {"id": "it-3e82b209bbbf", "it": "salve", "ru": "здравствуйте / привет", "uz": "salom", "sources": [{"unit": 1, "page": 24}]},
   {"id": "it-101393e254f2", "it": "ci vediamo", "ru": "увидимся", "uz": "ko‘rishamiz", "sources": [{"unit": 1, "page": 24}]},
   {"id": "it-ee37948e8dc9", "it": "arrivederci", "ru": "до свидания", "uz": "xayr", "sources": [{"unit": 1, "page": 24}]},
-  {"id": "it-d2b341ee51fc", "it": "arrivederLa", "ru": "до свидания (вежливо, одному человеку)", "uz": "xayr, salomat bo‘ling", "sources": [{"unit": 1, "page": 24}]},
+  {"id": "it-d2b341ee51fc", "it": "arrivederLa", "ru": "до свидания (вежливо, одному человеку)", "uz": "xayr, salomat bo‘ling", "acceptedTranslations": {"ru": ["до свидания"], "uz": ["xayr", "salomat bo‘ling"]}, "sources": [{"unit": 1, "page": 24}]},
   {"id": "it-800f4acd7c8f", "it": "salutare", "ru": "приветствовать / прощаться", "uz": "salomlashmoq", "sources": [{"unit": 1, "page": 24}]},
   {"id": "it-8f58e1e713c2", "it": "aspetto", "ru": "внешность", "uz": "tashqi ko‘rinish", "sources": [{"unit": 1, "page": 26}]},
   {"id": "it-2495671b4553", "it": "bello", "ru": "красивый", "uz": "chiroyli", "sources": [{"unit": 1, "page": 26}]},

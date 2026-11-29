@@ -1,6 +1,6 @@
 const BASE=new URL(self.registration.scope);
 const CACHE_PREFIX=`hanyuwed:${BASE.pathname}:`;
-const CACHE=CACHE_PREFIX+'v22';
+const CACHE=CACHE_PREFIX+'v23';
 const MEDIA_CACHE='hanyuwed-media:'+BASE.pathname;
 const assetUrl=path=>new URL(path,BASE).href;
 const PAGES=new Map([
@@ -12,15 +12,16 @@ const PAGES=new Map([
   ['es','es/'],['es/','es/'],['es/index.html','es/'],
 ].map(([path,canonical])=>[new URL(path,BASE).pathname,assetUrl(canonical)]));
 const ASSETS=[
-  './','index.html','chinese.html','courses.css','courses.js','course-common.js','ui.css',
-  'style.css','style.css?v=2','course-audio.css','course-audio.js','data.js','uz-words.js','app.js?v=4','audio-player.js?v=2','pinyin-practice.js',
+  './','index.html','chinese.html','courses.css','courses.js?v=2','course-common.js?v=2','ui.css',
+  'style.css','style.css?v=3','course-audio.css','course-audio.js?v=2','data.js','uz-words.js','app.js?v=5','audio-player.js?v=3','pinyin-practice.js?v=2',
   'manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','apple-touch-icon.png',
-  'fr/','fr/index.html','fr/styles.css?v=2','fr/course-data.js','fr/grammar.js?v=2','fr/answers.js','fr/app.js?v=4','fr/audio-index.js',
-  'ko/','ko/index.html','ko/styles.css','ko/styles.css?v=3','ko/data.js','ko/answers.js?v=2','ko/app.js?v=3','ko/audio-index.js',
-  'ar/','ar/index.html','ar/styles.css?v=3','ar/data.js','ar/answers.js?v=2','ar/app.js?v=5','ar/speech-data.js',
-  'it/','it/index.html','it/styles.css','it/course-data.js','it/grammar.js?v=2','it/answers.js','it/audio-index.js','it/app.js?v=3',
-  'es/','es/index.html','es/styles.css','es/course-data.js','es/grammar.js?v=2','es/answers.js','es/audio-index.js','es/app.js?v=3',
+  'fr/','fr/index.html','fr/styles.css?v=2','fr/course-data.js','fr/grammar.js?v=3','fr/answers.js','fr/app.js?v=5','fr/audio-index.js',
+  'ko/','ko/index.html','ko/styles.css','ko/styles.css?v=3','ko/data.js?v=2','ko/answers.js?v=3','ko/app.js?v=4','ko/audio-index.js',
+  'ar/','ar/index.html','ar/styles.css?v=3','ar/data.js','ar/answers.js?v=2','ar/app.js?v=6','ar/speech-data.js',
+  'it/','it/index.html','it/styles.css','it/course-data.js?v=2','it/grammar.js?v=2','it/answers.js','it/audio-index.js','it/app.js?v=4',
+  'es/','es/index.html','es/styles.css','es/course-data.js','es/grammar.js?v=3','es/answers.js','es/audio-index.js?v=2','es/app.js?v=4',
 ].map(assetUrl);
+const SHELL_ASSETS=new Set(ASSETS);
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(CACHE);
   await cache.addAll(ASSETS);
@@ -64,6 +65,38 @@ async function audioResponse(request,path,cacheName,cacheOnPlay){
   if(start>=size||end<start)return new Response(null,{status:416,headers:{'Content-Range':`bytes */${size}`}});
   return new Response(bytes.slice(start,end+1),{status:206,headers:{'Content-Type':'audio/mpeg','Content-Length':String(end-start+1),'Content-Range':`bytes ${start}-${end}/${size}`,'Accept-Ranges':'bytes'}});
 }
+async function shellResponse(event, url, page) {
+  const request=event.request;
+  const cache=await caches.open(CACHE).catch(()=>null);
+  let cached=await cache?.match(request) || (page && await cache?.match(page));
+  if(cached && page && !url.pathname.endsWith('/') && new URL(page).pathname===url.pathname+'/'){
+    // Relative scripts need the canonical trailing slash even when offline.
+    cached=Response.redirect(page+url.search,302);
+  }
+  const controller=new AbortController();
+  const timeout=cached && setTimeout(()=>controller.abort(),4000);
+  try {
+    const response=await fetch(request,{signal:controller.signal});
+    if(response.status===429 || response.status>=500) {
+      if(cached) return cached;
+      if(page) return unavailable();
+    }
+    if(cache && response.status===200 && response.type==='basic' && !response.redirected){
+      await cache.put(request,response.clone()).catch(()=>{});
+    }
+    return response;
+  } catch {
+    if(cached) return cached;
+    if(!page) return Response.error();
+    return unavailable();
+  } finally {
+    if(timeout) clearTimeout(timeout);
+  }
+}
+function unavailable(){
+  return new Response('<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>HanyuWed</title><h1>Курс временно недоступен</h1><p lang="uz">Kurs vaqtincha ishlamayapti.</p><a href="">Попробовать снова · Qayta urinish</a></html>',
+    {status:503,headers:{'Content-Type':'text/html; charset=utf-8'}});
+}
 self.addEventListener('fetch',event=>{
   const request=event.request,url=new URL(request.url);
   if(request.method!=='GET'||url.origin!==BASE.origin||!url.pathname.startsWith(BASE.pathname))return;
@@ -75,15 +108,6 @@ self.addEventListener('fetch',event=>{
     event.respondWith(audioResponse(request,url.href,'hanyuwed-es-audio:'+BASE.pathname));return;
   }
   const page=request.mode==='navigate'?PAGES.get(url.pathname):undefined;
-  if(!page&&!ASSETS.includes(url.href))return;
-  event.respondWith(fetch(request).then(response=>{
-    if(response.ok&&response.type==='basic'&&!response.redirected&&response.status===200){const copy=response.clone();event.waitUntil(caches.open(CACHE).then(c=>c.put(request,copy)));}
-    return response;
-  }).catch(()=>caches.open(CACHE).then(async cache=>{
-    if(page && ['fr','ko','ar','it','es'].some(course=>page===assetUrl(course+'/')&&url.pathname===new URL(course,BASE).pathname)){
-      const cached=await cache.match(page);
-      if(cached)return Response.redirect(page+url.search,302);
-    }
-    return (await cache.match(request))||(page&&(await cache.match(page)))||Response.error();
-  })));
+  if(!page&&!SHELL_ASSETS.has(url.href))return;
+  event.respondWith(shellResponse(event,url,page));
 });
