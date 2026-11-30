@@ -18,6 +18,17 @@ const situationalPhrases = [
   ['أَسْتَيْقِظُ فِي السَّاعَةِ السَّابِعَةِ صَبَاحًا.','Я просыпаюсь в семь часов утра.','Ertalab soat yettida uyg‘onaman.']
 ].map(([ar,ru,uz],index)=>({id:'situation-'+(index+1),ar,ru:[ru],uz:[uz],kind:'phrase',units:[index+1]}));
 const byId = new Map([...entries,...situationalPhrases].map(entry => [entry.id, entry]));
+const guidedScenes = [
+  {id:'greeting',unit:1,title:['При встрече','Uchrashuvda'],
+    rule:['На вопрос о самочувствии можно ответить одним словом. При прощании пригодится формула «до встречи».',
+      'Ahvol haqidagi savolga bir so‘z bilan javob berish mumkin. Xayrlashganda «ko‘rishguncha» iborasini ishlating.'],
+    dialogue:['u01-p03-e03','u01-p03-e06'],prompt:['Закончи разговор словами «До встречи».','Suhbatni «Ko‘rishguncha» deb yakunlang.'],model:'u01-p03-e04'},
+  {id:'at-the-table',unit:8,title:['За столом','Dasturxon atrofida'],
+    rule:['За столом можно пожелать приятного аппетита и поблагодарить того, кто приготовил еду.',
+      'Dasturxon atrofida yoqimli ishtaha tilash va ovqat tayyorlagan kishiga rahmat aytish mumkin.'],
+    dialogue:['u08-p12-e05','u08-p12-e04'],prompt:['Пожелай приятного аппетита другому гостю. Используй знакомую или другую формулу.',
+      'Boshqa mehmonga yoqimli ishtaha tilang. Tanish iborani yoki boshqa variantni ishlating.'],model:'u09-p13-e03'}
+];
 const solo = document.documentElement.hasAttribute('data-standalone');
 const prefix = solo ? 'hanyuwed:ar:preview:' : 'hanyuwed:ar:manhaj-a1:';
 const languageKey = solo ? prefix + 'language' : HanyuCourse.languageKey;
@@ -592,6 +603,16 @@ function playAudio(id, origin, onStart) {
 }
 
 const views = {units:renderUnits,alphabet:renderAlphabet,cards:renderCards,practice:renderPractice,dictionary:renderDictionary};
+function renderGuidedScenes() {
+  return HanyuGuided.scenes({
+    items:guidedScenes,selected,prefix:prefix.slice(0,-1),language:'ar',
+    line:id=>{
+      const entry=byId.get(id);
+      return '<div>' + arabic(entry.ar) + '</div><p class="meta">' + escape(entry[lang][0]) + '</p>' +
+        button(t('Слушать','Tinglash'),'play',{value:id});
+    }
+  });
+}
 function showStatus() {
   const status = $('storage-message');
   status.textContent = memoryOnly ? t('Часть изменений сохранена только в этой вкладке.',
@@ -622,7 +643,7 @@ function render({ focus = false } = {}) {
     else item.removeAttribute('aria-current');
   }
   $('heading').textContent = t(...tabs[view]);
-  $('content').innerHTML = views[view]();
+  $('content').innerHTML = views[view]() + (view === 'practice' ? renderGuidedScenes() : '');
   if (view === 'dictionary') updateDictionary();
   showStatus();
   if (focus) $('heading').focus();

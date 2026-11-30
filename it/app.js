@@ -55,6 +55,18 @@ audioDownload.className = 'surface lesson';
 audioDownload.hidden = true;
 audioDownload.innerHTML = '<button type="button" class="btn"></button><p class="meta" role="status"></p>';
 const offlineAudio = HanyuCourse.initOfflineAudio(audioDownload,[],new URL('../',courseBase));
+const grammar = HanyuGuided.grammar({
+  prefix:'hanyuwed:it', language:'it', lessons:IT_LESSONS, questionsForUnit:drillQuestions,
+  check:checkItalian, audio:phrase=>player(phrase),
+  topics:[
+    {id:'articles',unit:0,rule:1,words:['zaino','lo zaino','gli zaini','amica','l’amica','le amiche'],drills:[['zaino',1],['amica',2]]},
+    {id:'introductions',unit:0,rule:2,words:['essere','avere','chiamarsi','come ti chiami?'],drills:[['essere',3],['avere',5],['chiamarsi',6]]},
+    {id:'present',unit:1,rule:0,words:['lavorare','finire','prendere','dormire'],drills:[['lavorare',0],['finire',1],['prendere',2]]},
+    {id:'modal-verbs',unit:2,rule:0,words:['potere','volere','dovere'],drills:[['potere',0],['volere',1],['dovere',2]]},
+    {id:'combined-prepositions',unit:3,rule:0,words:['cinema','andare al cinema','pane','tavolo'],drills:[['tavolo',0],['cinema',1],['pane',2]]},
+    {id:'there-is',unit:3,rule:1,words:['pacco','lettera','busta'],drills:[['plural',3],['singular',4]]}
+  ]
+});
 
 function restoreSession(value) {
   if (!value || !Array.isArray(value.questions) || !value.questions.length ||
@@ -72,7 +84,7 @@ function restoreSession(value) {
 function route() {
   stopAudio();
   const requested = location.hash.slice(1);
-  view = Object.hasOwn(views,requested) ? requested : 'topics';
+  view = grammar.topicAt(location.hash) ? 'grammar' : Object.hasOwn(views,requested) ? requested : 'topics';
   render();
 }
 
@@ -138,11 +150,12 @@ function render() {
   for (const element of $('locale').querySelectorAll('button')) {
     element.setAttribute('aria-pressed',String(element.dataset.language === lang));
   }
-  $('heading').textContent = t(...views[view]);
+  $('heading').textContent = t(...(views[view] || ['Грамматика','Grammatika']));
   $('navigation').innerHTML = Object.entries(views).map(([id,names]) =>
     button(t(...(HanyuCourse.labels[id === 'topics' ? 'units' : id] || names)),
       'route',id,'',id === view ? 'aria-current="page"' : '')).join('');
-  content.innerHTML = ({topics:renderTopics,cards:renderCards,practice:renderPractice,dictionary:renderDictionary})[view]();
+  content.innerHTML = view === 'grammar' ? grammar.render(grammar.topicAt(location.hash)) :
+    ({topics:renderTopics,cards:renderCards,practice:renderPractice,dictionary:renderDictionary})[view]();
   if (view === 'practice' && (session || chosen.size)) {
     const unit = session?.unit ?? practiceUnit;
     content.querySelector('#practice-audio')?.append(audioDownload);
@@ -492,7 +505,7 @@ function dictionaryRows() {
         ' · ' + t('стр. ','sahifa ') + s.page).join(' / ');
       const hard = progress.get(word.id) === 'hard';
       return '<article class="word"><div><strong>' + it(word.it) + '</strong><p>' + esc(word[lang]) + '</p>' +
-        nounForms(word) + '<p class="meta">' + esc(sources) + '</p></div><div class="actions">' +
+        nounForms(word) + '<p class="meta">' + esc(sources) + '</p>' + grammar.link(word.it) + '</div><div class="actions">' +
         btn('▶ Слушать','▶ Tinglash','audio',word.it) +
         button(hard ? t('Ещё учу ✓','Hali o‘rganyapman ✓') : t('В трудные','Qiyinlarga'),
           'word-hard',word.id,'btn','aria-pressed="' + hard + '"') + '</div></article>';

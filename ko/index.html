@@ -12,7 +12,7 @@
 <link rel="canonical" href="https://hanyuwed.github.io/ko/">
 <title>HanyuWed · Корейский</title>
 <link rel="stylesheet" href="./styles.css?v=3">
-<link rel="stylesheet" href="../ui.css">
+<link rel="stylesheet" href="../ui.css?v=2">
 <link rel="stylesheet" href="../course-audio.css">
 
   <meta property="og:type" content="website">
@@ -119,6 +119,7 @@
       <p id="card-summary" class="meta"></p>
     </section>
     <section id="practice" hidden>
+      <div id="guided-scenes"></div>
       <div class="controls">
         <label for="practice-mode"><span data-uz="Mashq turi">Тип задания</span>
           <select class="btn" id="practice-mode">
@@ -195,7 +196,8 @@
   </main>
 </div>
 <script defer src="../course-common.js?v=2"></script>
+  <script src="../guided-learning.js" defer></script>
 <script defer src="../course-audio.js?v=2"></script>
-<script type="module" src="./app.js?v=4"></script>
+<script type="module" src="./app.js?v=5"></script>
 </body>
 </html>

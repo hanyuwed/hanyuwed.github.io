@@ -71,6 +71,17 @@ const audioCache = 'hanyuwed-es-audio:' + new URL('../', courseBase).pathname;
 const downloaded = new Set();
 const downloading = new Map();
 const downloadErrors = new Set();
+const grammar = HanyuGuided.grammar({
+  prefix:'hanyuwed:es', language:'es', lessons:ES_LESSONS, questionsForUnit:drillQuestions,
+  check:checkSpanish, audio:phrase=>player(phrase),
+  topics:[
+    {id:'present',unit:0,rule:0,words:['abrir','abre','leer','lee','escribir','escribe','la carta','la ventana'],drills:[['escribir',1],['leer',2],['abrir',5]]},
+    {id:'directions',unit:1,rule:0,words:['la casa','correos','salir','ir','el banco'],drills:[['salir',0],['ir',1]]},
+    {id:'hay-and-estar',unit:1,rule:1,words:['haber','estar','la mesa','el libro'],drills:[['hay',2],['estar',3]]},
+    {id:'articles-and-plurals',unit:2,rule:0,words:['el aula','las aulas','el mapa','el lápiz','los lápices'],drills:[['aulas',1],['lapices',2]]},
+    {id:'weather',unit:3,rule:0,words:['el sol','el tiempo','hoy'],drills:[['hoy',0]]}
+  ]
+});
 
 function restoreSession(value) {
   if (!value || !Array.isArray(value.questions) || !value.questions.length ||
@@ -83,9 +94,9 @@ function restoreSession(value) {
 function route() {
   stopAudio();
   const requested = location.hash.slice(1);
-  view = Object.hasOwn(views,requested) ? requested : 'topics';
+  view = grammar.topicAt(location.hash) ? 'grammar' : Object.hasOwn(views,requested) ? requested : 'topics';
   render();
-  if (focusNavigation) $('heading').focus();
+  if (focusNavigation || view === 'grammar') $('heading').focus();
   focusNavigation = false;
 }
 
@@ -236,11 +247,12 @@ function render() {
   for (const element of $('locale').querySelectorAll('button')) {
     element.setAttribute('aria-pressed',String(element.dataset.language === lang));
   }
-  $('heading').textContent = t(...views[view]);
+  $('heading').textContent = t(...(views[view] || ['Грамматика','Grammatika']));
   $('navigation').innerHTML = Object.entries(views).map(([id,names]) =>
     button(t(...(HanyuCourse.labels[id === 'topics' ? 'units' : id] || names)),
       'route',id,'',id === view ? 'aria-current="page"' : '')).join('');
-  content.innerHTML = ({topics:renderTopics,cards:renderCards,practice:renderPractice,materials:renderMaterials,dictionary:renderDictionary})[view]();
+  content.innerHTML = view === 'grammar' ? grammar.render(grammar.topicAt(location.hash)) :
+    ({topics:renderTopics,cards:renderCards,practice:renderPractice,materials:renderMaterials,dictionary:renderDictionary})[view]();
 }
 
 function unitOptions(current, includeAll = false) {
@@ -358,10 +370,10 @@ function renderLesson(lesson) {
     '</p><div class="listen-controls">' + phrases.map(phrase => button(phrase,'audio',phrase,'btn','lang="es"')).join('') + '</div></details>').join('');
   const scene = lesson.scene.map(([phrase,ru,uz]) => '<li>' + es(phrase) + ' <p class="meta">' + esc(t(ru,uz)) + '</p>' + player(phrase) + '</li>').join('');
   return rules + '<details class="surface lesson"><summary>' + t('Диалог и самостоятельная реплика','Dialog va mustaqil javob') +
-    '</summary><ol>' + scene + '</ol><h2>' + t('Теперь твоя реплика','Endi sizning navbatingiz') + '</h2><p>' +
-    esc(t(...lesson.task)) + '</p><details><summary>' + t('Образец','Namuna') + '</summary><p>' +
-    es(lesson.model[0]) + '</p><p class="meta">' + esc(t(lesson.model[1],lesson.model[2])) +
-    '</p>' + player(lesson.model[0],true) + '</details></details>';
+    '</summary><ol>' + scene + '</ol><h2>' + t('Теперь твоя реплика','Endi sizning navbatingiz') + '</h2>' +
+    HanyuGuided.reply('hanyuwed:es:guided:v1:reply:' + ES_LESSONS.indexOf(lesson),lesson.task,'es',
+      '<p>' + es(lesson.model[0]) + '</p><p class="meta">' + esc(t(lesson.model[1],lesson.model[2])) +
+      '</p>' + player(lesson.model[0],true)) + '</details>';
 }
 
 function renderPractice() {
@@ -611,7 +623,7 @@ function dictionaryRows() {
       const sources = t('Материалы уроков: ','Dars materiallari: ') + sourceUnits;
       const hard = progress.get(word.id) === 'hard';
       return '<article class="word"><div><strong>' + es(word.es) + '</strong><p>' + esc(word[lang]) + '</p>' +
-        wordGender(word) + wordExample(word) + '<p class="meta">' + esc(sources) + '</p></div><div class="actions">' +
+        wordGender(word) + wordExample(word) + '<p class="meta">' + esc(sources) + '</p>' + grammar.link(word.es) + '</div><div class="actions">' +
         btn('▶ Слушать','▶ Tinglash','audio',word.es) +
         button(hard ? t('Ещё учу ✓','Hali o‘rganyapman ✓') : t('В трудные','Qiyinlarga'),
           'word-hard',word.id,'btn','aria-pressed="' + hard + '"') + '</div></article>';

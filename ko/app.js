@@ -1,6 +1,27 @@
 import {entries, units} from './data.js?v=2';
 import {contextTasks, evaluate, forSearch, numberTasks, spellingTask} from './answers.js?v=3';
-import {KO_AUDIO} from './audio-index.js';
+import {KO_AUDIO} from './audio-index.js?v=2';
+
+const guidedScenes = [
+  {id:'daily-life',unit:3,title:['Чем занимаешься?','Nima qilyapsiz?'],
+    rule:['В разговоре вежливую форму можно узнать по окончанию 요. Произноси фразу целиком.',
+      'Suhbatda xushmuomala shaklni gap oxiridagi 요 orqali bilish mumkin. Iborani yaxlit ayting.'],
+    dialogue:[['뭐 해요?','Что делаешь?','Nima qilyapsiz?'],['책을 읽어요.','Читаю книгу.','Kitob o‘qiyapman.']],
+    prompt:['Ответь на тот же вопрос словами «Пью кофе».','Shu savolga «Qahva ichyapman» deb javob bering.'],
+    model:['커피를 마셔요.','Пью кофе.','Qahva ichyapman.']},
+  {id:'buying-water',unit:6,title:['Покупаем воду','Suv sotib olish'],
+    rule:['Цену можно спросить фразой 얼마예요? Для просьбы назови товар и количество, затем добавь 주세요.',
+      'Narxni 얼마예요? deb so‘rash mumkin. Iltimos uchun mahsulot va miqdorni ayting, so‘ng 주세요 ni qo‘shing.'],
+    dialogue:[['얼마예요?','Сколько стоит?','Narxi qancha?'],['천 원이에요.','Тысяча вон.','Ming von.']],
+    prompt:['Попроси одну бутылку воды.','Bir shisha suv so‘rang.'],
+    model:['물 한 병 주세요.','Дайте одну бутылку воды, пожалуйста.','Iltimos, bir shisha suv bering.']},
+  {id:'weather',unit:7,title:['Какая сегодня погода?','Bugun ob-havo qanday?'],
+    rule:['Чтобы спросить о погоде, используй 날씨가 어때요? В ответе можно сказать, тепло ли или идёт дождь.',
+      'Ob-havoni so‘rash uchun 날씨가 어때요? iborasini ishlating. Javobda havo iliq yoki yomg‘ir yog‘ayotganini aytish mumkin.'],
+    dialogue:[['오늘 날씨가 어때요?','Какая сегодня погода?','Bugun ob-havo qanday?'],['오늘은 따뜻해요.','Сегодня тепло.','Bugun havo iliq.']],
+    prompt:['Ответь на вопрос о погоде словами «Идёт дождь».','Ob-havo haqidagi savolga «Yomg‘ir yog‘yapti» deb javob bering.'],
+    model:['비가 와요.','Идёт дождь.','Yomg‘ir yog‘yapti.']}
+];
 
 const $ = id => document.getElementById(id);
 const allUnitIds = units.map((_, index) => index + 1);
@@ -102,6 +123,24 @@ function speak(ko, origin, onStart) {
     }
   });
 }
+
+function renderGuidedScenes() {
+  const host = $('guided-scenes');
+  const signature = language + ':' + selectedSignature();
+  if (host.dataset.scope === signature) return;
+  host.dataset.scope = signature;
+  const escape = text=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+  host.innerHTML = HanyuGuided.scenes({
+    items:guidedScenes,selected,prefix:prefix.slice(0,-1),language:'ko',
+    line:([phrase,ru,uz])=>'<p lang="ko">' + escape(phrase) + '</p><p class="meta">' +
+      escape(t(ru,uz)) + '</p><button class="btn" type="button" data-scene-audio="' + escape(phrase) + '">' +
+      t('Слушать','Tinglash') + '</button>'
+  });
+}
+$('guided-scenes').addEventListener('click',event=>{
+  const control=event.target.closest('[data-scene-audio]');
+  if (control) speak(control.dataset.sceneAudio,control);
+});
 window.speechSynthesis?.addEventListener('voiceschanged', () => {
   if (view === 'practice' && $('practice-mode').value === 'dictation') renderPractice();
 });
@@ -555,6 +594,7 @@ function navigate(nextView, scroll = true, writeHistory = true) {
   text('intro', view === 'units' ? t('8 уроков SNU Korean 1A и дополнительные слова', 'SNU Korean 1A darsligidan 8 ta dars va qo‘shimcha so‘zlar')
     : t(`В выбранных разделах ${chosen().length} карточек`, `Tanlangan bo‘limlarda ${chosen().length} ta kartochka`));
   ({units:renderUnits, cards:renderCards, practice:renderPractice, dictionary:renderDictionary})[view]();
+  if (view === 'practice') renderGuidedScenes();
   if (scroll) window.scrollTo(0, 0);
 }
 

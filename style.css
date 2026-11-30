@@ -87,6 +87,11 @@
 .pinyin-tip,.pinyin-feedback{margin:8px 0;font-size:14px}
 .pinyin-length{display:flex;align-items:center;gap:10px;width:max-content;margin:12px 0;font-size:14px}
 .pinyin-length select{font:inherit;color:inherit;padding:6px 8px}
+.basics-button{margin-bottom:14px}
+.tone-examples{display:grid;gap:8px;padding:0;list-style:none}
+.tone-examples li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px 0}
+.tone-examples strong{font-size:1.5rem}
+.tone-examples button{width:auto;margin:0}
 .pinyin-tip,.pinyin-empty,.pinyin-feedback[data-result="empty"]{color:var(--muted)}
 .pinyin-feedback:empty{margin:0}
 .pinyin-feedback[data-result="correct"],.pinyin-feedback[data-result="revealed"]{color:var(--green);font-weight:600}

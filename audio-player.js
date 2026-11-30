@@ -2,21 +2,29 @@
 export function createPronunciationPlayer({audio,panel,wordLabel,status,close,translate}) {
   const speed=HanyuPlayback.addSpeedControl(audio);
   audio.after(speed.field);
-  let request=0, active=false, opener;
+  let request=0, active=false, opener, notifyStart;
   const say=(text,state)=>{status.textContent=text;status.dataset.state=state;};
   const mediaError=()=>{
     if(!active||audio.error?.code===1)return;
     say(translate('Запись не загрузилась. Подключись к интернету и нажми ▶ ещё раз.', 'Yozuv yuklanmadi. Internetga ulanib, ▶ tugmasini yana bos.'),'error');
   };
-  audio.addEventListener('playing',()=>{if(active)say(translate('Воспроизведение', 'Yozuv ijro etilyapti'),'playing');});
+  audio.addEventListener('playing',()=>{
+    if (!active) return;
+    say(translate('Воспроизведение', 'Yozuv ijro etilyapti'),'playing');
+    const onStart=notifyStart;
+    notifyStart=null;
+    onStart?.();
+  });
   audio.addEventListener('waiting',()=>{if(active)say(translate('Загружается запись…', 'Yozuv yuklanyapti…'),'loading');});
   audio.addEventListener('ended',()=>{if(active)say(translate('Запись завершена · ▶ — повторить', 'Yozuv tugadi · qayta tinglash uchun ▶ tugmasini bos'),'ended');});
   audio.addEventListener('pause',()=>{if(active&&audio.paused&&!audio.ended&&audio.currentTime>0)say(translate('Пауза · ▶ — продолжить', 'To‘xtatib turildi · davom ettirish uchun ▶ tugmasini bos'),'paused');});
   audio.addEventListener('error',mediaError);
-  function stop(){request++;active=false;audio.pause();panel.hidden=true;}
-  function play(word,origin=document.activeElement){
+  function stop(){request++;active=false;notifyStart=null;audio.pause();panel.hidden=true;}
+  function play(word,origin=document.activeElement,{onStart,hideWord}={}){
     const ownRequest=++request;active=false;audio.pause();active=true;
-    panel.hidden=false;wordLabel.textContent=`${word.hanzi} · ${word.pinyin}`;
+    notifyStart=onStart;
+    panel.hidden=false;
+    wordLabel.textContent=hideWord ? translate('Узнай тон','Ohangni top') : `${word.hanzi} · ${word.pinyin}`;
     opener=origin;
     if(opener?.matches(':focus-visible')) speed.field.querySelector('select').focus();
     say(translate('Загружается запись…', 'Yozuv yuklanyapti…'),'loading');

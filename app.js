@@ -1,5 +1,5 @@
 import {words,selectWords,shuffled,restoreUnits} from './data.js';
-import {createPronunciationPlayer} from './audio-player.js?v=3';
+import {createPronunciationPlayer} from './audio-player.js?v=4';
 import {createPinyinPractice} from './pinyin-practice.js?v=2';
 const $=id=>document.getElementById(id), key='hanyu-progress-v1';
 const {languageKey, readLanguage, readStored, writeStored, rankedDictionary, normalizeSearch} = HanyuCourse;
@@ -70,6 +70,20 @@ let mode='all',reverse=false,showPy=false,revealed=false,queue=[],index=0,done=f
 let unitDestination = 'study';
 const renderPinyin = createPinyinPractice($('pinyinPractice'), t);
 const unitAudio = HanyuCourse.initOfflineAudio($('unitAudioDownload'),[],new URL('./',location.href));
+const basicsButton = document.createElement('button');
+basicsButton.type = 'button';
+basicsButton.className = 'primary basics-button';
+basicsButton.onclick = () => { navigate('basics'); $('pageTitle').focus(); window.scrollTo(0,0); };
+$('unitPicker').prepend(basicsButton);
+$('pageTitle').tabIndex = -1;
+const toneExamples = [
+  [26,'1 · Ровный','1 · Tekis'], [6,'2 · Восходящий','2 · Ko‘tariluvchi'],
+  [1,'3 · Низкий, с подъёмом в отдельном слоге','3 · Past, alohida bo‘g‘inda ko‘tariladi'],
+  [5,'4 · Нисходящий','4 · Pasayuvchi'], [7,'Нейтральный · короткий','Neytral · qisqa']
+];
+const toneQuestion = words.find(word=>word.id===2);
+let toneHeard = false;
+let toneAnswer = null;
 const topicTitle = unit => t(unit.title, unit.uz);
 const wordTranslation = word => t(word.ru, word.uz);
 const wordNote = word => t(word.note, word.noteUz);
@@ -109,7 +123,7 @@ function navigate(nextView, writeHistory = true) {
   pronunciation.stop();
   if (nextView === 'units' && view !== 'units') {
     draftUnits = [...units];
-    unitDestination = view;
+    unitDestination = view === 'basics' ? 'study' : view;
   }
   view = nextView;
   if (writeHistory && location.hash !== `#${view}`) history.pushState(null, '', `#${view}`);
@@ -123,11 +137,14 @@ function navigate(nextView, writeHistory = true) {
   for (const [target, section, tab, label] of sections) {
     const current = view === target;
     $(section).hidden = !current;
-    $(tab).classList.toggle('active', current);
-    $(tab).setAttribute('aria-current', current ? 'page' : 'false');
+    const active = current || target === 'units' && view === 'basics';
+    $(tab).classList.toggle('active', active);
+    $(tab).setAttribute('aria-current', active ? 'page' : 'false');
     if (current) $('pageTitle').textContent = t(...label);
   }
   const total = selectedWords().length;
+  $('chineseBasics').hidden = view !== 'basics';
+  basicsButton.textContent = t('Начать с иероглифов и тонов','Iyeroglif va ohanglardan boshlash');
   $('wordCount').textContent = view === 'units' ? words.length : total;
   $('pageSubtitle').textContent = view === 'units' ?
     t('Выбери один или несколько уроков.', 'Bitta yoki bir nechta darsni tanla.') :
@@ -137,10 +154,58 @@ function navigate(nextView, writeHistory = true) {
   $('startSelected').textContent = unitDestination === 'study' ? t('Начать карточки','Kartochkalarni boshlash') :
     t('Применить выбор','Tanlovni qo‘llash');
   if (view === 'units') renderUnits();
+  else if (view === 'basics') {
+    $('pageTitle').textContent = t('Иероглифы и тоны','Iyerogliflar va ohanglar');
+    $('pageSubtitle').textContent = t('Первый урок','Birinchi dars');
+    renderBasics();
+  }
   else if (view === 'dictionary') renderDict();
   else if (view === 'pinyin') renderPinyin(selectedWords(), selectionTitle());
   else render();
 }
+
+function renderBasics() {
+  $('toneExamples').replaceChildren(...toneExamples.map(([id,ru,uz])=>{
+    const word = words.find(item=>item.id===id);
+    const row = document.createElement('li');
+    const hanzi = document.createElement('strong');
+    hanzi.lang = 'zh-Hans';
+    hanzi.textContent = word.hanzi;
+    const description = document.createElement('span');
+    description.textContent = word.pinyin + ' · ' + t(ru,uz);
+    const listen = document.createElement('button');
+    listen.type = 'button';
+    listen.className = 'secondary';
+    listen.textContent = t('Слушать','Tinglash');
+    listen.setAttribute('aria-label',t('Слушать ','Tinglash ') + word.pinyin);
+    listen.onclick = () => pronunciation.play(word,listen);
+    row.append(hanzi,description,listen);
+    return row;
+  }));
+  $('toneChoices').replaceChildren(...[1,2,3,4,0].map(tone=>{
+    const control = document.createElement('button');
+    control.type = 'button';
+    control.className = 'secondary';
+    control.textContent = tone ? t(`Тон ${tone}`,`${tone}-ohang`) : t('Нейтральный','Neytral');
+    control.disabled = !toneHeard || toneAnswer === 3;
+    control.onclick = () => {
+      toneAnswer = tone;
+      renderBasics();
+      if (tone===3) $('goToPinyin').focus();
+      else $('toneChoices').children[[1,2,3,4,0].indexOf(tone)].focus();
+    };
+    return control;
+  }));
+  $('toneResult').textContent = toneAnswer === null ? '' : toneAnswer === 3 ?
+    t('Верно. 好 — hǎo, третий тон.','To‘g‘ri. 好 — hǎo, uchinchi ohang.') :
+    t('Попробуй ещё. Сравни, как звучат примеры.','Yana urinib ko‘r. Misollar qanday jaranglashini solishtir.');
+}
+
+$('toneListen').onclick = event => pronunciation.play(toneQuestion,event.currentTarget,{hideWord:true,onStart:()=>{
+  toneHeard = true;
+  renderBasics();
+}});
+$('goToPinyin').onclick = () => { navigate('pinyin'); $('pageTitle').focus(); window.scrollTo(0,0); };
 
 let toastTimer;function toast(msg){$('toast').textContent=msg;$('toast').style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').style.display='none',3300);}
 function save(id, value) {
@@ -252,15 +317,16 @@ const pronunciation=createPronunciationPlayer({audio:$('wordAudio'),panel:$('aud
 $('speak').onclick=()=>{if(reverse&&!revealed){toast(t('Сначала открой ответ, чтобы услышать слово.', 'So‘zni tinglash uchun avval javobni och.'));return;}if(queue[index])pronunciation.play(queue[index]);};
 $('help').onclick=()=>$('helpDialog').showModal();$('closeHelp').onclick=()=>$('helpDialog').close();$('helpDialog').onclick=e=>{if(e.target===$('helpDialog')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close();}};
 document.addEventListener('keydown',e=>{if($('helpDialog').open||$('study').hidden||/INPUT|SELECT|BUTTON/.test(document.activeElement.tagName))return;if(e.code==='Space'&&!done&&queue.length){e.preventDefault();revealed=!revealed;render();}if(e.key==='ArrowRight'&&!done&&queue.length)advance();if(e.key==='ArrowLeft'&&index>0){pronunciation.stop();index--;revealed=false;render();}});
+const availableViews = ['units','study','pinyin','dictionary','basics'];
 function routeFromHash() {
   const destination = location.hash.slice(1);
-  navigate(['units','study','pinyin','dictionary'].includes(destination) ? destination : (restoredUnit ? 'study' : 'units'), false);
+  navigate(availableViews.includes(destination) ? destination : (restoredUnit ? 'study' : 'units'), false);
 }
 window.addEventListener('hashchange', routeFromHash);
 window.addEventListener('pageshow', () => {
   changeLanguage(readLanguage());
 });
-const initialView = ['units','study','pinyin','dictionary'].includes(location.hash.slice(1)) ? location.hash.slice(1) : (restoredUnit ? 'study' : 'units');
+const initialView = availableViews.includes(location.hash.slice(1)) ? location.hash.slice(1) : (restoredUnit ? 'study' : 'units');
 if (!location.hash) history.replaceState(null, '', `#${initialView}`);
 HanyuCourse.keepHeaderOnEntry();
 renderLanguage();if(!restoreDeck())start(true);navigate(initialView,false);if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});

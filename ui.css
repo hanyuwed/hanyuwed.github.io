@@ -87,6 +87,15 @@ main > .tabs #wordCount { margin: 0; padding: 2px 5px; background: var(--soft); 
 :is(.progress, #progressTrack) { height: 5px; }
 
 button:is(.primary, .secondary, .btn, .quiet, .text-button, .round, .accent-key):not(.flash), .assess button { min-height: 44px; border-radius: var(--radius); font-size: .875rem; font-weight: 600; }
+.guided-scene { margin-block: 12px; }
+.guided-reply textarea {
+  display: block; box-sizing: border-box; width: 100%; margin-block: .5rem;
+  padding: .75rem; border: 1px solid var(--line,#d7d8cc); border-radius: var(--radius);
+  background: var(--paper,#fffdf8); color: inherit; font: inherit; resize: vertical;
+}
+.guided-exercise { margin-block: 1rem; }
+.guided-exercise input { display: block; width: 100%; box-sizing: border-box; margin-block: .5rem; }
+.word a.btn { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
 button:is(.primary, .assess #remember) { background: var(--green); color: #fff; }
 button.primary:hover:not(:disabled) { background: var(--green-hover); }
 button.secondary, .assess #again { color: var(--green); background: var(--soft); border: 1px solid var(--line); }

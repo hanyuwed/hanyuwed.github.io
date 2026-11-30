@@ -17,6 +17,9 @@ const itAudio = readData('it/audio-index.js', 'IT_AUDIO');
 const esAudio = readData('es/audio-index.js', 'ES_AUDIO');
 const esSizes = readData('es/audio-index.js', 'ES_AUDIO_BYTES');
 const esLessons = readData('es/grammar.js', 'ES_LESSONS');
+const checkFrench = readData('fr/answers.js','evaluateAnswer');
+assert.equal(checkFrench('soeur',{fr:true,accepted:['sœur']}),'correct');
+assert.equal(checkFrench('ecole',{fr:true,accepted:['école']}),'accent');
 
 function populated(value) {
   return Array.isArray(value) ? value.length > 0 && value.every(populated) : typeof value === 'string' && value.trim().length > 0;

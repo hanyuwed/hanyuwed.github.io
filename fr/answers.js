@@ -17,7 +17,8 @@ function searchSpelling(value) {
 
 function answerSpelling(value, item) {
   const normalized = normalizeSpelling(value);
-  return item.fr ? normalized.replace(/[.!]$/, '') : normalized.replace(/[.!?]$/, '').replaceAll('ё','е');
+  return item.fr ? normalized.replace(/[.!]$/, '').replaceAll('œ','oe').replaceAll('æ','ae') :
+    normalized.replace(/[.!?]$/, '').replaceAll('ё','е');
 }
 
 function evaluateAnswer(value, item) {

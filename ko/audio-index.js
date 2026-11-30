@@ -1,5 +1,14 @@
 // Synthetic course audio generated with the Supertonic 3 F1 voice.
 export const KO_AUDIO = Object.freeze({
+  "뭐 해요?": "audio/8af17dd86fa08b1d6519.mp3",
+  "책을 읽어요.": "audio/f7d2a493563dbbeb3f6b.mp3",
+  "커피를 마셔요.": "audio/07fc359a74052e26aae5.mp3",
+  "얼마예요?": "audio/b196daa4f734dbb84d35.mp3",
+  "천 원이에요.": "audio/b0cf911d59a4fb03161b.mp3",
+  "물 한 병 주세요.": "audio/e5d210bc83747577dfe7.mp3",
+  "오늘 날씨가 어때요?": "audio/18b70cce8bf7dfdb3936.mp3",
+  "오늘은 따뜻해요.": "audio/b7eccac6267a039e7470.mp3",
+  "비가 와요.": "audio/444f26012d78cea44878.mp3",
   "가게": "audio/2c031cc3e767152ac570.mp3",
   "가방": "audio/dd32c1a2b089cf945208.mp3",
   "가볍다": "audio/85695c190d2a91d424ef.mp3",

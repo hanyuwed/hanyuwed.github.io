@@ -104,6 +104,96 @@ async function keyboardAudit(context,base){
   } finally {await context.close();}
 }
 
+async function chineseBasics(context,base) {
+  const page=await context.newPage();
+  await page.goto(base+'chinese.html#units');
+  await page.getByRole('button',{name:'Начать с иероглифов и тонов'}).click();
+  assert.match(page.url(),/#basics$/u);
+  assert.equal(await page.locator('#toneExamples li').count(),5);
+  const third=page.getByRole('button',{name:'Тон 3',exact:true});
+  assert.equal(await third.isDisabled(),true);
+  await page.locator('#toneListen').click();
+  await page.waitForFunction(()=>!document.querySelector('#toneChoices button').disabled);
+  assert.doesNotMatch(await page.locator('#audioWord').textContent(),/好|hǎo/u);
+  await third.click();
+  assert.match(await page.locator('#toneResult').textContent(),/третий тон/u);
+  await page.locator('#goToPinyin').click();
+  assert.match(page.url(),/#pinyin$/u);
+}
+
+async function guidedGrammar(context,base) {
+  const page=await context.newPage();
+  for(const [course,word,topic,answer] of [['it','zaino','articles','lo'],['es','la mesa','hay-and-estar','hay']]){
+    const prefix=base+course+'/';
+    await page.goto(prefix+'#practice');
+    await page.locator('[data-action=start]').click();
+    await page.locator('#answer').fill('черновик основного теста');
+    await page.goto(prefix+'#dictionary');
+    await page.locator('#word-search').fill(word);
+    await page.locator('a[href="#grammar/'+topic+'"]').first().click();
+    const first=page.locator('[data-grammar]').first();
+    await first.locator('input').fill('wrong');
+    await first.locator('button[type=submit]').click();
+    assert.match(await first.locator('[data-grammar-feedback]').textContent(),/Пока неверно/u);
+    await first.locator('input').fill(answer);
+    await first.locator('button[type=submit]').click();
+    assert.match(await first.locator('[data-grammar-feedback]').textContent(),/После исправления/u);
+    await page.reload();
+    assert.equal(await first.locator('input').inputValue(),answer);
+    await page.goto(prefix+'#practice');
+    assert.equal(await page.locator('#answer').inputValue(),'черновик основного теста');
+  }
+}
+
+async function guidedScenes(context,base) {
+  const page=await context.newPage();
+  for(const [path,anchor,answer] of [
+    ['ar/#practice','.guided-scene','إِلَى اللِّقَاءِ'],['ko/#practice','.guided-scene','커피를 마셔요.'],
+    ['es/#materials','.guided-reply','Vivo cerca.']
+  ]){
+    await page.goto(base+path);
+    if(anchor==='.guided-scene') await page.locator(anchor+' > summary').first().click();
+    else await page.getByText('Диалог и самостоятельная реплика',{exact:true}).click();
+    const reply=page.locator('.guided-reply').first();
+    const input=reply.locator('textarea');
+    await input.fill(answer);
+    assert.equal(await reply.locator('details').getAttribute('open'),null);
+    await reply.locator('summary').click();
+    assert.notEqual(await reply.locator('details').getAttribute('open'),null);
+    await reply.locator('details button').first().click();
+    await page.waitForFunction(()=>{
+      const player=document.querySelector('.audio-player:not([hidden]) audio');
+      return player?.currentSrc.includes('.mp3') && player.currentTime>0;
+    });
+    await page.locator('.audio-player [data-close-player]').click();
+    await page.reload();
+    assert.equal(await input.inputValue(),answer);
+  }
+}
+
+async function guidedLayout(context,base) {
+  const page=await context.newPage();
+  await page.goto(base);
+  await page.locator('[data-language=uz]').click();
+  const routes=[
+    ['chinese.html#basics','Iyerogliflar va ohanglar'],
+    ['it/#grammar/articles','Grammatika'],
+    ['es/#grammar/hay-and-estar','Grammatika'],
+    ['ar/#practice','Mashqlar'],
+    ['ko/#practice','Mashqlar']
+  ];
+  for(const width of [320,1280]){
+    await page.setViewportSize({width,height:800});
+    for(const [route,heading] of routes){
+      await page.goto(base+route);
+      await page.getByRole('heading',{name:heading,exact:true,level:1}).waitFor();
+      const scene=page.locator('.guided-scene > summary').first();
+      if (await scene.count()) await scene.click();
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,route);
+    }
+  }
+}
+
 async function arabic(context,base) {
   const a=await context.newPage(),b=await context.newPage();
   await a.goto(base+'ar/#practice');
@@ -253,7 +343,8 @@ async function backup(context,base) {
       catch(error) {throw new Error(test.name+': '+error.message,{cause:error});}
       finally {await context.close();}
     };
-    const results=await Promise.allSettled([arabic,italian,spanish,chinese,french,korean,italianOffline,backup,keyboardAudit].map(run));
+    const results=await Promise.allSettled([arabic,italian,spanish,chinese,french,korean,italianOffline,backup,keyboardAudit,
+      chineseBasics,guidedGrammar,guidedScenes,guidedLayout].map(run));
     for(const result of results) if(result.status==='rejected'){console.error(result.reason);process.exitCode=1;}
     await run(offlineAudit);
   } finally {await browser.close();}
