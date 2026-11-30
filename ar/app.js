@@ -41,12 +41,10 @@ const unitIds = units.map((_, index) => index + 1);
 let memoryOnly = false;
 
 function read(key) {
-  try { return localStorage.getItem(key); }
-  catch { memoryOnly = true; return null; }
+  return HanyuCourse.readText(key);
 }
 function save(key, value) {
-  try { localStorage.setItem(key, value); }
-  catch { memoryOnly = true; }
+  return HanyuCourse.writeText(key,value);
 }
 function readSettings() {
   try { return JSON.parse(read(settingsKey)) ?? {}; }
@@ -125,8 +123,7 @@ function storeSettings() {
 function setMark(id, state) {
   if (state === null) {
     marks.delete(id);
-    try { localStorage.removeItem(markKey(id)); }
-    catch { memoryOnly = true; }
+    save(markKey(id),null);
   } else {
     marks.set(id, state);
     save(markKey(id), state);
@@ -251,6 +248,7 @@ async function downloadAudio() {
   } finally {
     audioDownload.running = false;
     refreshAudioDownload();
+    HanyuCourse.notifyOfflineAudio();
   }
 }
 
@@ -902,4 +900,13 @@ restoreCards();
 applyLocation();
 render();
 if (!solo && 'serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
+if (!solo) HanyuCourse.initOfflineStatus({
+  base:new URL('../',location.href),paths:audioUrls,
+  groups:[
+    {title:()=>t('Чтение','O‘qish'),paths:Object.entries(recordings).filter(([id])=>id.startsWith('alphabet-')).map(([,file])=>file)},
+    ...units.map(([,ru,uz],index)=>({
+      title:()=>t(ru,uz),paths:entries.filter(entry=>entry.units.includes(index+1)).map(entry=>recordings[entry.id])
+    }))
+  ]
+});
 void checkAudioDownload();

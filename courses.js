@@ -1,4 +1,4 @@
-const {languageKey, readLanguage: savedLanguage} = HanyuCourse;
+const {languageKey, readLanguage:savedLanguage, writeText} = HanyuCourse;
 const buttons = Array.from(document.querySelectorAll('[data-language]'));
 const translations = Array.from(document.querySelectorAll('[data-uz]'), node => ({
   node,
@@ -19,7 +19,7 @@ function renderLanguage(language) {
 for (const button of buttons) {
   button.addEventListener('click', () => {
     const language = button.dataset.language;
-    try { localStorage.setItem(languageKey, language); } catch {}
+    writeText(languageKey,language);
     renderLanguage(language);
   });
 }

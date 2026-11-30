@@ -35,13 +35,13 @@ const markKey = id => prefix + 'marks:v1:' + id;
 const legacyKey = 'hanyuwed-ko-snu1a-v1';
 
 function load(key) {
-  try { return localStorage.getItem(key); } catch { return null; }
+  return HanyuCourse.readText(key);
 }
 function json(key) {
   try { return JSON.parse(load(key)); } catch { return null; }
 }
 function save(key, value) {
-  try { localStorage.setItem(key, value); return true; } catch { return false; }
+  return HanyuCourse.writeText(key,value);
 }
 function migrate() {
   if (load(prefix + 'migration:v1')) return;
@@ -219,7 +219,7 @@ function selectedSignature() {
   return allUnitIds.filter(id => selected.has(id)).join(',');
 }
 function clearSession(key) {
-  try { localStorage.removeItem(key); } catch {}
+  HanyuCourse.writeText(key,null);
 }
 function persistCards() {
   if (!cards) return clearSession(cardsKey);
@@ -794,4 +794,13 @@ if (!location.hash) history.replaceState(null, '', `#${initialView}`);
 HanyuCourse.keepHeaderOnEntry();
 navigate(initialView, false, false);
 if (!standalone && 'serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
-if (!standalone) HanyuCourse.initOfflineAudio($('offline-audio'),Object.values(KO_AUDIO),new URL('../',location.href));
+if (!standalone) {
+  const paths=Object.values(KO_AUDIO);
+  const base=new URL('../',location.href);
+  HanyuCourse.initOfflineAudio($('offline-audio'),paths,base);
+  HanyuCourse.initOfflineStatus({base,paths,groups:allUnitIds.map(id=>{
+    const words=entries.filter(word=>word.unit===id).map(word=>word.spoken.trim());
+    const scenes=guidedScenes.filter(scene=>scene.unit===id).flatMap(scene=>[...scene.dialogue,scene.model].map(([phrase])=>phrase));
+    return {title:()=>nameFor(id),paths:[...words,...scenes].map(text=>KO_AUDIO[text])};
+  })});
+}

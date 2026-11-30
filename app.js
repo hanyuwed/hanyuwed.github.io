@@ -2,7 +2,7 @@ import {words,selectWords,shuffled,restoreUnits} from './data.js';
 import {createPronunciationPlayer} from './audio-player.js?v=4';
 import {createPinyinPractice} from './pinyin-practice.js?v=2';
 const $=id=>document.getElementById(id), key='hanyu-progress-v1';
-const {languageKey, readLanguage, readStored, writeStored, rankedDictionary, normalizeSearch} = HanyuCourse;
+const {languageKey, readLanguage, readText, readStored, writeText, writeStored, rankedDictionary, normalizeSearch} = HanyuCourse;
 const deckKey = 'hanyu-deck-v1';
 const markPrefix = 'hanyu-progress-v2:';
 const wordById = new Map(words.map(word => [word.id, word]));
@@ -31,7 +31,7 @@ function renderLanguage() {
 function changeLanguage(next) {
   if (next === language) return;
   language = next;
-  try { localStorage.setItem(languageKey, next); } catch {}
+  writeText(languageKey,next);
   renderLanguage();
   navigate(view);
 }
@@ -64,7 +64,8 @@ const unitInfo = [
 ];
 const selectedUnitsKey='hanyu-selected-units-v1';
 let units=unitInfo.map(u=>u.id),restoredUnit=false;
-try{const saved=localStorage.getItem(selectedUnitsKey);const legacy=localStorage.getItem('hanyu-selected-unit-v1');const parsed=restoreUnits(saved,legacy);if(parsed){units=parsed;restoredUnit=true;}}catch{}
+const storedUnits=restoreUnits(readText(selectedUnitsKey),readText('hanyu-selected-unit-v1'));
+if(storedUnits){units=storedUnits;restoredUnit=true;}
 let draftUnits=[...units];
 let mode='all',reverse=false,showPy=false,revealed=false,queue=[],index=0,done=false,view='units',graded=new Set();
 let unitDestination = 'study';
@@ -113,7 +114,7 @@ $('startSelected').onclick=()=>{
   if(draftUnits.join()!==units.join()){
     units=[...draftUnits];
     mode='all';
-    try{localStorage.setItem(selectedUnitsKey,JSON.stringify(units));}catch{}
+    writeStored(selectedUnitsKey,units);
     start(true);
   }
   navigate(unitDestination);
@@ -209,9 +210,7 @@ $('goToPinyin').onclick = () => { navigate('pinyin'); $('pageTitle').focus(); wi
 
 let toastTimer;function toast(msg){$('toast').textContent=msg;$('toast').style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').style.display='none',3300);}
 function save(id, value) {
-  if (!writeStored(markPrefix + id, value)) {
-    toast(t('Браузер не разрешает сохранить прогресс.', 'Natijalarni brauzerda saqlab bo‘lmadi.'));
-  }
+  writeStored(markPrefix + id, value);
 }
 function saveDeck() {
   writeStored(deckKey, {units, mode, ids:queue.map(word => word.id), index, reverse, showPy, revealed, done, graded:[...graded]});
@@ -330,3 +329,6 @@ const initialView = availableViews.includes(location.hash.slice(1)) ? location.h
 if (!location.hash) history.replaceState(null, '', `#${initialView}`);
 HanyuCourse.keepHeaderOnEntry();
 renderLanguage();if(!restoreDeck())start(true);navigate(initialView,false);if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+const chineseAudio = group=>group.map(word=>'audio/'+word.id+'.mp3');
+HanyuCourse.initOfflineStatus({base:new URL('./',location.href),paths:chineseAudio(words),
+  groups:unitInfo.map(({id})=>({title:()=>unitTitle(id),paths:chineseAudio(unitWords(id))}))});

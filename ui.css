@@ -96,6 +96,18 @@ button:is(.primary, .secondary, .btn, .quiet, .text-button, .round, .accent-key)
 .guided-exercise { margin-block: 1rem; }
 .guided-exercise input { display: block; width: 100%; box-sizing: border-box; margin-block: .5rem; }
 .word a.btn { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
+.offline-availability {
+  display: flex; flex-wrap: wrap; gap: .35rem 1.25rem; align-items: baseline;
+  margin-block: .75rem 1rem; color: var(--muted,#4e5b50); font-size: .875rem;
+}
+.offline-availability p { margin: 0; }
+.offline-availability summary { cursor: pointer; }
+.offline-availability ul { margin-block: .5rem 0; padding-inline-start: 1.25rem; }
+.offline-availability li { margin-block: .2rem; overflow-wrap: anywhere; }
+.storage-warning {
+  margin-block: .75rem; padding: .75rem; color: var(--ink,#24362b);
+  background: #fbefd4; border-radius: var(--radius);
+}
 button:is(.primary, .assess #remember) { background: var(--green); color: #fff; }
 button.primary:hover:not(:disabled) { background: var(--green-hover); }
 button.secondary, .assess #again { color: var(--green); background: var(--soft); border: 1px solid var(--line); }

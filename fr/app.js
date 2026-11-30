@@ -921,7 +921,7 @@ function setLanguage(language) {
   if (language===lang) return;
   const previous = lang;
   lang = language;
-  try { localStorage.setItem(languageKey,lang); } catch { storage.available = false; }
+  if (!HanyuCourse.writeText(languageKey,lang)) storage.available = false;
   if (practice && mode==='writing') {
     const previousIndex = practice.index;
     practice.languageSessions.set(previous,{index:previousIndex,replies:practice.replies});
@@ -1100,4 +1100,14 @@ $('help-dialog').addEventListener('close',clearSound);
 updateRoute();
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
-if (typeof FR_AUDIO === 'object') HanyuCourse.initOfflineAudio($('offline-audio'),Object.values(FR_AUDIO),new URL('../',location.href));
+if (typeof FR_AUDIO === 'object') {
+  const base=new URL('../',location.href);
+  const paths=Object.values(FR_AUDIO);
+  HanyuCourse.initOfflineAudio($('offline-audio'),paths,base);
+  HanyuCourse.initOfflineStatus({base,paths,groups:[
+    ...Object.entries(TOPICS).map(([id,[,ru,uz]])=>({
+      title:()=>t(ru,uz),paths:topicEntries(id).map(entry=>recordingFor(entry.fr))
+    })),
+    {title:()=>t('Диктант','Diktant'),paths:DICTATION.map(([,text])=>recordingFor(text))}
+  ]});
+}

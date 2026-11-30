@@ -61,6 +61,7 @@ async function offlineAudit(context,base){
     ]){
       await page.goto(base+file+state);
       await page.locator(field).first().waitFor({state:'visible',timeout:7000});
+      if(file) await page.getByText('Уроки · доступны без сети',{exact:true}).waitFor();
       offlineRoutes.push(page.url().slice(base.length));
     }
     await context.setOffline(false);
@@ -81,6 +82,56 @@ async function offlineAudit(context,base){
     assert.equal(missing.status(),404);
     assert.equal(offlineRoutes.length,7);
   } finally {failedPath='';}
+}
+
+async function offlineIndicators(context,base) {
+  const page=await context.newPage();
+  await page.goto(base+'chinese.html#dictionary');
+  const audio=page.locator('[data-offline-recordings]');
+  await page.getByText('Уроки · доступны без сети',{exact:true}).waitFor();
+  await page.getByText('Аудиозаписи · 0 из 282 сохранено',{exact:true}).waitFor();
+  await page.locator('#wordList > .word > button').first().click();
+  await page.getByText('Аудиозаписи · 1 из 282 сохранено',{exact:true}).waitFor();
+  await audio.click();
+  const firstUnit=page.locator('.offline-availability li').first();
+  assert.match(await firstUnit.textContent(),/Юнит 1.*1 \/ 23/u);
+  await context.setOffline(true);
+  await page.reload();
+  await page.getByText('Уроки · доступны без сети',{exact:true}).waitFor();
+  await page.getByText('Аудиозаписи · 1 из 282 сохранено',{exact:true}).waitFor();
+  await page.evaluate(async()=>{
+    const shellName=(await caches.keys()).find(key=>key.startsWith('hanyuwed:/:'));
+    const shell=await caches.open(shellName);
+    await shell.delete(new URL('./data.js',location.href));
+    window.dispatchEvent(new Event('offline'));
+  });
+  await page.getByText('Уроки · нужно открыть с интернетом',{exact:true}).waitFor();
+  assert.equal(await audio.textContent(),'Аудиозаписи · 1 из 282 сохранено');
+}
+
+async function storageUnavailable(context,base) {
+  await context.addInitScript(()=>{
+    const setItem=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){
+      if(key.includes('pinyin') || key.includes('practice')) throw new DOMException('Test quota','QuotaExceededError');
+      return setItem.call(this,key,value);
+    };
+  });
+  const page=await context.newPage();
+  await page.goto(base+'chinese.html#pinyin');
+  await page.locator('#pinyinAnswer').fill('ni3');
+  const warning=page.locator('#progress-storage-warning');
+  assert.match(await warning.textContent(),/Браузер не сохраняет прогресс/u);
+  await page.locator('[data-pinyin-kind=words]').click();
+  await page.locator('[data-pinyin-kind=all]').click();
+  assert.equal(await page.locator('#pinyinAnswer').inputValue(),'ni3');
+  await page.goto(base+'ko/#practice');
+  await page.locator('#start-practice').click();
+  await page.locator('#answer').fill('черновик');
+  assert.match(await warning.textContent(),/Браузер не сохраняет прогресс/u);
+  await page.locator('[data-language=uz]').click();
+  await page.getByText(/Brauzer natijalarni saqlamayapti/u).waitFor();
+  assert.equal(await page.locator('#answer').inputValue(),'черновик');
 }
 
 async function keyboardAudit(context,base){
@@ -228,7 +279,7 @@ async function italian(context,base) {
   await page.locator('[data-language=uz]').click();
   await page.reload();
   assert.equal(await page.locator('.summary dd').first().textContent(),'1');
-  assert.match(await page.locator('details').first().textContent(),/до свидания/u);
+  assert.match(await page.locator('#content .practice > details').textContent(),/до свидания/u);
 }
 
 async function spanish(context,base) {
@@ -244,6 +295,7 @@ async function spanish(context,base) {
     await page.locator('#download-audio button').click();
     await page.getByRole('button',{name:'Аудио скачано'}).waitFor({timeout:20000});
   }
+  await page.getByText(/^Аудиозаписи · [1-9]\d* из \d+ сохранено$/u).waitFor();
   assert.deepEqual(missing,[]);
   await context.setOffline(true);
   await page.reload();
@@ -344,7 +396,7 @@ async function backup(context,base) {
       finally {await context.close();}
     };
     const results=await Promise.allSettled([arabic,italian,spanish,chinese,french,korean,italianOffline,backup,keyboardAudit,
-      chineseBasics,guidedGrammar,guidedScenes,guidedLayout].map(run));
+      chineseBasics,guidedGrammar,guidedScenes,guidedLayout,offlineIndicators,storageUnavailable].map(run));
     for(const result of results) if(result.status==='rejected'){console.error(result.reason);process.exitCode=1;}
     await run(offlineAudit);
   } finally {await browser.close();}

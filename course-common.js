@@ -8,20 +8,57 @@ const HanyuCourse = (() => {
     practice: ['Практика', 'Mashqlar'],
     dictionary: ['Словарь', 'Lug‘at']
   };
+  const t = (ru,uz) => document.documentElement.lang === 'uz' ? uz : ru;
+  const unsaved = new Map();
+
+  function storageWarning() {
+    if (document.getElementById('progress-storage-warning')) return;
+    const warning = document.createElement('p');
+    warning.id = 'progress-storage-warning';
+    warning.className = 'storage-warning';
+    warning.setAttribute('role','status');
+    const localize = () => {
+      warning.textContent = t('Браузер не сохраняет прогресс. Изменения доступны в этой вкладке до её закрытия или перезагрузки.',
+        'Brauzer natijalarni saqlamayapti. O‘zgarishlar varaq yopilguncha yoki yangilanguncha shu yerda qoladi.');
+    };
+    const navigation = document.querySelector('main nav');
+    if (navigation) navigation.after(warning);
+    else document.querySelector('main')?.prepend(warning);
+    localize();
+    new MutationObserver(localize).observe(document.documentElement,{attributeFilter:['lang']});
+  }
+
+  function readText(key) {
+    if (unsaved.has(key)) return unsaved.get(key);
+    try { return localStorage.getItem(key); }
+    catch { storageWarning(); return null; }
+  }
+
+  function writeText(key,value) {
+    try {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key,value);
+      unsaved.delete(key);
+      return true;
+    } catch {
+      unsaved.set(key,value);
+      storageWarning();
+      return false;
+    }
+  }
 
   function readLanguage(key = languageKey) {
-    try { return localStorage.getItem(key) === 'uz' ? 'uz' : 'ru'; }
-    catch { return 'ru'; }
+    return readText(key) === 'uz' ? 'uz' : 'ru';
   }
 
   function readStored(key, fallback = null) {
-    try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+    try { return JSON.parse(readText(key)) ?? fallback; }
     catch { return fallback; }
   }
 
   function writeStored(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); return true; }
-    catch { return false; }
+    try { return writeText(key,JSON.stringify(value)); }
+    catch { storageWarning(); return false; }
   }
 
   function normalizeSearch(value) {
@@ -50,6 +87,113 @@ const HanyuCourse = (() => {
   function keepHeaderOnEntry() {
     if (!location.hash || performance.getEntriesByType('navigation')[0]?.type === 'back_forward') return;
     window.addEventListener('load', () => requestAnimationFrame(() => window.scrollTo(0, 0)), {once:true});
+  }
+
+  function notifyOfflineAudio() {
+    document.dispatchEvent(new Event('hanyuwed-audio-cache'));
+  }
+
+  function initOfflineStatus({base,paths,groups=[],cachePrefix='hanyuwed-media:'}) {
+    const navigation = document.querySelector('main nav');
+    if (!navigation) return;
+    const section = document.createElement('section');
+    section.className = 'offline-availability';
+    section.innerHTML = '<p data-offline-lessons role="status"></p><details><summary data-offline-recordings></summary><ul></ul></details>';
+    navigation.after(section);
+    const lessons = section.querySelector('[data-offline-lessons]');
+    const recordings = section.querySelector('[data-offline-recordings]');
+    const list = section.querySelector('ul');
+    const supported = 'caches' in window && 'serviceWorker' in navigator;
+    const toUrls = values => [...new Set(values.filter(value=>typeof value === 'string')
+      .map(value=>new URL(value,location.href).href))];
+    const urls = toUrls(paths);
+    const sections = groups.map(group=>({...group,urls:toUrls(group.paths)}));
+    const audioCache = cachePrefix + base.pathname;
+    let lessonState = supported ? 'checking' : 'unsupported';
+    let cachedAudio = supported ? undefined : null;
+    let checkId = 0;
+    let audioCheckId = 0;
+    let timer;
+
+    function render() {
+      section.setAttribute('aria-label',t('Доступ без сети','Internetsiz foydalanish'));
+      const messages = {
+        checking:t('проверяем…','tekshirilmoqda…'),
+        ready:t('доступны без сети','internetsiz ochiladi'),
+        unavailable:t('нужно открыть с интернетом','internet bilan ochish kerak'),
+        unknown:t('не удалось проверить','tekshirib bo‘lmadi'),
+        unsupported:t('браузер не поддерживает офлайн-доступ','brauzer oflayn rejimni qo‘llamaydi')
+      };
+      const lessonText = t('Уроки · ','Darslar · ') + messages[lessonState];
+      if (lessons.textContent !== lessonText) lessons.textContent = lessonText;
+      const count = files=>files.reduce((sum,url)=>sum+Number(cachedAudio.has(url)),0);
+      recordings.textContent = t('Аудиозаписи · ','Audioyozuvlar · ') +
+        (cachedAudio === undefined ? messages.checking : cachedAudio === null ? messages[supported?'unknown':'unsupported'] :
+          t(`${count(urls)} из ${urls.length} сохранено`, `${urls.length} tadan ${count(urls)} tasi saqlangan`));
+      recordings.parentElement.hidden = !urls.length;
+      list.replaceChildren(...(cachedAudio ? sections.filter(group=>group.urls.length).map(group=>{
+        const saved = count(group.urls);
+        const item = document.createElement('li');
+        item.textContent = group.title() + ' · ' + (saved === group.urls.length ?
+          t('всё аудио сохранено','barcha audio saqlangan') : `${saved} / ${group.urls.length}`);
+        return item;
+      }) : []));
+    }
+
+    function checkLessons() {
+      const id = ++checkId;
+      const controller = navigator.serviceWorker.controller;
+      if (!controller) {
+        lessonState = 'unavailable';
+        render();
+        return;
+      }
+      const channel = new MessageChannel();
+      const finish = state => {
+        clearTimeout(timeout);
+        channel.port1.close();
+        if (id !== checkId) return;
+        lessonState = state;
+        render();
+      };
+      const timeout = setTimeout(()=>finish('unknown'),3000);
+      channel.port1.onmessage = event=>finish(event.data?.ready === true ? 'ready' :
+        event.data?.ready === false ? 'unavailable' : 'unknown');
+      try { controller.postMessage('hanyuwed-offline-status',[channel.port2]); }
+      catch { finish('unknown'); }
+    }
+
+    async function checkAudio() {
+      const id = ++audioCheckId;
+      let available = null;
+      try {
+        available = await caches.has(audioCache) ?
+          new Set((await (await caches.open(audioCache)).keys()).map(request=>request.url)) : new Set();
+      } catch {}
+      if (id !== audioCheckId) return;
+      cachedAudio = available;
+      render();
+    }
+    function refresh() {
+      checkLessons();
+      void checkAudio();
+    }
+    function scheduleAudio() {
+      clearTimeout(timer);
+      timer = setTimeout(()=>void checkAudio(),180);
+    }
+    render();
+    new MutationObserver(render).observe(document.documentElement,{attributeFilter:['lang']});
+    if (supported) {
+      navigator.serviceWorker.addEventListener('controllerchange',refresh);
+      window.addEventListener('online',refresh);
+      window.addEventListener('offline',refresh);
+      window.addEventListener('pageshow',refresh);
+      document.addEventListener('visibilitychange',()=>{if (!document.hidden) refresh();});
+      document.addEventListener('playing',scheduleAudio,true);
+      document.addEventListener('hanyuwed-audio-cache',scheduleAudio);
+      refresh();
+    }
   }
 
   function initOfflineAudio(container, paths, siteBase) {
@@ -108,7 +252,7 @@ const HanyuCourse = (() => {
           if (batch.some(item => item.status === 'rejected')) throw new Error('Audio download incomplete');
         }
       } catch { error = !signal.aborted; }
-      finally { download = null; render(); }
+      finally { download = null; render(); notifyOfflineAudio(); }
     });
     container.hidden = false;
     render();
@@ -118,5 +262,6 @@ const HanyuCourse = (() => {
     return {setPaths(items) { urls=toUrls(items); error=false; render(); }};
   }
 
-  return Object.freeze({languageKey, labels, readLanguage, readStored, writeStored, normalizeSearch, rankedDictionary, initOfflineAudio, keepHeaderOnEntry});
+  return Object.freeze({languageKey, labels, readLanguage, readText, readStored, writeText, writeStored,
+    normalizeSearch, rankedDictionary, initOfflineAudio, initOfflineStatus, notifyOfflineAudio, keepHeaderOnEntry});
 })();

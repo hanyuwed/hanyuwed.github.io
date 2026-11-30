@@ -9,15 +9,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
 }[c]));
 
-function write(key, value) {
-  if (!writeStored(key,value)) storageWarning();
-}
-
-function storageWarning() {
-  $('storage-message').hidden = false;
-  $('storage-message').textContent = t('Браузер не сохранил прогресс. Можно продолжать в этой вкладке.',
-    'Brauzer natijani saqlamadi. Shu oynada davom etish mumkin.');
-}
+const write = writeStored;
 
 let lang = readLanguage();
 const t = (ru,uz) => lang === 'uz' ? uz : ru;
@@ -523,8 +515,7 @@ document.addEventListener('click',event => {
   const toggle = event.target.closest('button[data-language]');
   if (toggle) {
     lang = toggle.dataset.language;
-    try { localStorage.setItem(languageKey,lang); }
-    catch { storageWarning(); }
+    HanyuCourse.writeText(languageKey,lang);
     render();
     return;
   }
@@ -694,3 +685,7 @@ route();
 if (document.documentElement.dataset.standalone === undefined && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('../sw.js').catch(() => {});
 }
+if (document.documentElement.dataset.standalone === undefined) HanyuCourse.initOfflineStatus({
+  base:new URL('../',courseBase),paths:Object.values(IT_AUDIO).map(id=>'audio/'+id+'.mp3'),
+  groups:IT_UNITS.map(unit=>({title:()=>t(unit.ru,unit.uz),paths:lessonAudio(unit.id)}))
+});
