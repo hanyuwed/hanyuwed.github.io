@@ -134,6 +134,50 @@ async function storageUnavailable(context,base) {
   assert.equal(await page.locator('#answer').inputValue(),'черновик');
 }
 
+async function pinyinKeyboard(context,base) {
+  const page=await context.newPage();
+  const {words}=await import('../data.js');
+  const currentAnswer=async()=>{
+    const id=await page.evaluate(()=>{
+      const key=Object.keys(localStorage).find(key=>key.startsWith('hanyu-pinyin-session-v2:'));
+      const session=JSON.parse(localStorage.getItem(key));
+      return session.ids[session.index];
+    });
+    return words.find(word=>word.id===id).pinyin.split('/')[0].trim();
+  };
+  await page.goto(base+'chinese.html#pinyin');
+  const input=page.locator('#pinyinAnswer');
+  await input.tap();
+  const answer=await currentAnswer();
+  await input.fill(answer);
+  await page.evaluate(()=>{
+    document.body.dataset.pinyinBlurs='0';
+    document.getElementById('pinyinAnswer').addEventListener('blur',()=>{
+      document.body.dataset.pinyinBlurs=String(Number(document.body.dataset.pinyinBlurs)+1);
+    });
+  });
+  await page.locator('#pinyinCheck').tap();
+  assert.equal(await input.getAttribute('aria-readonly'),'true');
+  assert.equal(await input.evaluate(element=>element===document.activeElement && !element.readOnly),true);
+  await page.keyboard.insertText('x');
+  assert.equal(await input.inputValue(),answer);
+  await page.locator('#pinyinNext').tap();
+  assert.equal(await input.inputValue(),'');
+  assert.equal(await input.evaluate(element=>element===document.activeElement && !element.readOnly),true);
+  assert.equal(await page.locator('body').getAttribute('data-pinyin-blurs'),'0');
+  await input.fill(await currentAnswer());
+  await input.press('Enter');
+  assert.equal(await input.getAttribute('aria-readonly'),'true');
+  await input.press('Enter');
+  assert.equal(await input.inputValue(),'');
+  await input.fill(await currentAnswer());
+  await page.locator('#pinyinCheck').tap();
+  await page.reload();
+  await page.locator('#pinyinNext').tap();
+  assert.equal(await input.evaluate(element=>element===document.activeElement && !element.readOnly),true);
+  assert.equal(await input.inputValue(),'');
+}
+
 async function keyboardAudit(context,base){
   try {
     const page=await context.newPage();
@@ -390,13 +434,13 @@ async function backup(context,base) {
   try {
     const base='http://127.0.0.1:'+server.address().port+'/';
     const run=async test=>{
-      const context=await browser.newContext({viewport:{width:360,height:800}});
+      const context=await browser.newContext({viewport:{width:360,height:800},hasTouch:test===pinyinKeyboard});
       try {await test(context,base); console.log(test.name+' passed');}
       catch(error) {throw new Error(test.name+': '+error.message,{cause:error});}
       finally {await context.close();}
     };
     const results=await Promise.allSettled([arabic,italian,spanish,chinese,french,korean,italianOffline,backup,keyboardAudit,
-      chineseBasics,guidedGrammar,guidedScenes,guidedLayout,offlineIndicators,storageUnavailable].map(run));
+      chineseBasics,guidedGrammar,guidedScenes,guidedLayout,offlineIndicators,storageUnavailable,pinyinKeyboard].map(run));
     for(const result of results) if(result.status==='rejected'){console.error(result.reason);process.exitCode=1;}
     await run(offlineAudit);
   } finally {await browser.close();}

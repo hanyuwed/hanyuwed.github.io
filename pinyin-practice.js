@@ -57,6 +57,7 @@ export function createPinyinPractice(root, t) {
   let queue = [];
   let index = 0;
   let result = '';
+  let checkedAnswer = '';
   let missed = new Set();
   const preferenceKey = () => 'hanyu-pinyin-options-v2:' + selection;
   const sessionKey = () => 'hanyu-pinyin-session-v2:' + [selection,kind,amount.value].join(':');
@@ -84,9 +85,11 @@ export function createPinyinPractice(root, t) {
     return true;
   }
 
+  function isAnswered() { return result === 'correct' || result === 'revealed'; }
+
   function renderQuestion() {
     const word = queue[index];
-    const answered = result === 'correct' || result === 'revealed';
+    const answered = isAnswered();
     activity.hidden = !word;
     empty.hidden = queue.length > 0;
     complete.hidden = queue.length === 0 || Boolean(word);
@@ -104,7 +107,9 @@ export function createPinyinPractice(root, t) {
 
     position.textContent = `${index + 1} / ${queue.length}`;
     prompt.textContent = word.hanzi;
-    input.readOnly = answered;
+    // Keep the native control editable so mobile browsers retain the keyboard.
+    if (answered) checkedAnswer = input.value;
+    input.setAttribute('aria-readonly', String(answered));
     input.setAttribute('aria-invalid', String(result === 'incorrect'));
     check.hidden = answered;
     show.hidden = answered;
@@ -154,11 +159,24 @@ export function createPinyinPractice(root, t) {
     else save();
   });
 
+  input.addEventListener('beforeinput', event => {
+    if (isAnswered()) event.preventDefault();
+  });
   input.addEventListener('input', () => {
+    if (isAnswered()) {
+      input.value = checkedAnswer;
+      return;
+    }
     result = '';
     renderQuestion();
     save();
   });
+  for (const button of [check,show,next]) {
+    button.addEventListener('mousedown', event => {
+      if (event.button === 0 && document.activeElement === input) event.preventDefault();
+    });
+  }
+
   function checkAnswer() {
     const word = queue[index];
     if (check.hidden || !word) return;
@@ -170,28 +188,34 @@ export function createPinyinPractice(root, t) {
 
     renderQuestion();
     save();
-    if (result === 'correct') next.focus();
+    if (result === 'correct' && document.activeElement !== input) next.focus();
     else input.focus();
   }
+  function nextQuestion() {
+    if (!isAnswered()) return;
+    index += 1;
+    // Focus while the tapped button is still visible and the gesture is active.
+    if (queue[index]) input.focus();
+    resetAnswer();
+    if (!queue[index]) restart.focus();
+  }
+
   check.addEventListener('click', checkAnswer);
   input.addEventListener('keydown', event => {
     if (event.key !== 'Enter' || event.isComposing) return;
     event.preventDefault();
-    checkAnswer();
+    if (event.repeat) return;
+    if (isAnswered()) nextQuestion();
+    else checkAnswer();
   });
   show.addEventListener('click', () => {
     missed.add(queue[index].id);
     result = 'revealed';
     renderQuestion();
     save();
-    next.focus();
+    if (document.activeElement !== input) next.focus();
   });
-  next.addEventListener('click', () => {
-    index += 1;
-    resetAnswer();
-    if (queue[index]) input.focus();
-    else restart.focus();
-  });
+  next.addEventListener('click', nextQuestion);
   restart.addEventListener('click', () => {
     start();
     input.focus();

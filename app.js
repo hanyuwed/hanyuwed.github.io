@@ -1,6 +1,6 @@
 import {words,selectWords,shuffled,restoreUnits} from './data.js';
 import {createPronunciationPlayer} from './audio-player.js?v=4';
-import {createPinyinPractice} from './pinyin-practice.js?v=2';
+import {createPinyinPractice} from './pinyin-practice.js?v=3';
 const $=id=>document.getElementById(id), key='hanyu-progress-v1';
 const {languageKey, readLanguage, readText, readStored, writeText, writeStored, rankedDictionary, normalizeSearch} = HanyuCourse;
 const deckKey = 'hanyu-deck-v1';
