@@ -56,7 +56,7 @@ async function offlineAudit(context,base){
     const offlineRoutes=[];
     for(const [file,state,field] of [
       ['', '', '.course-list'],['chinese.html','#pinyin','#pinyinPractice button'],['ar','#dictionary','#word-list .dictionary-item'],
-      ['ko/','#practice','#practice-mode'],['fr/','#practice/context','[data-setting=amount]'],
+      ['ko/','#practice','#practice-limit-number'],['fr/','#practice/context','#practice-amount-number'],
       ['it/','#practice','#mode'],['es/','#practice','#practice-group']
     ]){
       await page.goto(base+file+state);
@@ -428,6 +428,64 @@ async function backup(context,base) {
   assert.equal(await page.evaluate(()=>localStorage.getItem('hanyu-progress-v2:1')),'"known"');
 }
 
+async function practiceAmounts(context,base) {
+  const page=await context.newPage();
+  for (const [route,id,start,position] of [
+    ['chinese.html#pinyin','pinyinAmount',null,'#pinyinPosition'],
+    ['ko/#practice','practice-limit','#start-practice','#question-count'],
+    ['ar/#practice','size','[data-action=start-practice]','#practice-run progress'],
+    ['fr/#practice','practice-amount','[data-action=start-practice]','progress'],
+    ['it/#practice','amount','[data-action=start]','progress'],
+    ['es/#practice','practice-limit','[data-action=start]','progress']
+  ]) {
+    await page.goto(base+route);
+    const number=page.locator('#'+id+'-number');
+    const all=page.locator('.practice-amount [data-practice-amount-all]');
+    const count=page.locator(route.startsWith('ko')?'#practice-count':'#'+id+'-count');
+    await number.fill('999999');
+    await number.press('Enter');
+    assert.equal(await number.getAttribute('inputmode'),'numeric',route);
+    assert.ok(await all.evaluate(button=>button.getBoundingClientRect().right<=innerWidth+1),route);
+    const [effective,available]=route.startsWith('chinese') ?
+      [Number((await page.locator(position).textContent()).match(/\d+$/u)[0]),
+        await page.evaluate(async()=>{
+          const {words}=await import('./data.js');
+          return new Set(words.filter(word=>word.pinyin.trim()).map(word=>JSON.stringify([word.hanzi,word.pinyin]))).size;
+        })] :
+      route.startsWith('ko') ?
+        (await count.textContent()).match(/\d+/gu).map(Number) :
+        [Number(await count.textContent()),Number(await count.getAttribute('data-available'))];
+    assert.ok(available>2,route);
+    assert.equal(effective,available,route);
+    await all.click();
+    assert.equal(await all.getAttribute('aria-pressed'),'true',route);
+    assert.equal(await number.inputValue(),'',route);
+    if (route.startsWith('chinese')) assert.match(await page.locator(position).textContent(),new RegExp('/ '+available+'$'));
+    else if (route.startsWith('ko')) assert.match(await count.textContent(),new RegExp(available+' / '+available+'$'));
+    else assert.equal(Number(await count.textContent()),available,route);
+    await number.fill('0');
+    await number.press('Enter');
+    assert.equal(await all.getAttribute('aria-pressed'),'true',route);
+    assert.equal(await number.inputValue(),'',route);
+    await number.fill('2');
+    if (start) await page.locator(start).click();
+    else await number.press('Enter');
+    const progress=page.locator(position);
+    if (position.endsWith('progress')) assert.equal(await progress.getAttribute('max'),'2',route);
+    else assert.match(await progress.textContent(),/\/ 2$/u);
+    await page.reload();
+    if (position.endsWith('progress')) assert.equal(await progress.getAttribute('max'),'2',route);
+    else assert.match(await progress.textContent(),/\/ 2$/u);
+  }
+  await page.evaluate(()=>localStorage.clear());
+  await page.goto(base+'it/#practice');
+  await page.locator('#mode').selectOption('dictation');
+  await page.locator('.practice-amount [data-practice-amount-all]').click();
+  const recordings=await page.locator('#amount-count').getAttribute('data-available');
+  await page.locator('[data-action=start]').click();
+  assert.equal(await page.locator('progress').getAttribute('max'),recordings);
+}
+
 (async()=>{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const browser=await chromium.launch({channel:process.env.HANYUWED_BROWSER_CHANNEL,headless:true});
@@ -440,7 +498,7 @@ async function backup(context,base) {
       finally {await context.close();}
     };
     const results=await Promise.allSettled([arabic,italian,spanish,chinese,french,korean,italianOffline,backup,keyboardAudit,
-      chineseBasics,guidedGrammar,guidedScenes,guidedLayout,offlineIndicators,storageUnavailable,pinyinKeyboard].map(run));
+      chineseBasics,guidedGrammar,guidedScenes,guidedLayout,offlineIndicators,storageUnavailable,pinyinKeyboard,practiceAmounts].map(run));
     for(const result of results) if(result.status==='rejected'){console.error(result.reason);process.exitCode=1;}
     await run(offlineAudit);
   } finally {await browser.close();}

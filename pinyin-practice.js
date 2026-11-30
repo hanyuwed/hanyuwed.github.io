@@ -139,7 +139,7 @@ export function createPinyinPractice(root, t) {
     });
     const unique = new Map(filtered.map(word => [`${word.hanzi}\0${word.pinyin}`, word]));
     queue = shuffled([...unique.values()]);
-    if (amount.value !== 'all') queue = queue.slice(0,Number(amount.value));
+    queue = queue.slice(0,HanyuCourse.practiceCount(amount.value,queue.length));
     missed = new Set();
     index = 0;
     resetAnswer();
@@ -231,7 +231,7 @@ export function createPinyinPractice(root, t) {
       const options = HanyuCourse.readStored(preferenceKey()) ||
         (legacy?.selection === selection ? {kind:legacy.kind,amount:'all'} : {});
       kind = ['characters','words'].includes(options.kind) ? options.kind : 'all';
-      amount.value = ['20','all'].includes(options.amount) ? options.amount : '10';
+      HanyuCourse.setPracticeAmount(amount,HanyuCourse.normalizePracticeAmount(options.amount));
       for (const filter of filters) filter.setAttribute('aria-pressed',String(filter.dataset.pinyinKind===kind));
       if (!restore()) start();
     } else {

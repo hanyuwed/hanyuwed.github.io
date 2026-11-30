@@ -1,6 +1,7 @@
 'use strict';
 
-const {languageKey, readLanguage, readStored:saved, writeStored} = HanyuCourse;
+const {languageKey, readLanguage, readStored:saved, writeStored,
+  normalizePracticeAmount, practiceAmount, practiceCount, practiceAmountCount} = HanyuCourse;
 const prefix = 'hanyuwed:es:';
 const keys = {deck: prefix + 'deck:v1', units: prefix + 'units:v1', session: prefix + 'session:v1', practiceLimit: prefix + 'practice-limit:v1', word: id => prefix + 'progress:v1:' + id};
 const $ = id => document.getElementById(id);
@@ -51,7 +52,7 @@ let session = restoreSession(saved(keys.session,null));
 let practiceUnit = ES_UNITS[session?.unit]?.id ?? [...chosen][0] ?? 0;
 let mode = session?.mode ?? 'from-es';
 const savedPracticeLimit = saved(keys.practiceLimit,10);
-let practiceLimit = [0,10,20].includes(savedPracticeLimit) ? savedPracticeLimit : 10;
+let practiceLimit = normalizePracticeAmount(savedPracticeLimit === 0 ? 'all' : savedPracticeLimit);
 let focusNavigation = false;
 let query = '';
 let dictUnit = 'all';
@@ -382,13 +383,10 @@ function renderPractice() {
     selectOptions(practiceModes[group],mode)+'</select></label>';
   const lesson = ES_LESSONS[practiceUnit];
   const count = mode === 'grammar' ? lesson.drills.length : testWords(practiceUnit,mode).length;
-  const shownCount = practiceLimit === 0 ? count : Math.min(count, practiceLimit);
-  const limits = [[10,'10','10'],[20,'20','20'],[0,'Все','Barchasi']].map(([value,ru,uz]) =>
-    '<option value="' + value + '"' + (practiceLimit === value ? ' selected' : '') + '>' + t(ru,uz) + '</option>').join('');
+  const shownCount = practiceAmountCount('practice-limit',practiceLimit,count);
   return '<section><div class="surface lesson"><div class="bar controls"><label>' + t('Юнит','Dars') +
     '<select id="practice-unit">' + unitOptions(practiceUnit) + '</select></label><label>' + t('Режим','Rejim') +
-    '<select id="practice-group">' + groups + '</select></label>'+modes+'<label>' + t('Количество вопросов','Savollar soni') +
-    '<select id="practice-limit">' + limits + '</select></label>' +
+    '<select id="practice-group">' + groups + '</select></label>'+modes+practiceAmount('practice-limit',practiceLimit) +
     '</div><p class="meta" role="status">' + t(`Вопросов в тесте: ${shownCount} из ${count}`, `Savollar soni: ${shownCount} / ${count}`) + '</p>' +
     btn('Начать тест','Testni boshlash','start','','primary') + '</div><details class="surface lesson"><summary>' +
     t('Материалы юнита и аудио','Dars materiallari va audio') + '</summary><div id="download-audio" data-unit="' +
@@ -717,7 +715,7 @@ document.addEventListener('click',event => {
   }
   if (action === 'start') {
     const questions = mode === 'grammar' ? shuffled(drillQuestions(practiceUnit)) : wordQuestions(practiceUnit,mode);
-    start(practiceLimit ? questions.slice(0,practiceLimit) : questions);
+    start(questions.slice(0,practiceCount(practiceLimit,questions.length)));
     return;
   }
   if (action === 'check') { verify(); return; }
@@ -796,14 +794,14 @@ content.addEventListener('input',event => {
 content.addEventListener('change',event => {
   const {id,value} = event.target;
   if (id === 'dict-unit') { dictUnit = value; dictLimit = 35; updateDictionary(); }
-  if (['practice-unit','materials-unit','practice-group','mode','practice-limit'].includes(id)) {
+  if (id === 'practice-limit') {
+    practiceLimit = value;
+    write(keys.practiceLimit,value === 'all' ? 0 : Number(value));
+  }
+  if (['practice-unit','materials-unit','practice-group','mode'].includes(id)) {
     if (id === 'practice-unit' || id === 'materials-unit') practiceUnit = Number(value);
     else if (id === 'practice-group') mode = practiceModes[value][0][0];
-    else if (id === 'mode') mode = value;
-    else {
-      practiceLimit = Number(value);
-      write(keys.practiceLimit,practiceLimit);
-    }
+    else mode = value;
     render();
     $(id)?.focus();
   }

@@ -145,6 +145,7 @@ window.speechSynthesis?.addEventListener('voiceschanged', () => {
   if (view === 'practice' && $('practice-mode').value === 'dictation') renderPractice();
 });
 
+$('practice-amount-slot').outerHTML = HanyuCourse.practiceAmount('practice-limit');
 const localized = [...document.querySelectorAll('[data-uz]')].map(element => [element, element.textContent]);
 const attributes = ['aria-label', 'placeholder', 'title'].flatMap(attribute =>
   [...document.querySelectorAll(`[data-uz-${attribute}]`)].map(element => [element, attribute, element.getAttribute(attribute)])
@@ -391,7 +392,10 @@ function restorePractice(session = json(practiceKey)) {
       !validPosition(session.index, session.queue.length) || !Array.isArray(session.outcomes) ||
       !Array.isArray(session.controls) || session.controls.length !== practiceControls.length) return;
   practiceControls.forEach((id, index) => {
-    if ([...$(id).options].some(option => option.value === session.controls[index])) $(id).value = session.controls[index];
+    const control = $(id);
+    const value = session.controls[index];
+    if (id === 'practice-limit') HanyuCourse.setPracticeAmount(control,HanyuCourse.normalizePracticeAmount(value,control.value));
+    else if ([...control.options].some(option => option.value === value)) control.value = value;
   });
   const legacyStrict = session.controls[0] === 'spelling';
   if (legacyStrict) $('practice-mode').value = 'meaning';
@@ -426,7 +430,7 @@ function loadPracticeSetup() {
 function newPractice(queue, locale = language) {
   if (!queue) {
     queue = randomOrder(practiceTasks());
-    if ($('practice-limit').value !== 'all') queue = queue.slice(0, Number($('practice-limit').value));
+    queue = queue.slice(0,HanyuCourse.practiceCount($('practice-limit').value,queue.length));
   }
   practice = {queue,locale,index:0,report:[],result:'',hadMistake:false,completed:false,heard:false};
   $('answer').value = '';
@@ -437,7 +441,7 @@ function renderPractice() {
   const mode = $('practice-mode').value;
   const task = currentTask();
   const available = practiceTasks().length;
-  const count = $('practice-limit').value === 'all' ? available : Math.min(Number($('practice-limit').value),available);
+  const count = HanyuCourse.practiceCount($('practice-limit').value,available);
   text('practice-scope',selected.size ? [...selected].map(nameFor).join(' · ') : t('Уроки не выбраны','Darslar tanlanmagan'));
   text('practice-count',t('Заданий: ','Mashqlar: ')+count+' / '+available);
   show('start-practice',!practice && count>0);

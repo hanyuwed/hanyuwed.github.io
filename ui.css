@@ -117,6 +117,19 @@ button.secondary, .assess #again { color: var(--green); background: var(--soft);
 input:is([type=search], [type=text]), select { min-height: 46px; max-width: 100%; border-color: #a8b3a4; border-radius: var(--radius); background: var(--paper); font: 1rem/1.4 var(--sans); }
 :is(.bar, .controls) label { min-width: 0; max-width: 100%; }
 :is(.bar, .controls, .field) label > select, label.field > select { width: 100%; min-width: 0; }
+.practice-amount { display: grid; align-content: end; gap: 4px; min-width: 0; max-width: 100%; }
+.practice-amount > label { font: 600 .875rem/1.4 var(--sans); }
+.practice-amount-controls { display: flex; align-items: center; gap: 6px; }
+.practice-amount-controls input[type=text] {
+  box-sizing: border-box; width: 5.5rem; min-width: 0; height: 46px; padding-inline: 8px;
+  border: 1px solid #a8b3a4; color: var(--ink); text-align: center; font-variant-numeric: tabular-nums;
+}
+.practice-amount-controls button {
+  min-height: 46px; padding: 0 13px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--soft); color: var(--green); font: 600 .875rem/1.4 var(--sans);
+}
+.practice-amount-controls button[aria-pressed=true] { border-color: var(--green); background: var(--green); color: #fff; }
+.practice-amount-controls button:hover { border-color: var(--green); }
 .search { min-height: 48px; border-radius: var(--radius); border-color: #a8b3a4; padding-block: 0; }
 .search input[type=search] { min-height: 46px; border: 0; background: transparent; }
 

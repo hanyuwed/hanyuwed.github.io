@@ -507,11 +507,12 @@ function restorePractice() {
   const legacy = scopedVerb ? storage.read(PREFIX + 'practice:v1:' + mode,null) : null;
   const saved = storage.read(practiceKey(mode),null) || (legacy?.settings?.verb===scopedVerb ? legacy : null);
   const options = {
-    direction:['to-fr','from-fr'], amount:['10','20','all'],
+    direction:['to-fr','from-fr'],
     verb:['all',...(mode==='past'?COURSE.past:COURSE.present).map(entry => entry.verb)],
     person:['all',...PERSONS], form:Object.keys(FORMS), pastAux:['all','être','avoir'], pastForm:Object.keys(PAST_FORMS)
   };
   settings = {...defaultSettings};
+  settings.amount = HanyuCourse.normalizePracticeAmount(saved?.settings?.amount,defaultSettings.amount);
   for (const [key,values] of Object.entries(options)) {
     if (values.includes(saved?.settings?.[key])) settings[key] = saved.settings[key];
   }
@@ -543,7 +544,7 @@ function availableExercises() {
 function practiceStart(items) {
   updateVoices();
   let queue = items || shuffle(availableExercises());
-  if (!items && settings.amount!=='all') queue = queue.slice(0,Number(settings.amount));
+  if (!items) queue = queue.slice(0,HanyuCourse.practiceCount(settings.amount,queue.length));
   if (!queue.length) {
     if (mode==='dictation') soundStatus = t('Записи для диктанта недоступны. Попробуй письменное упражнение.','Diktant audiolari mavjud emas. Yozma mashqni sinab ko‘r.');
     return false;
@@ -607,7 +608,7 @@ function practiceOptions() {
       fields.push(selectField('person',t('Лицо','Shaxs'),[['all',all],...PERSONS.map(p=>[p,p])]));
     }
   }
-  fields.push(selectField('amount',t('Заданий','Mashqlar soni'),[['10','10'],['20','20'],['all',t('Все доступные','Barcha mavjud')]]));
+  fields.push(HanyuCourse.practiceAmount('practice-amount',settings.amount));
   const empty = mode==='writing' && !selected.size;
   const inversionJe = mode==='present' && settings.form==='inversion' && settings.person==='je';
   const agreementAvoir = mode==='past' && settings.pastForm==='agreement' && (
@@ -619,7 +620,7 @@ function practiceOptions() {
     t('Записи для диктанта недоступны.','Diktant audiolari mavjud emas.') : '';
   const reference = mode==='present' ? presentReference() : mode==='past' ? pastReference() : '';
   const available = availableExercises().length;
-  const count = settings.amount==='all' ? available : Math.min(available,Number(settings.amount));
+  const count = HanyuCourse.practiceAmountCount('practice-amount',settings.amount,available);
   const contextFilters = (mode==='context'||Object.hasOwn(CONTEXT_MODES,mode)) ?
     '<nav class="tabs mode-nav" aria-label="'+t('Тема грамматики','Grammatika mavzusi')+'">'+
     Object.entries({context:['Все темы','Barcha mavzular'],...CONTEXT_MODES})
@@ -629,7 +630,7 @@ function practiceOptions() {
     '<p class="detail" role="status">'+t('Заданий: ','Mashqlar: ')+count+' / '+available+'</p>'+
     (notice?'<p class="detail">'+esc(notice)+'</p>':'')+
     (missingDictation?'<a href="#practice">'+t('Открыть письменное упражнение','Yozma mashqni ochish')+'</a>':'')+'<div>'+
-    actionButton(t('Начать','Boshlash'),'start-practice','primary',notice||!count?'disabled':'')+'</div>'+soundRegion()+'</section>'+reference;
+    actionButton(t('Начать','Boshlash'),'start-practice','primary',notice||!available?'disabled':'')+'</div>'+soundRegion()+'</section>'+reference;
 }
 
 function resultPage() {
@@ -1080,6 +1081,10 @@ main.addEventListener('change',event=>{
   if (target.id==='word-filter') {
     dictFilter = target.value;
     $('word-list').innerHTML = dictionaryResults();
+  }
+  if (target.id==='practice-amount') {
+    settings.amount = target.value;
+    savePractice();
   }
   if (target.dataset.setting) {
     const key = target.dataset.setting;

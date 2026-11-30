@@ -12,7 +12,7 @@
 <link rel="canonical" href="https://hanyuwed.github.io/ko/">
 <title>HanyuWed · Корейский</title>
 <link rel="stylesheet" href="./styles.css?v=3">
-<link rel="stylesheet" href="../ui.css?v=3">
+<link rel="stylesheet" href="../ui.css?v=4">
 <link rel="stylesheet" href="../course-audio.css">
 
   <meta property="og:type" content="website">
@@ -129,13 +129,7 @@
             <option value="dictation" data-uz="Diktant">Диктант</option>
           </select>
         </label>
-        <label for="practice-limit"><span data-uz="Savollar soni">Объём</span>
-          <select class="btn" id="practice-limit">
-            <option value="10" data-uz="10 tagacha">До 10 заданий</option>
-            <option value="20" data-uz="20 tagacha">До 20 заданий</option>
-            <option value="all" data-uz="Barcha mavjud">Все доступные</option>
-          </select>
-        </label>
+        <div id="practice-amount-slot"></div>
         <label id="number-options" for="number-kind" hidden><span data-uz="Son yoki sana turi">Система или формат</span>
           <select class="btn" id="number-kind">
             <option value="all" data-uz="Hammasi">Все</option>
@@ -195,9 +189,9 @@
     <div id="offline-audio" class="below" hidden><button type="button" class="btn"></button><p class="meta" role="status"></p></div>
   </main>
 </div>
-<script defer src="../course-common.js?v=3"></script>
+<script defer src="../course-common.js?v=4"></script>
   <script src="../guided-learning.js" defer></script>
 <script defer src="../course-audio.js?v=2"></script>
-<script type="module" src="./app.js?v=6"></script>
+<script type="module" src="./app.js?v=7"></script>
 </body>
 </html>

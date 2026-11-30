@@ -1,6 +1,6 @@
 import {words,selectWords,shuffled,restoreUnits} from './data.js';
 import {createPronunciationPlayer} from './audio-player.js?v=4';
-import {createPinyinPractice} from './pinyin-practice.js?v=3';
+import {createPinyinPractice} from './pinyin-practice.js?v=4';
 const $=id=>document.getElementById(id), key='hanyu-progress-v1';
 const {languageKey, readLanguage, readText, readStored, writeText, writeStored, rankedDictionary, normalizeSearch} = HanyuCourse;
 const deckKey = 'hanyu-deck-v1';
@@ -9,6 +9,7 @@ const wordById = new Map(words.map(word => [word.id, word]));
 let language = readLanguage();
 
 const t = (ru, uz) => language === 'uz' ? uz : ru;
+$('pinyinLength').innerHTML = HanyuCourse.practiceAmount('pinyinAmount');
 const staticTranslations = [...document.querySelectorAll('[data-uz]')].map(node => ({
   node, ru: [...node.childNodes], uz: node.dataset.uz,
 }));

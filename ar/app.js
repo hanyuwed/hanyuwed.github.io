@@ -2,6 +2,7 @@ import { entries, units } from './data.js';
 import { approvedAnswer, bareArabic, cleanTranslation, graphemes, searchArabic } from './answers.js?v=2';
 import { recordings } from './speech-data.js';
 
+const {normalizePracticeAmount, practiceAmount, practiceCount, practiceAmountCount} = HanyuCourse;
 const $ = id => document.getElementById(id);
 const situationalPhrases = [
   ['اِسْمِي مَرْيَمُ وَأَنَا طَالِبَةٌ.','Меня зовут Марьям, и я студентка.','Ismim Maryam, men talabaman.'],
@@ -82,7 +83,9 @@ let kind = Object.hasOwn(types, saved.kind) ? saved.kind : 'all';
 let decorated = saved.decorated !== false;
 let reverse = saved.reverse === true;
 let mode = Object.hasOwn(modes, saved.mode) ? saved.mode : 'choice';
-let size = [10, 20, 0].includes(saved.size) ? saved.size : 10;
+const savedAmount = normalizePracticeAmount(saved.size === 0 ? 'all' : saved.size);
+let size = savedAmount === 'all' ? 0 : Number(savedAmount);
+const requestedAmount = () => size === 0 ? 'all' : String(size);
 const marks = new Map();
 for (const entry of entries) {
   const state = read(markKey(entry.id));
@@ -409,7 +412,7 @@ function startPractice(repeat = false) {
   const available = practicePool();
   const pool = repeat ? prior.queue.filter(q => q.result !== 'correct').map(q => q.entry) : available;
   if (!pool.length) return false;
-  const list = shuffle(pool).slice(0, size || pool.length);
+  const list = shuffle(pool).slice(0,practiceCount(requestedAmount(),pool.length));
   const choicePool = [...new Set([...pool,...available,...entries])];
   practices.set(practiceKey(), { mode, index:0, queue:list.map(entry => makeQuestion(entry, choicePool)) });
   return true;
@@ -424,17 +427,20 @@ function renderPractice() {
   const group = Object.keys(practiceGroups).find(id=>practiceGroups[id][1].includes(mode));
   const typesInGroup = practiceGroups[group][1];
   const total = practicePool().length;
-  const questionCount = Math.min(total,size||total);
+  const questionCount = practiceAmountCount('size',requestedAmount(),total);
   const scope = [...selected].map(id=>countUnit(id)).join(' · ') || t('Уроки не выбраны','Darslar tanlanmagan');
   const options = '<div class="controls">' + select('practice-group',t('Упражнение','Mashq'),
     Object.entries(practiceGroups).map(([id,[label]])=>[id,t(...label)]),group) +
     (typesInGroup.length>1?select('mode',t('Вариант','Variant'),typesInGroup.map(id=>[id,t(...modes[id])]),mode):'') +
-    select('size',t('Вопросов','Savollar'),[[10,'10'],[20,'20'],[0,t('Все','Hammasi')]],size) + '</div>' +
+    practiceAmount('size',requestedAmount()) + '</div>' +
     '<div class="wrap"><span class="meta">'+escape(scope)+'</span>'+button(t('Выбрать уроки','Darslarni tanlash'),'open-units')+'</div>'+
     '<p class="meta" role="status">'+t('Заданий: ','Mashqlar: ')+questionCount+' / '+total+'</p>';
-  const session = practice();
+  return options + '<div id="practice-run">' + renderPracticeRun(practice(),total) + '</div>';
+}
+
+function renderPracticeRun(session,total) {
   if (!session || session.mode !== mode) {
-    return options + '<div class="surface empty">' + (!total?
+    return '<div class="surface empty">' + (!total?
       '<p>'+t('Выбери уроки с подходящим материалом.','Mos materialli darslarni tanla.')+'</p>':'')+
       button(t('Начать','Boshlash'),'start-practice',{primary:true,disabled:!total}) + '</div>';
   }
@@ -453,7 +459,7 @@ function renderPractice() {
         '<p>'+t('Твой ответ','Javobing')+' · '+escape(answer||'—')+'</p>'+
         '<p>'+t('Образец','Namuna')+' · '+model+'</p></li>';
     }).join('');
-    return options + '<div class="surface empty"><h2>' + t('Результат','Natija') + '</h2><p>' +
+    return '<div class="surface empty"><h2>' + t('Результат','Natija') + '</h2><p>' +
       t('Верно: ','To‘g‘ri: ') + count(correct, results.length) + ' · ' + t('Ошибки: ','Xato: ') + errors +
       ' · ' + t('С подсказкой: ','Yordam bilan: ') + tipped + ' · ' + t('Пропущено: ','O‘tkazilgan: ') + skipped +
       '</p>'+(review?'<details><summary>'+t('Разбор заданий','Mashqlar tahlili')+'</summary><ol>'+review+'</ol></details>':'')+
@@ -513,7 +519,7 @@ function renderPractice() {
   const alternate = mode==='writing' && correct && bareArabic(current.draft)!==bareArabic(entry.ar);
   const solution = alternate ? arabic(current.draft)+' · '+t('В учебнике','Darslikda')+' '+arabic(entry.ar) :
     isArabic ? arabic(entry.ar) : escape(translation(entry));
-  return options + progress(session.index+1,session.queue.length) +
+  return progress(session.index+1,session.queue.length) +
     '<div class="surface practice"><div class="prompt" id="question-prompt">' + prompt + '</div>' +
     (recordings[entry.id] && (mode === 'dictation' || revealed || ['choice','meaning','marks'].includes(mode)) ?
       '<div class="wrap below">' + soundButton(entry, mode === 'dictation' || mode === 'marks') + '</div>' : '') + input +
@@ -850,9 +856,13 @@ document.addEventListener('change', event => {
     mode = id === 'mode' ? value : practiceGroups[value][1][0];
     storeSettings();
   } else if (id === 'size') {
+    const prior = practice();
     stopAudio();
-    size = Number(value);
+    size = value === 'all' ? 0 : Number(value);
     storeSettings();
+    const next = practice();
+    if (prior || next) $('practice-run').innerHTML = renderPracticeRun(next,practicePool().length);
+    return;
   } else if (id === 'filter-unit') filterUnit = Number(value);
   else if (id === 'filter-kind') filterKind = value;
   else return;

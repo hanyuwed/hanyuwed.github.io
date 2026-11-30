@@ -1,6 +1,6 @@
 const BASE=new URL(self.registration.scope);
 const CACHE_PREFIX=`hanyuwed:${BASE.pathname}:`;
-const CACHE=CACHE_PREFIX+'v26';
+const CACHE=CACHE_PREFIX+'v27';
 const MEDIA_CACHE='hanyuwed-media:'+BASE.pathname;
 const assetUrl=path=>new URL(path,BASE).href;
 const PAGES=new Map([
@@ -12,14 +12,14 @@ const PAGES=new Map([
   ['es','es/'],['es/','es/'],['es/index.html','es/'],
 ].map(([path,canonical])=>[new URL(path,BASE).pathname,assetUrl(canonical)]));
 const ASSETS=[
-  './','index.html','chinese.html','courses.css','courses.js?v=3','course-common.js?v=3','ui.css?v=3','guided-learning.js',
-  'style.css','style.css?v=4','course-audio.css','course-audio.js?v=2','data.js','uz-words.js','app.js?v=8','audio-player.js?v=4','pinyin-practice.js?v=3',
+  './','index.html','chinese.html','courses.css','courses.js?v=3','course-common.js?v=4','ui.css?v=4','guided-learning.js',
+  'style.css','style.css?v=5','course-audio.css','course-audio.js?v=2','data.js','uz-words.js','app.js?v=9','audio-player.js?v=4','pinyin-practice.js?v=4',
   'manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','apple-touch-icon.png',
-  'fr/','fr/index.html','fr/styles.css?v=2','fr/course-data.js','fr/grammar.js?v=3','fr/answers.js?v=2','fr/app.js?v=6','fr/audio-index.js',
-  'ko/','ko/index.html','ko/styles.css','ko/styles.css?v=3','ko/data.js?v=2','ko/answers.js?v=3','ko/app.js?v=6','ko/audio-index.js?v=2',
-  'ar/','ar/index.html','ar/styles.css?v=3','ar/data.js','ar/answers.js?v=2','ar/app.js?v=8','ar/speech-data.js',
-  'it/','it/index.html','it/styles.css','it/course-data.js?v=2','it/grammar.js?v=2','it/answers.js','it/audio-index.js','it/app.js?v=6',
-  'es/','es/index.html','es/styles.css','es/course-data.js','es/grammar.js?v=3','es/answers.js','es/audio-index.js?v=2','es/app.js?v=6',
+  'fr/','fr/index.html','fr/styles.css?v=2','fr/course-data.js','fr/grammar.js?v=3','fr/answers.js?v=2','fr/app.js?v=7','fr/audio-index.js',
+  'ko/','ko/index.html','ko/styles.css','ko/styles.css?v=3','ko/data.js?v=2','ko/answers.js?v=3','ko/app.js?v=7','ko/audio-index.js?v=2',
+  'ar/','ar/index.html','ar/styles.css?v=3','ar/data.js','ar/answers.js?v=2','ar/app.js?v=9','ar/speech-data.js',
+  'it/','it/index.html','it/styles.css','it/course-data.js?v=2','it/grammar.js?v=2','it/answers.js','it/audio-index.js','it/app.js?v=7',
+  'es/','es/index.html','es/styles.css','es/course-data.js','es/grammar.js?v=3','es/answers.js','es/audio-index.js?v=2','es/app.js?v=7',
 ].map(assetUrl);
 const SHELL_ASSETS=new Set(ASSETS);
 self.addEventListener('install',event=>event.waitUntil((async()=>{

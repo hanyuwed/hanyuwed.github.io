@@ -66,6 +66,67 @@ const HanyuCourse = (() => {
       .replace(/['’‘ʻʼ`]/gu, '').replace(/\s+/gu, ' ').trim();
   }
 
+  function normalizePracticeAmount(value, fallback = '10') {
+    if (value === 'all') return value;
+    const digits = String(value ?? '').trim().replace(/^0+/, '');
+    if (!/^[0-9]+$/.test(digits)) return fallback;
+    return Number.isSafeInteger(Number(digits)) ? digits : 'all';
+  }
+
+  function practiceCount(amount, available) {
+    return amount === 'all' ? available : Math.min(Number(amount), available);
+  }
+
+  function practiceAmountCount(id, requested, available) {
+    return '<span id="' + id + '-count" data-available="' + available + '">' +
+      practiceCount(requested, available) + '</span>';
+  }
+
+  function practiceAmount(id, requested = '10') {
+    const all = requested === 'all';
+    return '<div class="practice-amount" role="group" aria-labelledby="' + id + '-label">' +
+      '<label id="' + id + '-label" for="' + id + '-number" data-uz="Mashqlar soni">' +
+      t('Заданий', 'Mashqlar soni') + '</label>' +
+      '<div class="practice-amount-controls">' +
+      '<input type="hidden" id="' + id + '" value="' + requested + '">' +
+      '<input type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" ' +
+      'id="' + id + '-number" data-practice-amount-number value="' + (all ? '' : requested) + '">' +
+      '<button type="button" data-practice-amount-all data-uz="Barchasi" aria-pressed="' + all + '">' +
+      t('Все', 'Barchasi') + '</button></div></div>';
+  }
+
+  function setPracticeAmount(model, requested) {
+    const group = model.closest('.practice-amount');
+    const all = requested === 'all';
+    model.value = requested;
+    group.querySelector('[data-practice-amount-number]').value = all ? '' : requested;
+    group.querySelector('[data-practice-amount-all]').setAttribute('aria-pressed', String(all));
+  }
+
+  function commitPracticeAmount(control, requested) {
+    const model = control.parentElement.querySelector('input[type=hidden]');
+    const previous = model.value;
+    const next = requested ?? (/^[0-9]+$/.test(control.value.trim()) ?
+      normalizePracticeAmount(control.value, previous) : previous);
+    setPracticeAmount(model, next);
+    const count = document.getElementById(model.id + '-count');
+    if (count) count.textContent = practiceCount(next, Number(count.dataset.available));
+    if (previous !== next) model.dispatchEvent(new Event('change', {bubbles:true}));
+  }
+
+  document.addEventListener('change', event => {
+    if (event.target.matches('[data-practice-amount-number]')) commitPracticeAmount(event.target);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing || !event.target.matches('[data-practice-amount-number]')) return;
+    event.preventDefault();
+    commitPracticeAmount(event.target);
+    event.target.blur();
+  });
+  document.addEventListener('click', event => {
+    if (event.target.matches('[data-practice-amount-all]')) commitPracticeAmount(event.target, 'all');
+  });
+
   function rankedDictionary(entries, query, fields, normalize = normalizeSearch) {
     const needle = normalize(query);
     if (!needle) return entries;
@@ -263,5 +324,6 @@ const HanyuCourse = (() => {
   }
 
   return Object.freeze({languageKey, labels, readLanguage, readText, readStored, writeText, writeStored,
-    normalizeSearch, rankedDictionary, initOfflineAudio, initOfflineStatus, notifyOfflineAudio, keepHeaderOnEntry});
+    normalizeSearch, rankedDictionary, initOfflineAudio, initOfflineStatus, notifyOfflineAudio, keepHeaderOnEntry,
+    normalizePracticeAmount, practiceCount, practiceAmountCount, practiceAmount, setPracticeAmount});
 })();

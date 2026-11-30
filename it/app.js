@@ -1,6 +1,7 @@
 'use strict';
 
-const {languageKey, readLanguage, readStored:saved, writeStored} = HanyuCourse;
+const {languageKey, readLanguage, readStored:saved, writeStored,
+  practiceAmount, practiceCount, practiceAmountCount} = HanyuCourse;
 const prefix = 'hanyuwed:it:';
 const keys = {units: prefix + 'units:v1', deck: prefix + 'deck:v1', session: prefix + 'session:v1', word: id => prefix + 'progress:v1:' + id};
 const $ = id => document.getElementById(id);
@@ -28,7 +29,8 @@ let deck = restoreDeck();
 let practiceUnit = [...chosen][0] ?? 0;
 let mode = 'grammar';
 let direction = 'to-it';
-let amount = 10;
+let wordAmount = '10';
+let grammarAmount = 'all';
 let session = restoreSession(saved(keys.session,null));
 if (session) {
   practiceUnit = IT_UNITS[session.unit] ? session.unit : practiceUnit;
@@ -278,15 +280,16 @@ function renderPractice() {
   const directions = mode === 'translation' ? '<label>' + t('Направление','Yo‘nalish') + '<select id="practice-direction">' +
     [['to-it',lang.toUpperCase()+' → IT'],['from-it','IT → '+lang.toUpperCase()]]
       .map(([id,label]) => '<option value="'+id+'"'+(direction===id?' selected':'')+'>'+label+'</option>').join('') + '</select></label>' : '';
-  const count = mode === 'grammar' ? IT_LESSONS[practiceUnit].drills.length :
-    Math.min(amount, mode === 'dictation' ? dictationPool(practiceUnit).length : wordsForPractice(practiceUnit).length);
+  const available = mode === 'grammar' ? IT_LESSONS[practiceUnit].drills.length :
+    mode === 'dictation' ? dictationPool(practiceUnit).length : wordsForPractice(practiceUnit).length;
+  const requested = mode === 'grammar' ? grammarAmount : wordAmount;
+  const count = practiceAmountCount('amount',requested,available);
   return '<section><div class="surface lesson"><div class="bar controls"><label>' + t('Юнит','Bo‘lim') +
     '<select id="practice-unit">' + unitOptions(practiceUnit) + '</select></label><label>' + t('Режим','Rejim') +
     '<select id="mode">' + modes + '</select></label>' + directions +
-    (mode === 'grammar' ? '' : '<label>' + t('Количество заданий','Mashqlar soni') + '<select id="amount">' +
-      [6,10,20].map(n => '<option'+(n===amount?' selected':'')+'>'+n+'</option>').join('') + '</select></label>') +
-    '</div><p class="meta" role="status">' + t('Заданий: ','Mashqlar: ') + count + '</p>' +
-    btn('Начать','Boshlash','start','','primary',count?'':'disabled') +
+    practiceAmount('amount',requested) +
+    '</div><p class="meta" role="status">' + t('Заданий: ','Mashqlar: ') + count + ' / ' + available + '</p>' +
+    btn('Начать','Boshlash','start','','primary',available?'':'disabled') +
     btn('Изменить выбранные юниты','Tanlangan bo‘limlarni o‘zgartirish','route','topics') +
     '</div><div id="practice-audio"></div>' + renderLesson(IT_LESSONS[practiceUnit]) + '</section>';
 }
@@ -321,12 +324,16 @@ function wordQuestions(unit, type) {
   if (type === 'dictation') {
     const pool = dictationPool(unit);
     const focus = new Set(lesson.sounds || lesson.scene.map(([line])=>line));
-    const leading = shuffled(pool.filter(line=>focus.has(line))).slice(0,lesson.sounds ? amount : 2);
-    const rest = shuffled(pool.filter(line=>!leading.includes(line) && !focus.has(line)));
-    return shuffled([...leading,...rest].slice(0,amount)).map(text =>
+    const count = practiceCount(wordAmount,pool.length);
+    const recordedFocus = shuffled(pool.filter(line=>focus.has(line)));
+    const priority = lesson.sounds ? recordedFocus.length : 2;
+    const rest = shuffled(pool.filter(line=>!focus.has(line)));
+    const ordered = [...recordedFocus.slice(0,priority),...rest,...recordedFocus.slice(priority)];
+    return shuffled(ordered.slice(0,count)).map(text =>
       ({prompt:'dictation',audio:text,sound:true,accepted:[text],language:'it'}));
   }
-  return shuffled(wordsForPractice(unit)).slice(0,amount).map(word =>
+  const words = wordsForPractice(unit);
+  return shuffled(words).slice(0,practiceCount(wordAmount,words.length)).map(word =>
     ({prompt:type,wordId:word.id,language:type === 'to-it'?'it':lang,accepted:[word.it]}));
 }
 
@@ -567,7 +574,10 @@ document.addEventListener('click',event => {
     else deck.index++;
   }
   if (action === 'start') {
-    start(mode === 'grammar' ? drillQuestions(practiceUnit) : wordQuestions(practiceUnit,mode==='translation'?direction:mode));
+    if (mode === 'grammar') {
+      const questions = drillQuestions(practiceUnit);
+      start(questions.slice(0,practiceCount(grammarAmount,questions.length)));
+    } else start(wordQuestions(practiceUnit,mode==='translation'?direction:mode));
     return;
   }
   if (action === 'check') { verify(); return; }
@@ -647,10 +657,13 @@ content.addEventListener('input',event => {
 content.addEventListener('change',event => {
   const {id,value} = event.target;
   if (id === 'dict-unit') { dictUnit = value; dictLimit = 35; updateDictionary(); }
-  if (id === 'practice-unit' || id === 'mode' || id === 'amount' || id === 'practice-direction') {
+  if (id === 'amount') {
+    if (mode === 'grammar') grammarAmount = value;
+    else wordAmount = value;
+  }
+  if (id === 'practice-unit' || id === 'mode' || id === 'practice-direction') {
     if (id === 'practice-unit') practiceUnit = Number(value);
     if (id === 'mode') mode = value;
-    if (id === 'amount') amount = Number(value);
     if (id === 'practice-direction') direction = value;
     render();
     $(id)?.focus();
