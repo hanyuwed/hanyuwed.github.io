@@ -247,10 +247,11 @@ function render() {
       'route',id,'',id === view ? 'aria-current="page"' : '')).join('');
   content.innerHTML = view === 'grammar' ? grammar.render(grammar.topicAt(location.hash)) :
     ({topics:renderTopics,cards:renderCards,practice:renderPractice,materials:renderMaterials,dictionary:renderDictionary})[view]();
+  if (view === 'dictionary') updateDictionary();
 }
 
 function unitOptions(current, includeAll = false) {
-  const first = includeAll ? '<option value="all">' + t('Все юниты','Barcha darslar') + '</option>' : '';
+  const first = includeAll ? '<option value="all">' + t('Все темы','Barcha mavzular') + '</option>' : '';
   return first + ES_UNITS.map(u => '<option value="' + u.id + '"' + (String(u.id) === String(current) ? ' selected' : '') +
     '>' + esc((u.id + 1) + ' · ' + u[lang]) + '</option>').join('');
 }
@@ -312,9 +313,10 @@ function wordExample(word) {
   });
   if (!example) return '';
   const [text,ru,uz] = example;
-  return '<div class="word-example"><p>' + es(text) + '</p><p class="meta">' + esc(t(ru,uz)) +
-    '</p><div class="listen-controls">' +
-    btn('Слушать пример','Misolni tinglash','audio',text) + '</div></div>';
+  const label = t('Слушать пример','Misolni tinglash');
+  return '<div class="word-example"><p>' + es(text) +
+    button('♪','audio',text,'dictionary-icon','aria-label="' + esc(label) + '" title="' + esc(label) + '"') +
+    '</p><p class="meta">' + esc(t(ru,uz)) + '</p></div>';
 }
 
 function renderCards() {
@@ -592,14 +594,17 @@ function verify() {
 }
 
 function renderDictionary() {
-  return '<section><label for="word-search">' + t('Поиск на ES, RU или UZ','ES, RU yoki UZ bo‘yicha qidiruv') +
-    '</label><input id="word-search" type="search" value="' + esc(query) + '" autocomplete="off">' +
-    '<div class="bar controls"><label>' + t('Тема','Bo‘lim') + '<select id="dict-unit">' + unitOptions(dictUnit,true) +
-    '</select></label>' + btn('Трудные','Qiyinlar','dict-hard','','btn','aria-pressed="' + dictHard + '"') +
-    '</div><div id="word-list">' + dictionaryRows() + '</div></section>';
+  return '<section><div class="dictionary-filters"><label>' + t('Поиск','Qidiruv') +
+    '<input id="word-search" type="search" value="' + esc(query) + '" autocomplete="off" placeholder="' +
+    t('Слово или выражение на ES, RU, UZ','ES, RU, UZ tilidagi so‘z yoki ibora') + '"></label><label>' +
+    t('Тема','Mavzu') + '<select id="dict-unit">' + unitOptions(dictUnit,true) + '</select></label></div>' +
+    '<div class="dictionary-toolbar"><p class="meta" id="word-results" role="status"></p>' +
+    btn('Трудные','Qiyinlar','dict-hard','','btn','aria-pressed="' + dictHard + '"') +
+    '</div><ul class="dictionary-list" id="word-list"></ul>' +
+    btn('Показать ещё','Yana ko‘rsatish','dict-more','','btn','id="dict-more" hidden') + '</section>';
 }
 
-function dictionaryRows() {
+function updateDictionary() {
   const scope = vocabulary.filter(word => {
     if ((dictHard && progress.get(word.id) !== 'hard') ||
         (dictUnit !== 'all' && !word.sources.some(source => source.unit === Number(dictUnit)))) return false;
@@ -607,21 +612,25 @@ function dictionaryRows() {
   });
   const rows = HanyuCourse.rankedDictionary(scope, query,
     word => [word.es,word.ru,word.uz,word.bare,...(word.aliases || [])],spanishSearch);
-  if (!rows.length) return '<p>' + t('Слова не найдены.','So‘z topilmadi.') + '</p>' + btn('Сбросить фильтры','Filtrlarni tozalash','dict-reset');
-  return '<p class="meta">' + t('Найдено · ','Topildi · ') + rows.length + '</p>' +
-    rows.slice(0,dictLimit).map(word => {
-      const sourceUnits = [...new Set(word.sources.map(source => source.unit + 1))].join(', ');
-      const sources = t('Материалы уроков: ','Dars materiallari: ') + sourceUnits;
-      const hard = progress.get(word.id) === 'hard';
-      return '<article class="word"><div><strong>' + es(word.es) + '</strong><p>' + esc(word[lang]) + '</p>' +
-        wordGender(word) + wordExample(word) + '<p class="meta">' + esc(sources) + '</p>' + grammar.link(word.es) + '</div><div class="actions">' +
-        btn('▶ Слушать','▶ Tinglash','audio',word.es) +
-        button(hard ? t('Ещё учу ✓','Hali o‘rganyapman ✓') : t('В трудные','Qiyinlarga'),
-          'word-hard',word.id,'btn','aria-pressed="' + hard + '"') + '</div></article>';
-    }).join('') + (rows.length>dictLimit ? btn('Показать ещё','Yana ko‘rsatish','dict-more') : '');
+  $('word-results').textContent = t('Найдено: ','Topildi: ') + rows.length;
+  $('dict-more').hidden = rows.length <= dictLimit;
+  const empty = '<li class="dictionary-empty"><p>' + t('Слова не найдены.','So‘z topilmadi.') + '</p>' +
+    btn('Сбросить фильтры','Filtrlarni tozalash','dict-reset') + '</li>';
+  $('word-list').innerHTML = rows.length ? rows.slice(0,dictLimit).map(word => {
+    const sourceUnits = [...new Set(word.sources.map(source => source.unit + 1))].join(', ');
+    const sources = t('Материалы уроков: ','Dars materiallari: ') + sourceUnits;
+    const hard = progress.get(word.id) === 'hard';
+    const listenLabel = t('Слушать · ','Tinglash · ') + word.es;
+    const hardLabel = t('В трудные · ','Qiyinlarga · ') + word.es;
+    return '<li class="word"><div class="dictionary-term"><strong>' + es(word.es) + '</strong>' +
+      grammar.link(word.es) + '</div><div class="dictionary-detail"><p>' + esc(word[lang]) + '</p>' +
+      wordGender(word) + wordExample(word) + '<details><summary>' + t('Источник','Manba') + '</summary><p>' +
+      esc(sources) + '</p></details></div><span class="dictionary-actions">' +
+      button('♪','audio',word.es,'dictionary-icon','aria-label="' + esc(listenLabel) + '" title="' + esc(listenLabel) + '"') +
+      button(hard ? '★' : '☆','word-hard',word.id,'dictionary-icon','aria-pressed="' + hard +
+        '" aria-label="' + esc(hardLabel) + '" title="' + esc(hardLabel) + '"') + '</span></li>';
+  }).join('') : empty;
 }
-
-function updateDictionary() { $('word-list').innerHTML = dictionaryRows(); }
 
 function setProgress(id,status) {
   progress.set(id,status);
@@ -652,7 +661,15 @@ document.addEventListener('click',event => {
     return;
   }
   if (action === 'download') { void downloadAudio(Number(value)); return; }
-  if (action === 'dict-reset') { query = ''; dictUnit = 'all'; dictHard = false; dictLimit = 35; }
+  if (action === 'dict-reset') {
+    query = '';
+    dictUnit = 'all';
+    dictHard = false;
+    dictLimit = 35;
+    render();
+    $('word-search').focus();
+    return;
+  }
   if (action === 'choose' || action === 'token' || action === 'clear-tokens') {
     const a = reply();
     if (a.solved || a.assisted) return;
@@ -758,13 +775,27 @@ document.addEventListener('click',event => {
     saveSession();
     stopAudio();
   }
-  if (action === 'dict-hard') { dictHard = !dictHard; dictLimit = 35; }
-  if (action === 'dict-more') { dictLimit += 35; updateDictionary(); return; }
+  if (action === 'dict-hard') {
+    dictHard = !dictHard;
+    dictLimit = 35;
+    target.setAttribute('aria-pressed',String(dictHard));
+    updateDictionary();
+    return;
+  }
+  if (action === 'dict-more') {
+    const firstNew = dictLimit;
+    dictLimit += 35;
+    updateDictionary();
+    $('word-list').querySelectorAll('.word')[firstNew]?.querySelector('button').focus();
+    return;
+  }
   if (action === 'word-hard') {
     setProgress(value,progress.get(value) === 'hard' ? null : 'hard');
     deck = null;
     saveDeck();
     updateDictionary();
+    [...$('word-list').querySelectorAll('[data-action="word-hard"]')].find(button=>button.dataset.value===value)?.focus();
+    if (document.activeElement===document.body) $('word-search').focus();
     return;
   }
   if (['flip','card-move','grade'].includes(action)) saveDeck();
