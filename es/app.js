@@ -314,9 +314,10 @@ function wordExample(word) {
   if (!example) return '';
   const [text,ru,uz] = example;
   const label = t('Слушать пример','Misolni tinglash');
-  return '<div class="word-example"><p>' + es(text) +
-    button('♪','audio',text,'dictionary-icon','aria-label="' + esc(label) + '" title="' + esc(label) + '"') +
-    '</p><p class="meta">' + esc(t(ru,uz)) + '</p></div>';
+  return '<div class="word-example"><div><p lang="es">' + esc(text) + '</p><p class="meta">' +
+    esc(t(ru,uz)) + '</p></div>' +
+    button('♪','audio',text,'dictionary-icon','aria-label="' + esc(label + ' · ' + text) +
+      '" title="' + esc(label) + '"') + '</div>';
 }
 
 function renderCards() {
@@ -617,15 +618,12 @@ function updateDictionary() {
   const empty = '<li class="dictionary-empty"><p>' + t('Слова не найдены.','So‘z topilmadi.') + '</p>' +
     btn('Сбросить фильтры','Filtrlarni tozalash','dict-reset') + '</li>';
   $('word-list').innerHTML = rows.length ? rows.slice(0,dictLimit).map(word => {
-    const sourceUnits = [...new Set(word.sources.map(source => source.unit + 1))].join(', ');
-    const sources = t('Материалы уроков: ','Dars materiallari: ') + sourceUnits;
     const hard = progress.get(word.id) === 'hard';
     const listenLabel = t('Слушать · ','Tinglash · ') + word.es;
     const hardLabel = t('В трудные · ','Qiyinlarga · ') + word.es;
-    return '<li class="word"><div class="dictionary-term"><strong>' + es(word.es) + '</strong>' +
-      grammar.link(word.es) + '</div><div class="dictionary-detail"><p>' + esc(word[lang]) + '</p>' +
-      wordGender(word) + wordExample(word) + '<details><summary>' + t('Источник','Manba') + '</summary><p>' +
-      esc(sources) + '</p></details></div><span class="dictionary-actions">' +
+    return '<li class="word"><div class="dictionary-term"><strong>' + es(word.es) +
+      '</strong></div><div class="dictionary-detail"><p>' + esc(word[lang]) + '</p>' +
+      wordGender(word) + wordExample(word) + '</div><span class="dictionary-actions">' +
       button('♪','audio',word.es,'dictionary-icon','aria-label="' + esc(listenLabel) + '" title="' + esc(listenLabel) + '"') +
       button(hard ? '★' : '☆','word-hard',word.id,'dictionary-icon','aria-pressed="' + hard +
         '" aria-label="' + esc(hardLabel) + '" title="' + esc(hardLabel) + '"') + '</span></li>';

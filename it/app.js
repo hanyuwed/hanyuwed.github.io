@@ -505,16 +505,12 @@ function updateDictionary() {
   const empty = '<li class="dictionary-empty"><p>' +
     t('Слова не найдены.','So‘z topilmadi.') + '</p></li>';
   $('word-list').innerHTML = rows.length ? rows.slice(0,dictLimit).map(word => {
-    const sources = word.sources.map(s => 'Nuovo Progetto Italiano 1 · ' +
-      (s.unit ? t('юнит ','bo‘lim ') + s.unit : t('вводный юнит','kirish bo‘limi')) +
-      ' · ' + t('стр. ','sahifa ') + s.page).join(' / ');
     const hard = progress.get(word.id) === 'hard';
     const listenLabel = t('Слушать · ','Tinglash · ') + word.it;
     const hardLabel = t('В трудные · ','Qiyinlarga · ') + word.it;
-    return '<li class="word"><div class="dictionary-term"><strong>' + it(word.it) + '</strong>' +
-      grammar.link(word.it) + '</div><div class="dictionary-detail"><p>' + esc(word[lang]) + '</p>' +
-      nounForms(word) + '<details><summary>' + t('Источник','Manba') + '</summary><p>' + esc(sources) +
-      '</p></details></div><span class="dictionary-actions">' +
+    return '<li class="word"><div class="dictionary-term"><strong>' + it(word.it) +
+      '</strong></div><div class="dictionary-detail"><p>' + esc(word[lang]) + '</p>' +
+      nounForms(word) + '</div><span class="dictionary-actions">' +
       button('♪','audio',word.it,'dictionary-icon','aria-label="' + esc(listenLabel) + '" title="' + esc(listenLabel) + '"') +
       button(hard ? '★' : '☆','word-hard',word.id,'dictionary-icon','aria-pressed="' + hard +
         '" aria-label="' + esc(hardLabel) + '" title="' + esc(hardLabel) + '"') + '</span></li>';
