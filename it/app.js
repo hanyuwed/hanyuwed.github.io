@@ -150,6 +150,7 @@ function render() {
       'route',id,'',id === view ? 'aria-current="page"' : '')).join('');
   content.innerHTML = view === 'grammar' ? grammar.render(grammar.topicAt(location.hash)) :
     ({topics:renderTopics,cards:renderCards,practice:renderPractice,dictionary:renderDictionary})[view]();
+  if (view === 'dictionary') updateDictionary();
   if (view === 'practice' && (session || chosen.size)) {
     const unit = session?.unit ?? practiceUnit;
     content.querySelector('#practice-audio')?.append(audioDownload);
@@ -158,7 +159,7 @@ function render() {
 }
 
 function unitOptions(current, all = false) {
-  const first = all ? '<option value="all">' + t('Все юниты','Barcha bo‘limlar') + '</option>' : '';
+  const first = all ? '<option value="all">' + t('Все темы','Barcha mavzular') + '</option>' : '';
   const list = all ? IT_UNITS : IT_UNITS.filter(u => chosen.has(u.id));
   return first + list.map(u => '<option value="' + u.id + '"' + (String(u.id) === String(current) ? ' selected' : '') +
     '>' + esc((u.id || '0') + ' · ' + u.title) + '</option>').join('');
@@ -480,14 +481,17 @@ function verify() {
 }
 
 function renderDictionary() {
-  return '<section><label for="word-search">' + t('Поиск на IT, RU или UZ','IT, RU yoki UZ bo‘yicha qidiruv') +
-    '</label><input id="word-search" type="search" value="' + esc(query) + '" autocomplete="off">' +
-    '<div class="bar controls"><label>' + t('Юнит','Bo‘lim') + '<select id="dict-unit">' + unitOptions(dictUnit,true) +
-    '</select></label>' + btn('Трудные','Qiyinlar','dict-hard','','btn','aria-pressed="' + dictHard + '"') +
-    '</div><div id="word-list">' + dictionaryRows() + '</div></section>';
+  return '<section><div class="dictionary-filters"><label>' + t('Поиск','Qidiruv') +
+    '<input id="word-search" type="search" value="' + esc(query) + '" autocomplete="off" placeholder="' +
+    t('Слово или выражение на IT, RU, UZ','IT, RU, UZ tilidagi so‘z yoki ibora') + '"></label><label>' +
+    t('Тема','Mavzu') + '<select id="dict-unit">' + unitOptions(dictUnit,true) + '</select></label></div>' +
+    '<div class="dictionary-toolbar"><p class="meta" id="word-results" role="status"></p>' +
+    btn('Трудные','Qiyinlar','dict-hard','','btn','aria-pressed="' + dictHard + '"') +
+    '</div><ul class="dictionary-list" id="word-list"></ul>' +
+    btn('Показать ещё','Yana ko‘rsatish','dict-more','','btn','id="dict-more" hidden') + '</section>';
 }
 
-function dictionaryRows() {
+function updateDictionary() {
   const scope = IT_WORDS.filter(word => {
     if ((dictHard && progress.get(word.id) !== 'hard') ||
         (dictUnit !== 'all' && !word.sources.some(source => source.unit === Number(dictUnit)))) return false;
@@ -496,22 +500,26 @@ function dictionaryRows() {
   const rows = HanyuCourse.rankedDictionary(scope, query,
     word => [word.it,word.ru,word.uz,word.forms?.singular,word.forms?.plural,...(word.aliases || [])],
     text => HanyuCourse.normalizeSearch(italianSearch(text)));
-  if (!rows.length) return '<p>' + t('Слова не найдены.','So‘z topilmadi.') + '</p>';
-  return '<p class="meta">' + t('Найдено · ','Topildi · ') + rows.length + '</p>' +
-    rows.slice(0,dictLimit).map(word => {
-      const sources = word.sources.map(s => 'Nuovo Progetto Italiano 1 · ' +
-        (s.unit ? t('юнит ','bo‘lim ') + s.unit : t('вводный юнит','kirish bo‘limi')) +
-        ' · ' + t('стр. ','sahifa ') + s.page).join(' / ');
-      const hard = progress.get(word.id) === 'hard';
-      return '<article class="word"><div><strong>' + it(word.it) + '</strong><p>' + esc(word[lang]) + '</p>' +
-        nounForms(word) + '<p class="meta">' + esc(sources) + '</p>' + grammar.link(word.it) + '</div><div class="actions">' +
-        btn('▶ Слушать','▶ Tinglash','audio',word.it) +
-        button(hard ? t('Ещё учу ✓','Hali o‘rganyapman ✓') : t('В трудные','Qiyinlarga'),
-          'word-hard',word.id,'btn','aria-pressed="' + hard + '"') + '</div></article>';
-    }).join('') + (rows.length>dictLimit ? btn('Показать ещё','Yana ko‘rsatish','dict-more') : '');
+  $('word-results').textContent = t('Найдено: ','Topildi: ') + rows.length;
+  $('dict-more').hidden = rows.length <= dictLimit;
+  const empty = '<li class="dictionary-empty"><p>' +
+    t('Слова не найдены.','So‘z topilmadi.') + '</p></li>';
+  $('word-list').innerHTML = rows.length ? rows.slice(0,dictLimit).map(word => {
+    const sources = word.sources.map(s => 'Nuovo Progetto Italiano 1 · ' +
+      (s.unit ? t('юнит ','bo‘lim ') + s.unit : t('вводный юнит','kirish bo‘limi')) +
+      ' · ' + t('стр. ','sahifa ') + s.page).join(' / ');
+    const hard = progress.get(word.id) === 'hard';
+    const listenLabel = t('Слушать · ','Tinglash · ') + word.it;
+    const hardLabel = t('В трудные · ','Qiyinlarga · ') + word.it;
+    return '<li class="word"><div class="dictionary-term"><strong>' + it(word.it) + '</strong>' +
+      grammar.link(word.it) + '</div><div class="dictionary-detail"><p>' + esc(word[lang]) + '</p>' +
+      nounForms(word) + '<details><summary>' + t('Источник','Manba') + '</summary><p>' + esc(sources) +
+      '</p></details></div><span class="dictionary-actions">' +
+      button('♪','audio',word.it,'dictionary-icon','aria-label="' + esc(listenLabel) + '" title="' + esc(listenLabel) + '"') +
+      button(hard ? '★' : '☆','word-hard',word.id,'dictionary-icon','aria-pressed="' + hard +
+        '" aria-label="' + esc(hardLabel) + '" title="' + esc(hardLabel) + '"') + '</span></li>';
+  }).join('') : empty;
 }
-
-function updateDictionary() { $('word-list').innerHTML = dictionaryRows(); }
 
 function setProgress(id,status) {
   progress.set(id,status);
@@ -614,7 +622,13 @@ document.addEventListener('click',event => {
     saveSession();
     stopAudio();
   }
-  if (action === 'dict-hard') { dictHard = !dictHard; dictLimit = 35; }
+  if (action === 'dict-hard') {
+    dictHard = !dictHard;
+    dictLimit = 35;
+    target.setAttribute('aria-pressed',String(dictHard));
+    updateDictionary();
+    return;
+  }
   if (action === 'dict-more') {
     const firstNew = dictLimit;
     dictLimit += 35;
