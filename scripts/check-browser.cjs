@@ -218,14 +218,27 @@ async function chineseBasics(context,base) {
 
 async function guidedGrammar(context,base) {
   const page=await context.newPage();
-  for(const [course,word,topic,answer] of [['it','zaino','articles','lo'],['es','la mesa','hay-and-estar','hay']]){
+  for(const [course,word,topic,answer] of [['it','zaino','articles','lo'],['es','el libro','hay-and-estar','hay']]){
     const prefix=base+course+'/';
     await page.goto(prefix+'#practice');
     await page.locator('[data-action=start]').click();
     await page.locator('#answer').fill('черновик основного теста');
     await page.goto(prefix+'#dictionary');
     await page.locator('#word-search').fill(word);
-    await page.locator('a[href="#grammar/'+topic+'"]').first().click();
+    const entry=page.locator('#word-list .word').filter({has:page.locator('strong',{hasText:word})}).first();
+    await entry.waitFor();
+    assert.equal(await entry.locator('a, details').count(),0);
+    assert.equal(await entry.locator('.dictionary-actions [data-action=audio]').count(),1);
+    if(course==='es'){
+      assert.match(await entry.locator('.word-example').innerText(),/Abre el libro\./u);
+      const exampleAudio=entry.locator('.word-example [data-action=audio]');
+      await exampleAudio.click();
+      await page.waitForFunction(()=>{
+        const audio=document.querySelector('.audio-player:not([hidden]) audio');
+        return audio?.currentSrc.includes('.mp3') && audio.currentTime>0;
+      });
+    }
+    await page.goto(prefix+'#grammar/'+topic);
     const first=page.locator('[data-grammar]').first();
     await first.locator('input').fill('wrong');
     await first.locator('button[type=submit]').click();
