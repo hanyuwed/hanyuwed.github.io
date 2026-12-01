@@ -54,8 +54,11 @@ function readSettings() {
 
 let lang = read(languageKey) === 'uz' ? 'uz' : 'ru';
 const t = (ru, uz) => lang === 'uz' ? uz : ru;
+const readingEnabled = false;
 const tabs = {
-  units: HanyuCourse.labels.units, alphabet: ['Чтение','O‘qish'], cards: HanyuCourse.labels.cards,
+  units: HanyuCourse.labels.units,
+  ...(readingEnabled ? {alphabet:['Чтение','O‘qish']} : {}),
+  cards: HanyuCourse.labels.cards,
   practice: HanyuCourse.labels.practice, dictionary: HanyuCourse.labels.dictionary
 };
 const modes = {
@@ -102,7 +105,10 @@ let filterHard = false;
 let search = '';
 const pronunciation = HanyuPlayback.createPlayer();
 let alphabet = { answer:'', index:0, feedback:'', played:false };
-const audioUrls = Object.values(recordings).map(path => new URL(path, import.meta.url).href);
+const readingAudio = /^(?:alphabet|reading)-/u;
+const audioUrls = Object.entries(recordings)
+  .filter(([id]) => readingEnabled || !readingAudio.test(id))
+  .map(([,path]) => new URL(path, import.meta.url).href);
 const audioCache = 'hanyuwed-media:' + new URL('../', import.meta.url).pathname;
 const audioDownload = { count:0, running:false, error:false, checked:false };
 
@@ -265,10 +271,11 @@ function renderUnits() {
       '</span>' + arabic(ar) + '<small class="meta">' + t('Карточек: ', 'Kartochkalar: ') + cards +
       '</small></span><span class="tick" aria-hidden="true">' + (chosen ? '✓' : '') + '</span></button>';
   }).join('');
-  return '<p class="section-note">' + t('Если арабское письмо пока незнакомо, начни с букв. Уроки можно выбрать в любом порядке.',
+  const readingIntro = readingEnabled ? '<p class="section-note">' + t('Если арабское письмо пока незнакомо, начни с букв. Уроки можно выбрать в любом порядке.',
     'Arab yozuvi bilan hali tanish bo‘lmasang, harflardan boshla. Darslarni istalgan tartibda tanlash mumkin.') +
     '</p><div class="wrap below">' + button(t('Начать с букв','Harflardan boshlash'), 'open-alphabet') +
-    button(t('Перейти к урокам','Darslarga o‘tish'), 'focus-units') + '</div>' +
+    button(t('Перейти к урокам','Darslarga o‘tish'), 'focus-units') + '</div>' : '';
+  return readingIntro +
     '<div id="audio-download" class="surface lesson-box">' + downloadControls() + '</div><div class="bar">' +
     button(t('Выбрать все','Hammasini tanlash'),'all-units') +
     button(t('Снять выбор','Tanlovni bekor qilish'),'clear-units') + '</div><div class="controls">' + poolTypes() +
@@ -661,6 +668,7 @@ function changeView(next) {
 }
 function applyLocation() {
   const key = location.hash.slice(1);
+  if (key === 'alphabet' && !readingEnabled) history.replaceState(null,'','#units');
   const next = Object.hasOwn(tabs,key) ? key : 'units';
   if (next === view) return;
   stopAudio();
@@ -913,7 +921,10 @@ if (!solo && 'serviceWorker' in navigator) navigator.serviceWorker.register('../
 if (!solo) HanyuCourse.initOfflineStatus({
   base:new URL('../',location.href),paths:audioUrls,
   groups:[
-    {title:()=>t('Чтение','O‘qish'),paths:Object.entries(recordings).filter(([id])=>id.startsWith('alphabet-')).map(([,file])=>file)},
+    ...(readingEnabled ? [{
+      title:()=>t(...tabs.alphabet),
+      paths:Object.entries(recordings).filter(([id])=>readingAudio.test(id)).map(([,file])=>file)
+    }] : []),
     ...units.map(([,ru,uz],index)=>({
       title:()=>t(ru,uz),paths:entries.filter(entry=>entry.units.includes(index+1)).map(entry=>recordings[entry.id])
     }))

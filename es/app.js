@@ -242,7 +242,7 @@ function render() {
     element.setAttribute('aria-pressed',String(element.dataset.language === lang));
   }
   $('heading').textContent = t(...(views[view] || ['Грамматика','Grammatika']));
-  $('navigation').innerHTML = Object.entries(views).map(([id,names]) =>
+  $('navigation').innerHTML = Object.entries(views).filter(([id]) => id !== 'materials').map(([id,names]) =>
     button(t(...(HanyuCourse.labels[id === 'topics' ? 'units' : id] || names)),
       'route',id,'',id === view ? 'aria-current="page"' : '')).join('');
   content.innerHTML = view === 'grammar' ? grammar.render(grammar.topicAt(location.hash)) :

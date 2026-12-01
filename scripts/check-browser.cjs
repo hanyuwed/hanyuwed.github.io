@@ -244,11 +244,14 @@ async function guidedScenes(context,base) {
   const page=await context.newPage();
   for(const [path,anchor,answer] of [
     ['ar/#practice','.guided-scene','إِلَى اللِّقَاءِ'],['ko/#practice','.guided-scene','커피를 마셔요.'],
-    ['es/#materials','.guided-reply','Vivo cerca.']
+    ['es/#practice','.guided-reply','Vivo cerca.']
   ]){
     await page.goto(base+path);
     if(anchor==='.guided-scene') await page.locator(anchor+' > summary').first().click();
-    else await page.getByText('Диалог и самостоятельная реплика',{exact:true}).click();
+    else {
+      await page.getByText('Материалы юнита и аудио',{exact:true}).click();
+      await page.getByText('Диалог и самостоятельная реплика',{exact:true}).click();
+    }
     const reply=page.locator('.guided-reply').first();
     const input=reply.locator('textarea');
     await input.fill(answer);
@@ -262,6 +265,10 @@ async function guidedScenes(context,base) {
     });
     await page.locator('.audio-player [data-close-player]').click();
     await page.reload();
+    if (anchor === '.guided-reply') {
+      await page.getByText('Материалы юнита и аудио',{exact:true}).click();
+      await page.getByText('Диалог и самостоятельная реплика',{exact:true}).click();
+    }
     assert.equal(await input.inputValue(),answer);
   }
 }
@@ -330,11 +337,12 @@ async function spanish(context,base) {
   const page=await context.newPage();
   const missing=[];
   page.on('request',request=>{if(request.url().includes('undefined.mp3')) missing.push(request.url());});
-  await page.goto(base+'es/#materials');
+  await page.goto(base+'es/#practice');
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
-  const select=page.locator('#materials-unit');
+  const select=page.locator('#practice-unit');
   for(const unit of ['0','1','8']) {
     await select.selectOption(unit);
+    await page.getByText('Материалы юнита и аудио',{exact:true}).click();
     assert.match(await page.locator('#download-audio [role=status]').textContent(),/\d+\.\d{2} MB/u);
     await page.locator('#download-audio button').click();
     await page.getByRole('button',{name:'Аудио скачано'}).waitFor({timeout:20000});
@@ -410,12 +418,16 @@ async function italianOffline(context,base) {
 async function backup(context,base) {
   const page=await context.newPage();
   await page.goto(base);
+  const backupPanel=page.locator('details.course-feedback');
+  assert.equal(await backupPanel.isVisible(),false);
   await page.evaluate(()=>{
     localStorage.setItem('hanyu-progress-v2:1',JSON.stringify('known'));
     localStorage.setItem('hanyuwed:ko:snu1a:marks:v1:ko-snu1a-001','hard');
     localStorage.setItem('unused-site-key','separate');
   });
-  await page.locator('details summary').click();
+  // Exercise the retained backup workflow with the temporary visibility change lifted.
+  await backupPanel.evaluate(panel=>{panel.hidden=false;});
+  await backupPanel.locator('summary').click();
   const pending=page.waitForEvent('download');
   await page.locator('#export-progress').click();
   const file=await (await pending).path();
@@ -426,6 +438,36 @@ async function backup(context,base) {
   await page.locator('#import-progress').setInputFiles({name:'progress.json',mimeType:'application/json',buffer:copy});
   await page.getByText('Прогресс восстановлен.',{exact:false}).waitFor();
   assert.equal(await page.evaluate(()=>localStorage.getItem('hanyu-progress-v2:1')),'"known"');
+}
+
+async function presentationNavigation(context,base) {
+  const page=await context.newPage();
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  for (const locale of ['ru','uz']) {
+    await page.goto(base);
+    await page.locator(`[data-language=${locale}]`).click();
+    assert.equal(await page.locator('details.course-feedback').isVisible(),false);
+    assert.equal(await page.locator('.course-link').count(),6);
+    for (const course of ['chinese.html','fr/']) {
+      await page.goto(base+course);
+      assert.equal(await page.locator('#help').isVisible(),false);
+      assert.equal(await page.locator('html').getAttribute('lang'),locale);
+    }
+    await page.goto(base+'ar/#alphabet');
+    assert.equal(new URL(page.url()).hash,'#units');
+    assert.equal(await page.locator('#navigation button').count(),4);
+    assert.equal(await page.locator('[data-action=open-alphabet]').count(),0);
+    assert.equal(await page.locator('#study-alphabet').count(),0);
+    await page.locator('#navigation [data-value=practice]').click();
+    assert.equal(await page.locator('h1').innerText(),locale === 'ru' ? 'Практика' : 'Mashqlar');
+    await page.goto(base+'es/#practice');
+    assert.equal(await page.locator('#navigation button').count(),4);
+    assert.equal(await page.locator('#navigation [data-value=materials]').count(),0);
+    await page.locator('#content details.lesson > summary').first().click();
+    assert.equal(await page.locator('#download-audio button').isVisible(),true);
+  }
+  assert.deepEqual(errors,[]);
 }
 
 async function practiceAmounts(context,base) {
@@ -497,7 +539,7 @@ async function practiceAmounts(context,base) {
       catch(error) {throw new Error(test.name+': '+error.message,{cause:error});}
       finally {await context.close();}
     };
-    const results=await Promise.allSettled([arabic,italian,spanish,chinese,french,korean,italianOffline,backup,keyboardAudit,
+    const results=await Promise.allSettled([arabic,italian,spanish,chinese,french,korean,italianOffline,backup,presentationNavigation,keyboardAudit,
       chineseBasics,guidedGrammar,guidedScenes,guidedLayout,offlineIndicators,storageUnavailable,pinyinKeyboard,practiceAmounts].map(run));
     for(const result of results) if(result.status==='rejected'){console.error(result.reason);process.exitCode=1;}
     await run(offlineAudit);
