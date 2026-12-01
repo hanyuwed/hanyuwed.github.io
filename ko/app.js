@@ -30,6 +30,7 @@ const prefix = standalone ? 'hanyuwed:ko:preview:' : 'hanyuwed:ko:snu1a:';
 const settingsKey = prefix + 'settings:v1';
 const cardsKey = prefix + 'cards:v1';
 const practiceKey = prefix + 'practice:v1';
+const sceneKey = prefix + 'guided-scene:v1';
 const languageKey = standalone ? prefix + 'language' : HanyuCourse.languageKey;
 const markKey = id => prefix + 'marks:v1:' + id;
 const legacyKey = 'hanyuwed-ko-snu1a-v1';
@@ -73,9 +74,12 @@ let cardMode = 'all';
 let cardReverse = false;
 let showReading = false;
 let cards = null;
+let practiceMode = 'meaning';
 let practiceDirection = 'hangul';
 let practice = null;
-const practiceControls = ['practice-mode', 'practice-limit', 'number-kind'];
+let practiceSettingsOpen = false;
+let sceneId = load(sceneKey);
+const practiceModes = [...$('practice-modes').querySelectorAll('[data-practice-mode]')];
 
 const t = (ru, uz) => language === 'uz' ? uz : ru;
 const nameFor = id => t(units[id - 1][1], units[id - 1][2]);
@@ -126,23 +130,32 @@ function speak(ko, origin, onStart) {
 
 function renderGuidedScenes() {
   const host = $('guided-scenes');
-  const signature = language + ':' + selectedSignature();
+  const signature = JSON.stringify([language,selectedSignature(),sceneId]);
   if (host.dataset.scope === signature) return;
   host.dataset.scope = signature;
-  const escape = text=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-  host.innerHTML = HanyuGuided.scenes({
-    items:guidedScenes,selected,prefix:prefix.slice(0,-1),language:'ko',
-    line:([phrase,ru,uz])=>'<p lang="ko">' + escape(phrase) + '</p><p class="meta">' +
-      escape(t(ru,uz)) + '</p><button class="btn" type="button" data-scene-audio="' + escape(phrase) + '">' +
-      t('Слушать','Tinglash') + '</button>'
+  const escape = text=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+  host.innerHTML = HanyuGuided.scenePractice({
+    items:guidedScenes,selected,prefix:prefix.slice(0,-1),language:'ko',sceneId,
+    line:([phrase,ru,uz])=>'<div><p lang="ko">' + escape(phrase) + '</p><p class="meta">' +
+      escape(t(ru,uz)) + '</p></div><button class="btn" type="button" data-scene-audio="' + escape(phrase) +
+      '" aria-label="' + escape(t('Слушать · ','Tinglash · ') + phrase) + '">♪</button>'
   });
 }
 $('guided-scenes').addEventListener('click',event=>{
   const control=event.target.closest('[data-scene-audio]');
   if (control) speak(control.dataset.sceneAudio,control);
+  const scene=event.target.closest('[data-guided-scene]');
+  if (scene) {
+    stopAudio();
+    sceneId = scene.dataset.guidedScene;
+    save(sceneKey,sceneId);
+    renderGuidedScenes();
+    [...$('guided-scenes').querySelectorAll('[data-guided-scene]')].find(button=>
+      button.dataset.guidedScene===sceneId)?.focus({preventScroll:true});
+  }
 });
 window.speechSynthesis?.addEventListener('voiceschanged', () => {
-  if (view === 'practice' && $('practice-mode').value === 'dictation') renderPractice();
+  if (view === 'practice' && practiceMode === 'dictation') renderPractice();
 });
 
 $('practice-amount-slot').outerHTML = HanyuCourse.practiceAmount('practice-limit');
@@ -160,12 +173,6 @@ function localize() {
 }
 function updatePracticeAvailability() {
   const numbers = numberTasks(chosen(), language, 'all', entries);
-  const sizes = {numbers:numbers.length, context:contextTasks(selected).length};
-  for (const [id,count] of Object.entries(sizes)) {
-    const option = $('practice-mode').querySelector(`option[value="${id}"]`);
-    option.disabled = count === 0;
-    option.textContent += ` · ${count}`;
-  }
   for (const option of $('number-kind').options) {
     option.disabled = !numbers.some(task => option.value === 'all' || task.type === option.value);
   }
@@ -349,7 +356,7 @@ function currentTask() {
   return practice?.queue[practice.index];
 }
 function practiceTasks(locale = language) {
-  const mode = $('practice-mode').value;
+  const mode = practiceMode;
   const words = chosen();
   if (mode === 'context') return contextTasks(selected);
   if (mode === 'numbers') return numberTasks(words, locale, $('number-kind').value, entries);
@@ -361,18 +368,21 @@ function taskKey(task) {
   return task.contextual ? task.id : `${task.word.id}:${task.type}`;
 }
 function setupKey() {
-  const mode = $('practice-mode').value;
+  const mode = practiceMode;
   const option = mode === 'numbers' ? $('number-kind').value :
     mode === 'meaning' ? practiceDirection + ($('practice-strict').checked && practiceDirection === 'hangul' ? ':strict' : '') : '';
   return [practiceKey,selectedSignature(),mode,$('practice-limit').value,option].join(':');
 }
 function persistPractice() {
-  if (!practice) return clearSession(practiceKey);
-  const record = JSON.stringify({
+  const settings = {
     selection:selectedSignature(),
-    controls:practiceControls.map(id => $(id).value),
+    controls:[practiceMode,$('practice-limit').value,$('number-kind').value],
     direction:practiceDirection,
-    strict:$('practice-strict').checked,
+    strict:$('practice-strict').checked
+  };
+  if (!practice) return save(practiceKey,JSON.stringify(settings));
+  const record = JSON.stringify({
+    ...settings,
     locale:practice.locale,
     queue:practice.queue.map(taskKey),
     index:practice.index,
@@ -388,19 +398,19 @@ function persistPractice() {
   save(setupKey(),record);
 }
 function restorePractice(session = json(practiceKey)) {
-  if (session?.selection !== selectedSignature() || !Array.isArray(session.queue) ||
-      !validPosition(session.index, session.queue.length) || !Array.isArray(session.outcomes) ||
-      !Array.isArray(session.controls) || session.controls.length !== practiceControls.length) return;
-  practiceControls.forEach((id, index) => {
-    const control = $(id);
-    const value = session.controls[index];
-    if (id === 'practice-limit') HanyuCourse.setPracticeAmount(control,HanyuCourse.normalizePracticeAmount(value,control.value));
-    else if ([...control.options].some(option => option.value === value)) control.value = value;
-  });
-  const legacyStrict = session.controls[0] === 'spelling';
-  if (legacyStrict) $('practice-mode').value = 'meaning';
+  if (session?.selection !== selectedSignature() || !Array.isArray(session.controls) || session.controls.length !== 3) return;
+  const [savedMode,amount,numberKind] = session.controls;
+  const amountControl = $('practice-limit');
+  HanyuCourse.setPracticeAmount(amountControl,HanyuCourse.normalizePracticeAmount(amount,amountControl.value));
+  const numbers = $('number-kind');
+  if ([...numbers.options].some(option=>option.value===numberKind)) numbers.value = numberKind;
+  const legacyStrict = savedMode === 'spelling';
+  if (legacyStrict) practiceMode = 'meaning';
+  else if (savedMode !== 'scenes' && practiceModes.some(button=>button.dataset.practiceMode===savedMode)) practiceMode = savedMode;
   $('practice-strict').checked = legacyStrict || session.strict === true;
   practiceDirection = !legacyStrict && session.direction === 'translation' ? 'translation' : 'hangul';
+  if (!Array.isArray(session.queue) || !validPosition(session.index,session.queue.length) ||
+      !Array.isArray(session.outcomes)) return;
   const locale = ['ru','uz'].includes(session.locale) ? session.locale : language;
   const tasks = new Map();
   for (const task of practiceTasks(locale)) {
@@ -433,28 +443,42 @@ function newPractice(queue, locale = language) {
     queue = queue.slice(0,HanyuCourse.practiceCount($('practice-limit').value,queue.length));
   }
   practice = {queue,locale,index:0,report:[],result:'',hadMistake:false,completed:false,heard:false};
+  practiceSettingsOpen = false;
   $('answer').value = '';
   persistPractice();
 }
 
 function renderPractice() {
-  const mode = $('practice-mode').value;
+  const isScene = sceneId !== null;
+  const mode = practiceMode;
+  for (const button of practiceModes) pressed(button,button.dataset.practiceMode===(isScene?'scenes':mode));
+  show('guided-scenes',isScene);
+  show('practice-setup',!isScene && (!practice || practiceSettingsOpen));
+  show('practice-tools',!isScene && Boolean(practice) && !practiceSettingsOpen);
+  if (isScene) {
+    show('question',false);
+    show('practice-end',false);
+    show('practice-notice',false);
+    renderGuidedScenes();
+    return;
+  }
   const task = currentTask();
   const available = practiceTasks().length;
   const count = HanyuCourse.practiceCount($('practice-limit').value,available);
-  text('practice-scope',selected.size ? [...selected].map(nameFor).join(' · ') : t('Уроки не выбраны','Darslar tanlanmagan'));
+  text('practice-scope',selected.size ? t(`Выбрано уроков: ${selected.size}`,`Tanlangan darslar: ${selected.size}`) :
+    t('Уроки не выбраны','Darslar tanlanmagan'));
   text('practice-count',t('Заданий: ','Mashqlar: ')+count+' / '+available);
   show('start-practice',!practice && count>0);
+  show('continue-practice',Boolean(practice));
   const voiceAvailable = mode !== 'dictation' || !task || Object.hasOwn(KO_AUDIO,task.audio.trim()) || Boolean(koreanVoice());
-  text('to-hangul', t('Вводить хангыль', 'Hangul yozish'));
-  text('to-translation', t('Вводить перевод', 'Tarjimani yozish'));
-  pressed($('to-hangul'), practiceDirection === 'hangul');
-  pressed($('to-translation'), practiceDirection === 'translation');
+  text('to-hangul', language.toUpperCase()+' → KO');
+  text('to-translation', 'KO → '+language.toUpperCase());
+  $('practice-direction').value = practiceDirection;
   show('practice-directions', mode === 'meaning');
   show('practice-strict-option', mode === 'meaning' && practiceDirection === 'hangul');
   show('number-options', mode === 'numbers' && !$('number-kind').options[0].disabled);
-  show('question', Boolean(task));
-  show('practice-end', !task && (practice?.queue.length ?? 0) > 0 && voiceAvailable);
+  show('question', Boolean(task) && !practiceSettingsOpen);
+  show('practice-end', !task && !practiceSettingsOpen && (practice?.queue.length ?? 0) > 0 && voiceAvailable);
   const notice = !voiceAvailable
     ? t('Для диктанта нужен корейский голос устройства. Выбери письменное упражнение или включи корейский голос.',
       'Diktant uchun qurilmada koreyscha ovoz kerak. Yozma mashqni tanla yoki koreyscha ovozni yoq.')
@@ -525,7 +549,7 @@ function finishAnswer(outcome) {
 function checkAnswer() {
   const task = currentTask();
   if (!task || practice.completed || composing || compositionJustEnded) return;
-  if ($('practice-mode').value === 'dictation' && !practice.heard) return;
+  if (practiceMode === 'dictation' && !practice.heard) return;
   const result = evaluate(task, $('answer').value);
   practice.result = result;
   if (result === 'correct') {
@@ -597,8 +621,8 @@ function navigate(nextView, scroll = true, writeHistory = true) {
   text('heading', headings[view]);
   text('intro', view === 'units' ? t('8 уроков SNU Korean 1A и дополнительные слова', 'SNU Korean 1A darsligidan 8 ta dars va qo‘shimcha so‘zlar')
     : t(`В выбранных разделах ${chosen().length} карточек`, `Tanlangan bo‘limlarda ${chosen().length} ta kartochka`));
+  show('intro',view !== 'practice');
   ({units:renderUnits, cards:renderCards, practice:renderPractice, dictionary:renderDictionary})[view]();
-  if (view === 'practice') renderGuidedScenes();
   if (scroll) window.scrollTo(0, 0);
 }
 
@@ -610,7 +634,7 @@ function changeLanguage(next) {
   if (next === language) return;
   language = next;
   if (practice && !practice.queue.some(task=>task.reverse)) {
-    const mode = $('practice-mode').value;
+    const mode = practiceMode;
     const localizeTask = task => {
       if (mode === 'numbers') return numberTasks([task.word], language, task.type, entries)[0];
       return mode === 'context' ? task : spellingTask(task.word, language, task.type);
@@ -682,17 +706,45 @@ $('again').onclick = () => moveCard(1, 'hard');
 $('remember').onclick = () => moveCard(1, 'known');
 $('repeat-all').onclick = () => changeCardMode('all');
 $('repeat-hard').onclick = () => changeCardMode('hard');
-for (const button of $('practice-directions').querySelectorAll('button')) {
+for (const button of practiceModes) {
   button.onclick = () => {
-    if (button.dataset.direction === practiceDirection) return;
-    practiceDirection = button.dataset.direction;
-    loadPracticeSetup();
+    const next = button.dataset.practiceMode;
+    if (next === 'scenes') {
+      if (sceneId !== null) return;
+      stopAudio();
+      sceneId = '';
+    } else {
+      if (next === practiceMode && sceneId === null) return;
+      sceneId = null;
+      if (next !== practiceMode) {
+        practiceMode = next;
+        loadPracticeSetup();
+      } else stopAudio();
+    }
+    save(sceneKey,sceneId);
+    practiceSettingsOpen = false;
     renderPractice();
   };
 }
-for (const id of [...practiceControls,'practice-strict']) $(id).onchange = () => {
+$('practice-direction').onchange = event => {
+  practiceDirection = event.target.value;
   loadPracticeSetup();
   renderPractice();
+};
+for (const id of ['practice-limit','number-kind','practice-strict']) $(id).onchange = () => {
+  loadPracticeSetup();
+  renderPractice();
+};
+$('practice-settings').onclick = () => {
+  stopAudio();
+  practiceSettingsOpen = true;
+  renderPractice();
+  $('practice-limit-number').focus({preventScroll:true});
+};
+$('continue-practice').onclick = () => {
+  practiceSettingsOpen = false;
+  renderPractice();
+  $(currentTask() ? 'answer' : 'restart-practice').focus({preventScroll:true});
 };
 $('start-practice').onclick = () => {
   restartPractice();
