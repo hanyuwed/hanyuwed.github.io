@@ -12,7 +12,7 @@
 <link rel="canonical" href="https://hanyuwed.github.io/ko/">
 <title>HanyuWed · Корейский</title>
 <link rel="stylesheet" href="./styles.css?v=3">
-<link rel="stylesheet" href="../ui.css?v=4">
+<link rel="stylesheet" href="../ui.css?v=5">
 <link rel="stylesheet" href="../course-audio.css">
 
   <meta property="og:type" content="website">
@@ -119,38 +119,45 @@
       <p id="card-summary" class="meta"></p>
     </section>
     <section id="practice" hidden>
-      <div id="guided-scenes"></div>
-      <div class="controls">
-        <label for="practice-mode"><span data-uz="Mashq turi">Тип задания</span>
-          <select class="btn" id="practice-mode">
-            <option value="meaning" data-uz="So‘z va tarjima">Слова и перевод</option>
-            <option value="numbers" data-uz="Sonlar va sanalar">Числа и даты</option>
-            <option value="context" data-uz="Ibora va qo‘shimchalar">Фразы и частицы</option>
-            <option value="dictation" data-uz="Diktant">Диктант</option>
-          </select>
-        </label>
-        <div id="practice-amount-slot"></div>
-        <label id="number-options" for="number-kind" hidden><span data-uz="Son yoki sana turi">Система или формат</span>
-          <select class="btn" id="number-kind">
-            <option value="all" data-uz="Hammasi">Все</option>
-            <option value="native" data-uz="Sof koreyscha sanoq">Исконно корейские</option>
-            <option value="sino" data-uz="Xitoycha asosli sanoq">Китайско-корейские</option>
-            <option value="money" data-uz="Narxlar">Цены</option>
-            <option value="letters" data-uz="Oy va sana · hangulda">Месяцы и даты · хангылем</option>
-            <option value="digits" data-uz="Oy va sana · raqamlar bilan">Месяцы и даты · цифрами</option>
-          </select>
-        </label>
-        <div id="practice-directions" class="choices" role="group" aria-label="Направление проверки" data-uz-aria-label="Mashq yo‘nalishi">
-          <button type="button" data-direction="hangul" id="to-hangul">RU → 한글</button>
-          <button type="button" data-direction="translation" id="to-translation">한글 → RU</button>
+      <div id="practice-modes" class="practice-modes" role="group" aria-label="Тип практики" data-uz-aria-label="Mashq turi">
+        <button type="button" data-practice-mode="meaning" aria-pressed="true" data-uz="Tarjima">Перевод</button>
+        <button type="button" data-practice-mode="numbers" aria-pressed="false" data-uz="Sonlar va sanalar">Числа и даты</button>
+        <button type="button" data-practice-mode="context" aria-pressed="false" data-uz="Ibora va qo‘shimchalar">Фразы и частицы</button>
+        <button type="button" data-practice-mode="dictation" aria-pressed="false" data-uz="Diktant">Диктант</button>
+        <button type="button" data-practice-mode="scenes" aria-pressed="false" data-uz="Vaziyatlar">Ситуации</button>
+      </div>
+      <div id="guided-scenes" hidden></div>
+      <div id="practice-setup" class="surface practice-setup">
+        <p class="meta practice-scope"><span id="practice-scope"></span> · <a href="#units" data-uz="Darslarni tanlash">Выбрать уроки</a></p>
+        <div class="practice-fields">
+          <label id="practice-directions" for="practice-direction"><span data-uz="Yo‘nalish">Направление</span>
+            <select id="practice-direction">
+              <option value="hangul" id="to-hangul">RU → KO</option>
+              <option value="translation" id="to-translation">KO → RU</option>
+            </select>
+          </label>
+          <label id="number-options" for="number-kind" hidden><span data-uz="Son yoki sana turi">Система или формат</span>
+            <select id="number-kind">
+              <option value="all" data-uz="Hammasi">Все</option>
+              <option value="native" data-uz="Sof koreyscha sanoq">Исконно корейские</option>
+              <option value="sino" data-uz="Xitoycha asosli sanoq">Китайско-корейские</option>
+              <option value="money" data-uz="Narxlar">Цены</option>
+              <option value="letters" data-uz="Oy va sana · hangulda">Месяцы и даты · хангылем</option>
+              <option value="digits" data-uz="Oy va sana · raqamlar bilan">Месяцы и даты · цифрами</option>
+            </select>
+          </label>
+          <div id="practice-amount-slot"></div>
         </div>
-        <label id="practice-strict-option" hidden><input type="checkbox" id="practice-strict">
+        <label id="practice-strict-option" class="meta" hidden><input type="checkbox" id="practice-strict">
           <span data-uz="Bo‘sh joylarni qat’iy tekshirish">Строго проверять пробелы</span>
         </label>
+        <p id="practice-count" class="meta" role="status"></p>
+        <button type="button" id="start-practice" class="primary" data-uz="Boshlash">Начать</button>
+        <button type="button" id="continue-practice" class="primary" data-uz="Davom etish" hidden>Продолжить</button>
       </div>
-      <p class="meta"><span id="practice-scope"></span> · <a href="#units" data-uz="Darslarni tanlash">Выбрать уроки</a></p>
-      <p id="practice-count" class="meta" role="status"></p>
-      <button type="button" id="start-practice" class="primary" data-uz="Boshlash">Начать</button>
+      <div id="practice-tools" class="practice-tools" hidden>
+        <button type="button" id="practice-settings" class="btn" data-uz="Mashqni sozlash">Настроить практику</button>
+      </div>
       <p id="practice-notice" class="meta" role="status" hidden></p>
       <div id="question">
         <div class="row meta"><span id="question-unit"></span><span id="question-count"></span></div>
@@ -190,8 +197,8 @@
   </main>
 </div>
 <script defer src="../course-common.js?v=4"></script>
-  <script src="../guided-learning.js" defer></script>
+  <script src="../guided-learning.js?v=1" defer></script>
 <script defer src="../course-audio.js?v=2"></script>
-<script type="module" src="./app.js?v=7"></script>
+<script type="module" src="./app.js?v=8"></script>
 </body>
 </html>

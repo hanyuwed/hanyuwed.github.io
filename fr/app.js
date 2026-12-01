@@ -561,37 +561,6 @@ function selectField(name,title,options) {
       esc(label) + '</option>').join('') + '</select></label>';
 }
 
-function presentReference() {
-  const entry = COURSE.present.find(e=>e.verb===settings.verb) || COURSE.present.find(e=>e.verb==='habiter');
-  const rows = ['je','tu','elle','nous','vous','ils'].map((person,index) => {
-    const forms = presentForms(entry,person);
-    return '<tr><th scope="row">'+['je','tu','il / elle / on','nous','vous','ils / elles'][index]+'</th>'+
-      ['affirmative','negative','question'].map(key=>'<td>'+esc(forms[key])+'</td>').join('')+'</tr>';
-  }).join('');
-  return '<details class="box"><summary>' + t('Спряжение и способы задать вопрос','Tuslanish va so‘roq shakllari') +
-    '</summary><h3 lang="fr">' + esc(entry.verb) + '</h3><div class="table-wrap" tabindex="0"><table lang="fr"><thead><tr><th>' +
-    t('Лицо','Shaxs') + '</th><th>Affirmation</th><th>Négation</th><th>Question</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-    '<p class="detail" lang="fr">Vous parlez français ? · Est-ce que vous parlez français ? · Parlez-vous français ?</p>' +
-    '<p class="detail">' + t('Особые формы nous: mangeons, voyageons, commençons, conjuguons. У répéter: je répète, nous répétons.',
-    'Nous shakllariga e’tibor bering: mangeons, voyageons, commençons, conjuguons. Répéter: je répète, nous répétons.') + '</p></details>';
-}
-
-function pastReference() {
-  const subjects = ['je','tu','il / elle / on','nous','vous','ils / elles'];
-  const aux = subjects.map((p,i)=>'<tr><th scope="row">'+p+'</th><td>'+esc(subjectPhrase(p,AUXILIARIES.avoir[i]))+
-    '</td><td>'+esc(subjectPhrase(p,AUXILIARIES.être[i]))+'</td></tr>').join('');
-  return '<details class="box"><summary>' + t('Вспомогательные глаголы, причастия и согласование','Yordamchi fe’llar, participe passé va moslashuv') +
-    '</summary><div class="table-wrap" tabindex="0"><table lang="fr"><thead><tr><th>Personne</th><th>Avoir</th><th>Être</th></tr></thead><tbody>'+aux+
-    '</tbody></table></div><p class="detail" lang="fr">Elle est sortie de la maison. · Elle a sorti la chaise.</p><p class="detail">' +
-    t('Выбор зависит от конструкции. С être согласуем с подлежащим: arrivée, arrivés, arrivées. В базовых примерах с avoir прямое дополнение стоит после причастия.',
-      'Tanlov gap tuzilishiga bog‘liq. Être bilan ega bo‘yicha moslashtiramiz: arrivée, arrivés, arrivées. Oddiy avoir misollarida to‘ldiruvchi participe passé dan keyin keladi.') +
-    '</p><p class="detail">' + t('При прямом дополнении перед avoir возможна форма les annonces qu’elle a écrites.',
-      'Vositasiz to‘ldiruvchi oldin kelsa: les annonces qu’elle a écrites.') + '</p><div class="table-wrap" tabindex="0">' +
-    '<table><thead><tr><th>Infinitif</th><th>Auxiliaire</th><th>Participe passé</th><th>' + t('Перевод','Tarjima') +
-    '</th></tr></thead><tbody>' + COURSE.past.map(row=>'<tr><th scope="row" lang="fr">'+esc(row.verb)+'</th><td lang="fr">'+
-      row.aux+'</td><td lang="fr">'+esc(row.participle)+'</td><td>'+esc(row[lang])+'</td></tr>').join('') + '</tbody></table></div></details>';
-}
-
 function practiceOptions() {
   const all = t('Все','Hammasi');
   const fields = [];
@@ -618,19 +587,18 @@ function practiceOptions() {
     t('Для je выбери вопрос с est-ce que.','Je bilan est-ce que shaklini tanlang.') : agreementAvoir ?
     t('Для этого упражнения выбери être.','Bu mashqda être ni tanlang.') : missingDictation ?
     t('Записи для диктанта недоступны.','Diktant audiolari mavjud emas.') : '';
-  const reference = mode==='present' ? presentReference() : mode==='past' ? pastReference() : '';
   const available = availableExercises().length;
   const count = HanyuCourse.practiceAmountCount('practice-amount',settings.amount,available);
   const contextFilters = (mode==='context'||Object.hasOwn(CONTEXT_MODES,mode)) ?
-    '<nav class="tabs mode-nav" aria-label="'+t('Тема грамматики','Grammatika mavzusi')+'">'+
+    '<nav class="practice-modes" aria-label="'+t('Тема грамматики','Grammatika mavzusi')+'">'+
     Object.entries({context:['Все темы','Barcha mavzular'],...CONTEXT_MODES})
       .map(([id,label])=>anchor('practice/'+id,tr(label),mode===id)).join('')+'</nav>' : '';
-  return '<section class="box stack">' + contextFilters + (mode==='writing'?'<p class="detail">'+esc(selectionSummary())+' · <a href="#topics">'+
-    t('Изменить темы','Mavzularni o‘zgartirish')+'</a></p>':'') + '<div class="form-grid">'+fields.join('')+'</div>'+
+  return '<section class="box practice-setup">' + contextFilters + (mode==='writing'?'<p class="practice-scope">'+esc(selectionSummary())+' · <a href="#topics">'+
+    t('Изменить темы','Mavzularni o‘zgartirish')+'</a></p>':'') + '<div class="practice-fields">'+fields.join('')+'</div>'+
     '<p class="detail" role="status">'+t('Заданий: ','Mashqlar: ')+count+' / '+available+'</p>'+
     (notice?'<p class="detail">'+esc(notice)+'</p>':'')+
     (missingDictation?'<a href="#practice">'+t('Открыть письменное упражнение','Yozma mashqni ochish')+'</a>':'')+'<div>'+
-    actionButton(t('Начать','Boshlash'),'start-practice','primary',notice||!available?'disabled':'')+'</div>'+soundRegion()+'</section>'+reference;
+    actionButton(t('Начать','Boshlash'),'start-practice','primary',notice||!available?'disabled':'')+'</div>'+soundRegion()+'</section>';
 }
 
 function resultPage() {
@@ -692,7 +660,7 @@ function practicePage() {
   const activeMode = Object.hasOwn(CONTEXT_MODES,mode) ? 'context' : mode;
   const tabs = Object.entries(MODES).map(([id,label])=>anchor(id==='writing'?'practice':'practice/'+id,tr(label),activeMode===id)).join('');
   const body = practice ? (practice.index===practice.queue.length ? resultPage() : questionPage()) : practiceOptions();
-  return '<section class="practice stack"><nav class="tabs mode-nav" aria-label="'+
+  return '<section class="practice stack"><nav class="practice-modes" aria-label="'+
     t('Тип практики','Mashq turi')+'">'+tabs+'</nav>'+body+'</section>';
 }
 

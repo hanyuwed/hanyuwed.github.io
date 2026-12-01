@@ -86,6 +86,8 @@ let kind = Object.hasOwn(types, saved.kind) ? saved.kind : 'all';
 let decorated = saved.decorated !== false;
 let reverse = saved.reverse === true;
 let mode = Object.hasOwn(modes, saved.mode) ? saved.mode : 'choice';
+let sceneId = typeof saved.sceneId === 'string' ? saved.sceneId : null;
+let practiceSettingsOpen = false;
 const savedAmount = normalizePracticeAmount(saved.size === 0 ? 'all' : saved.size);
 let size = savedAmount === 'all' ? 0 : Number(savedAmount);
 const requestedAmount = () => size === 0 ? 'all' : String(size);
@@ -127,7 +129,7 @@ const alphabetQuestions = [
 ];
 
 function storeSettings() {
-  save(settingsKey, JSON.stringify({ units:[...selected], kind, decorated, reverse, mode, size }));
+  save(settingsKey, JSON.stringify({ units:[...selected], kind, decorated, reverse, mode, size, sceneId }));
 }
 function setMark(id, state) {
   if (state === null) {
@@ -432,25 +434,37 @@ function questionAnswer(question) {
 
 function renderPractice() {
   const group = Object.keys(practiceGroups).find(id=>practiceGroups[id][1].includes(mode));
+  const activeGroup = sceneId === null ? group : 'scenes';
+  const groups = Object.entries(practiceGroups).map(([id,[label]])=>[id,label]);
+  groups.push(['scenes',['Ситуации','Vaziyatlar']]);
+  const navigation = '<div class="practice-modes" role="group" aria-label="' + t('Тип практики','Mashq turi') + '">' +
+    groups.map(([id,label])=>button(t(...label),'practice-mode',{value:id,pressed:id===activeGroup})).join('') + '</div>';
+  if (sceneId !== null) return navigation + renderGuidedScenes();
+
+  const session = practice();
+  if (session && !practiceSettingsOpen) {
+    return navigation + '<div class="practice-tools">' +
+      button(t('Настроить практику','Mashqni sozlash'),'practice-settings') + '</div>' +
+      '<div id="practice-run">' + renderPracticeRun(session) + '</div>';
+  }
+
   const typesInGroup = practiceGroups[group][1];
   const total = practicePool().length;
   const questionCount = practiceAmountCount('size',requestedAmount(),total);
-  const scope = [...selected].map(id=>countUnit(id)).join(' · ') || t('Уроки не выбраны','Darslar tanlanmagan');
-  const options = '<div class="controls">' + select('practice-group',t('Упражнение','Mashq'),
-    Object.entries(practiceGroups).map(([id,[label]])=>[id,t(...label)]),group) +
+  const scope = selected.size ? t('Выбрано уроков: ' + selected.size,'Tanlangan darslar: ' + selected.size) :
+    t('Уроки не выбраны','Darslar tanlanmagan');
+  return navigation + '<div class="surface practice-setup"><p class="meta practice-scope">' + escape(scope) +
+    ' · <a href="#units">' + t('Выбрать уроки','Darslarni tanlash') + '</a></p><div class="practice-fields">' +
     (typesInGroup.length>1?select('mode',t('Вариант','Variant'),typesInGroup.map(id=>[id,t(...modes[id])]),mode):'') +
     practiceAmount('size',requestedAmount()) + '</div>' +
-    '<div class="wrap"><span class="meta">'+escape(scope)+'</span>'+button(t('Выбрать уроки','Darslarni tanlash'),'open-units')+'</div>'+
-    '<p class="meta" role="status">'+t('Заданий: ','Mashqlar: ')+questionCount+' / '+total+'</p>';
-  return options + '<div id="practice-run">' + renderPracticeRun(practice(),total) + '</div>';
+    '<p class="meta" role="status">'+t('Заданий: ','Mashqlar: ')+questionCount+' / '+total+'</p>' +
+    (!total ? '<p class="meta" role="status">' +
+      t('Выбери уроки с подходящим материалом.','Mos materialli darslarni tanla.') + '</p>' : '') +
+    (session ? button(t('Продолжить','Davom etish'),'practice-continue',{primary:true}) :
+      button(t('Начать','Boshlash'),'start-practice',{primary:true,disabled:!total})) + '</div>';
 }
 
-function renderPracticeRun(session,total) {
-  if (!session || session.mode !== mode) {
-    return '<div class="surface empty">' + (!total?
-      '<p>'+t('Выбери уроки с подходящим материалом.','Mos materialli darslarni tanla.')+'</p>':'')+
-      button(t('Начать','Boshlash'),'start-practice',{primary:true,disabled:!total}) + '</div>';
-  }
+function renderPracticeRun(session) {
   const current = session.queue[session.index];
   if (!current) {
     const results = session.queue.map(q => q.result);
@@ -615,12 +629,13 @@ function playAudio(id, origin, onStart) {
 
 const views = {units:renderUnits,alphabet:renderAlphabet,cards:renderCards,practice:renderPractice,dictionary:renderDictionary};
 function renderGuidedScenes() {
-  return HanyuGuided.scenes({
-    items:guidedScenes,selected,prefix:prefix.slice(0,-1),language:'ar',
+  return HanyuGuided.scenePractice({
+    items:guidedScenes,selected,prefix:prefix.slice(0,-1),language:'ar',sceneId,
     line:id=>{
       const entry=byId.get(id);
-      return '<div>' + arabic(entry.ar) + '</div><p class="meta">' + escape(entry[lang][0]) + '</p>' +
-        button(t('Слушать','Tinglash'),'play',{value:id});
+      return '<div><p>' + arabic(entry.ar) + '</p><p class="meta">' + escape(entry[lang][0]) + '</p></div>' +
+        '<button type="button" class="btn" data-action="play" data-value="' + escape(id) + '" aria-label="' +
+        escape(t('Слушать · ','Tinglash · ') + entry.ar) + '">♪</button>';
     }
   });
 }
@@ -634,6 +649,11 @@ function restoreFocus(previous) {
   if (!previous || previous === document.body) return;
   if (previous.id && $(previous.id)) return $(previous.id).focus({preventScroll:true});
   const { action, value } = previous.dataset ?? {};
+  if (previous.hasAttribute('data-guided-scene')) {
+    [...$('content').querySelectorAll('[data-guided-scene]')].find(node=>
+      node.dataset.guidedScene === previous.dataset.guidedScene)?.focus({preventScroll:true});
+    return;
+  }
   if (!action) return;
   const target = [...$('content').querySelectorAll('[data-action]')].find(node =>
     node.dataset.action === action && node.dataset.value === value && !node.disabled);
@@ -654,7 +674,7 @@ function render({ focus = false } = {}) {
     else item.removeAttribute('aria-current');
   }
   $('heading').textContent = t(...tabs[view]);
-  $('content').innerHTML = views[view]() + (view === 'practice' ? renderGuidedScenes() : '');
+  $('content').innerHTML = views[view]();
   if (view === 'dictionary') updateDictionary();
   showStatus();
   if (focus) $('heading').focus();
@@ -746,15 +766,41 @@ document.addEventListener('click', event => {
     save(languageKey,locale.dataset.language);
     return changeLang(locale.dataset.language);
   }
+  const scene = event.target.closest('[data-guided-scene]');
+  if (scene && view === 'practice' && sceneId !== null) {
+    stopAudio();
+    sceneId = scene.dataset.guidedScene;
+    storeSettings();
+    return render();
+  }
   const selectedButton = event.target.closest('button[data-action]');
   if (!selectedButton) return;
   const {action,value} = selectedButton.dataset;
+  if (action === 'practice-mode') {
+    stopAudio();
+    if (value === 'scenes') sceneId ??= '';
+    else {
+      sceneId = null;
+      const choices = practiceGroups[value][1];
+      if (!choices.includes(mode)) mode = choices[0];
+    }
+    practiceSettingsOpen = false;
+    storeSettings();
+    return render();
+  }
+  if (action === 'practice-settings' || action === 'practice-continue') {
+    stopAudio();
+    practiceSettingsOpen = action === 'practice-settings';
+    render();
+    if (practiceSettingsOpen) $('size-number').focus({preventScroll:true});
+    else ($('typed-answer') || $('content').querySelector('[data-action=practice-settings]'))?.focus({preventScroll:true});
+    return;
+  }
   const session = practice();
   const question = session?.queue[session.index];
   const actionCard = deck && byId.get(deck.queue[deck.index]);
   if (action === 'view') return changeView(value);
   if (action === 'open-alphabet') return changeView('alphabet');
-  if (action === 'open-units') return changeView('units');
   if (action === 'focus-units') return $('content').querySelector('[data-action=unit]').focus();
   if (action === 'download-audio') { void downloadAudio(); return; }
   if (action === 'play') return playAudio(value,selectedButton);
@@ -811,6 +857,7 @@ document.addEventListener('click', event => {
     deck.index = Math.max(0,Math.min(deck.queue.length,deck.index+(action==='prev-card'?-1:1)));
   } else if (action === 'start-practice' || action === 'retry-practice') {
     stopAudio();
+    practiceSettingsOpen = false;
     startPractice(action === 'retry-practice');
   } else if (action === 'prev-question' || action === 'next-question') {
     stopAudio();
@@ -859,9 +906,9 @@ document.addEventListener('change', event => {
   if (id === 'kind') {
     kind = value;
     resetPools();
-  } else if (id === 'mode' || id === 'practice-group') {
+  } else if (id === 'mode') {
     stopAudio();
-    mode = id === 'mode' ? value : practiceGroups[value][1][0];
+    mode = value;
     storeSettings();
   } else if (id === 'size') {
     const prior = practice();
@@ -869,7 +916,10 @@ document.addEventListener('change', event => {
     size = value === 'all' ? 0 : Number(value);
     storeSettings();
     const next = practice();
-    if (prior || next) $('practice-run').innerHTML = renderPracticeRun(next,practicePool().length);
+    if (prior || next) {
+      practiceSettingsOpen = true;
+      render();
+    }
     return;
   } else if (id === 'filter-unit') filterUnit = Number(value);
   else if (id === 'filter-kind') filterKind = value;

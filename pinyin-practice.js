@@ -41,6 +41,7 @@ export function createPinyinPractice(root, t) {
   const restart = root.querySelector('#pinyinRestart');
   const feedback = root.querySelector('#pinyinFeedback');
   const unit = root.querySelector('#pinyinUnitLabel');
+  const count = root.querySelector('#pinyinCount');
   const position = root.querySelector('#pinyinPosition');
   const prompt = root.querySelector('#pinyinPrompt');
   const activity = root.querySelector('#pinyinActivity');
@@ -54,6 +55,7 @@ export function createPinyinPractice(root, t) {
   let kind = 'all';
   let selection;
   let source = [];
+  let pool = [];
   let queue = [];
   let index = 0;
   let result = '';
@@ -80,7 +82,6 @@ export function createPinyinPractice(root, t) {
     index = stored.index;
     result = ['empty','correct','incorrect','revealed'].includes(stored.result) ? stored.result : '';
     input.value = typeof stored.draft === 'string' ? stored.draft : '';
-    for (const filter of filters) filter.setAttribute('aria-pressed', String(filter.dataset.pinyinKind === kind));
     renderQuestion();
     return true;
   }
@@ -131,15 +132,22 @@ export function createPinyinPractice(root, t) {
     save();
   }
 
-  function start() {
+  function updatePool() {
     const filtered = source.filter(word => {
       if (kind === 'all') return true;
       const hanziCount = word.hanzi.match(/\p{Script=Han}/gu)?.length ?? 0;
       return kind === 'characters' ? hanziCount === 1 : hanziCount > 1;
     });
-    const unique = new Map(filtered.map(word => [`${word.hanzi}\0${word.pinyin}`, word]));
-    queue = shuffled([...unique.values()]);
-    queue = queue.slice(0,HanyuCourse.practiceCount(amount.value,queue.length));
+    pool = [...new Map(filtered.map(word => [`${word.hanzi}\0${word.pinyin}`, word])).values()];
+  }
+
+  function renderSettings() {
+    for (const filter of filters) filter.setAttribute('aria-pressed', String(filter.dataset.pinyinKind === kind));
+    count.textContent = t(`Заданий: ${queue.length} из ${pool.length}`, `Mashqlar: ${queue.length} / ${pool.length}`);
+  }
+
+  function start() {
+    queue = shuffled(pool).slice(0, HanyuCourse.practiceCount(amount.value, pool.length));
     missed = new Set();
     index = 0;
     resetAnswer();
@@ -149,14 +157,16 @@ export function createPinyinPractice(root, t) {
     button.addEventListener('click', () => {
       if (kind === button.dataset.pinyinKind) return;
       kind = button.dataset.pinyinKind;
-      for (const filter of filters) filter.setAttribute('aria-pressed', String(filter === button));
+      updatePool();
       if (!restore()) start();
       else save();
+      renderSettings();
     });
   }
   amount.addEventListener('change',()=>{
     if (!restore()) start();
     else save();
+    renderSettings();
   });
 
   input.addEventListener('beforeinput', event => {
@@ -232,10 +242,11 @@ export function createPinyinPractice(root, t) {
         (legacy?.selection === selection ? {kind:legacy.kind,amount:'all'} : {});
       kind = ['characters','words'].includes(options.kind) ? options.kind : 'all';
       HanyuCourse.setPracticeAmount(amount,HanyuCourse.normalizePracticeAmount(options.amount));
-      for (const filter of filters) filter.setAttribute('aria-pressed',String(filter.dataset.pinyinKind===kind));
+      updatePool();
       if (!restore()) start();
     } else {
       renderQuestion();
     }
+    renderSettings();
   };
 }

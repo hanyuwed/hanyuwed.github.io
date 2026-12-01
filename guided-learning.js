@@ -16,10 +16,13 @@ const HanyuGuided = (() => {
 
   function reply(key, prompt, language, model) {
     const dir = language==='ar'?'rtl':'ltr';
+    const modelId = escape('model-' + key);
     return '<div class="guided-reply"><label><span>' + escape(t(...prompt)) + '</span>' +
       '<textarea rows="2" maxlength="600" data-guided-reply="' + escape(key) + '" lang="' + language + '" dir="' + dir + '">' +
       escape(read(key).draft) + '</textarea></label><p class="meta" role="status" data-guided-storage></p>' +
-      '<details><summary>' + t('Сравнить с образцом','Namuna bilan solishtirish') + '</summary>' + model + '</details></div>';
+      '<button type="button" class="btn guided-model-toggle" data-guided-reply-model aria-expanded="false" aria-controls="' +
+      modelId + '">' + t('Показать образец','Namunani ko‘rish') + '</button>' +
+      '<div class="guided-model" id="' + modelId + '" hidden>' + model + '</div></div>';
   }
 
   document.addEventListener('input',event=>{
@@ -27,17 +30,33 @@ const HanyuGuided = (() => {
     if (key) save(key,{draft:event.target.value},event.target.closest('.guided-reply'));
   });
 
-  function scenes({items, selected, prefix, language, line}) {
+  document.addEventListener('click',event=>{
+    const control = event.target.closest('[data-guided-reply-model]');
+    if (!control) return;
+    const model = document.getElementById(control.getAttribute('aria-controls'));
+    model.hidden = !model.hidden;
+    control.setAttribute('aria-expanded',String(!model.hidden));
+    control.textContent = model.hidden ? t('Показать образец','Namunani ko‘rish') : t('Скрыть образец','Namunani yashirish');
+  });
+
+  function scenePractice({items, selected, prefix, language, line, sceneId}) {
     const visible = items.filter(scene=>selected.has(scene.unit));
-    if (!visible.length) return '';
-    return '<section class="guided-scenes"><h2>' + t('Ситуации','Vaziyatlar') + '</h2>' +
-      visible.map(scene=>'<details class="surface lesson guided-scene">' +
-      '<summary>' + escape(t(...scene.title)) + '</summary><p>' + escape(t(...scene.rule)) + '</p>' +
-      '<ol>' + scene.dialogue.map(utterance=>'<li>' + line(utterance) + '</li>').join('') + '</ol>' +
-      reply(prefix + ':guided:v1:' + scene.id,scene.prompt,language,line(scene.model)) + '</details>').join('') + '</section>';
+    const scene = visible.find(item=>item.id===sceneId) || visible[0];
+    if (!scene) return '<section class="surface practice-setup"><p>' +
+      t('Для выбранных уроков диалогов нет.','Tanlangan darslarda dialog yo‘q.') +
+      '</p><a class="practice-scope" href="#units">' +
+      t('Выбрать уроки','Darslarni tanlash') + '</a></section>';
+    const title = visible.length === 1 ? '<h2>' + escape(t(...scene.title)) + '</h2>' :
+      '<div class="practice-modes" role="group" aria-label="' + t('Ситуация','Vaziyat') + '">' +
+      visible.map(item=>'<button type="button" data-guided-scene="' + escape(item.id) +
+      '" aria-pressed="' + (item===scene) + '">' + escape(t(...item.title)) + '</button>').join('') + '</div>';
+    const context = scene.dialogue.length ? '<ol class="practice-context">' +
+      scene.dialogue.map(utterance=>'<li>' + line(utterance) + '</li>').join('') + '</ol>' : '';
+    return '<section class="surface practice-setup">' + title + context +
+      reply(prefix + ':guided:v1:' + scene.id,scene.prompt,language,line(scene.model)) + '</section>';
   }
 
-  function grammar({prefix, language, topics, lessons, questionsForUnit, check, audio}) {
+  function grammar({prefix, language, topics, lessons, questionsForUnit, check}) {
     const byId = new Map(topics.map(topic=>[topic.id,topic]));
     const byWord = new Map(topics.flatMap(topic=>topic.words.map(word=>[HanyuCourse.normalizeSearch(word),topic])));
     const hashFor = topic => '#grammar/' + topic.id;
@@ -65,12 +84,10 @@ const HanyuGuided = (() => {
     }
 
     function render(topic) {
-      const [ru,uz,bodyRu,bodyUz,phrases] = lessons[topic.unit].rules[topic.rule];
+      const [ru,uz] = lessons[topic.unit].rules[topic.rule];
       const questions = questionsForUnit(topic.unit);
-      return '<section class="surface lesson"><a href="#dictionary">' + t('К словарю','Lug‘atga qaytish') + '</a>' +
-        '<h2>' + escape(t(ru,uz)) + '</h2><p>' + escape(t(bodyRu,bodyUz)) + '</p><div class="listen-controls">' +
-        phrases.map(audio).join('') + '</div></section><section class="surface lesson"><h2>' +
-        t('Потренироваться','Mashq qilish') + '</h2>' + topic.drills.map(([id,index])=>{
+      return '<section class="surface practice-setup"><a class="practice-scope" href="#practice">' +
+        t('К практике','Mashqlarga qaytish') + '</a><h2>' + escape(t(ru,uz)) + '</h2>' + topic.drills.map(([id,index])=>{
           const question = questions[index];
           const state = read(keyFor(topic,id));
           return '<form class="guided-exercise" data-grammar="' + id + '"><label><span>' +
@@ -118,5 +135,5 @@ const HanyuGuided = (() => {
     return {link,render,topicAt};
   }
 
-  return {reply,scenes,grammar};
+  return {reply,scenePractice,grammar};
 })();

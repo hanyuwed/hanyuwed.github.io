@@ -53,6 +53,54 @@ main > :is(.nav, .tabs) > [aria-current=page] { background: var(--green); color:
 main > .tabs > [aria-current=page] #wordCount { background: #ffffff26; color: inherit; }
 main > .tabs #wordCount { margin: 0; padding: 2px 5px; background: var(--soft); color: var(--green); font-size: .75rem; border-radius: 5px; }
 .mode-nav a { min-height: 44px; padding-inline: 12px; }
+.practice-modes {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  margin: 0 0 12px; padding: 0 0 10px; border: 0; border-bottom: 1px solid var(--line);
+}
+.practice-modes > :is(a, button) {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; max-width: 100%;
+  margin: 0; padding: 7px 12px; border: 1px solid var(--line); border-radius: 9px;
+  background: #eeeee5; color: var(--muted); font: 500 .875rem/1.35 var(--sans);
+  text-align: center; text-decoration: none; overflow-wrap: anywhere;
+}
+.practice-modes > :is([aria-current=page], [aria-pressed=true]) {
+  border-color: var(--green); background: var(--green); color: #fff; font-weight: 650;
+}
+.practice-setup {
+  min-width: 0; margin-block: 0 12px; padding: clamp(14px, 3vw, 20px);
+  border: 1px solid var(--line); border-radius: var(--panel-radius); background: var(--paper); box-shadow: none;
+}
+.practice-setup > h2 { margin: 4px 0 12px; font-size: 1.25rem; }
+.practice-scope { margin: 0 0 12px; color: var(--muted); font-size: .875rem; }
+.practice-count { margin: 0; color: var(--muted); font-size: .875rem; }
+.practice-scope :is(a, button), a.practice-scope {
+  padding: 0; border: 0; background: transparent; color: var(--green);
+  font: inherit; text-decoration: underline; text-underline-offset: 3px;
+}
+.practice-fields {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  align-items: end; gap: 10px; margin: 0 0 12px;
+}
+.practice-fields > label {
+  display: grid; gap: 4px; min-width: 0; font-size: .875rem; font-weight: 600;
+}
+.practice-fields select {
+  appearance: none; width: 100%; min-width: 0; padding: 7px 29px 7px 11px;
+  border: 1px solid #a8b3a4; color: var(--ink); text-overflow: ellipsis;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: right 15px center, right 10px center;
+  background-repeat: no-repeat; background-size: 5px 5px;
+}
+:is(.practice-context, .practice-dialogue-lines) { margin: 0 0 12px; padding: 0; list-style: none; }
+:is(.practice-context, .practice-dialogue-lines) > li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center;
+}
+:is(.practice-context, .practice-dialogue-lines) > li + li { margin-top: 8px; }
+:is(.practice-context, .practice-dialogue-lines) > li > button, .guided-model > button { min-width: 44px; }
+:is(.practice-context, .practice-dialogue-lines, .guided-model) p { margin: 0 0 3px; }
+.guided-reply [data-guided-storage]:empty { display: none; }
+.guided-model { margin-top: 12px; padding: 10px 12px; border-radius: var(--radius); background: var(--soft); }
 :is(#units, #study, #cards, #practice, #dictionary, #pinyin) { scroll-margin-block-start: 100vh; }
 
 :is(.unit-grid, .tile-grid) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -111,9 +159,9 @@ button:is(.primary, .secondary, .btn, .quiet, .text-button, .round, .accent-key)
 button:is(.primary, .assess #remember) { background: var(--green); color: #fff; }
 button.primary:hover:not(:disabled) { background: var(--green-hover); }
 button.secondary, .assess #again { color: var(--green); background: var(--soft); border: 1px solid var(--line); }
-:is(.segments, .choices, .pinyin-kinds) { background: #eceee6; border-radius: var(--radius); }
-:is(.segments, .choices, .pinyin-kinds) button { min-height: 40px; border-radius: 8px; font-size: .875rem; }
-:is(.segments, .choices, .pinyin-kinds) button:is(.selected, [aria-pressed=true]) { color: #fff; background: var(--green); }
+:is(.segments, .choices) { background: #eceee6; border-radius: var(--radius); }
+:is(.segments, .choices) button { min-height: 40px; border-radius: 8px; font-size: .875rem; }
+:is(.segments, .choices) button:is(.selected, [aria-pressed=true]) { color: #fff; background: var(--green); }
 input:is([type=search], [type=text]), select { min-height: 46px; max-width: 100%; border-color: #a8b3a4; border-radius: var(--radius); background: var(--paper); font: 1rem/1.4 var(--sans); }
 :is(.bar, .controls) label { min-width: 0; max-width: 100%; }
 :is(.bar, .controls, .field) label > select, label.field > select { width: 100%; min-width: 0; }
