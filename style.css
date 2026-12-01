@@ -20,36 +20,7 @@
 
 .tabs{gap:clamp(10px,3.7vw,23px)}
 .tabs button{white-space:nowrap}
-.pinyin-toolbar{
-  display:flex;
-  flex-wrap:wrap;
-  align-items:center;
-  justify-content:space-between;
-  gap:12px;
-  margin:22px 0 16px;
-}
-.pinyin-toolbar .unit-change{max-width:100%}
 #pinyinUnitLabel{overflow-wrap:anywhere}
-.pinyin-kinds{
-  display:inline-flex;
-  gap:3px;
-  padding:3px;
-  border-radius:10px;
-  background:#eaeae1;
-}
-.pinyin-kinds button{
-  min-height:40px;
-  padding:5px 10px;
-  border-radius:7px;
-  background:transparent;
-  font-size:14px;
-}
-.pinyin-kinds button[aria-pressed="true"]{
-  background:var(--paper);
-  box-shadow:0 1px 3px #3331;
-  color:var(--green);
-  font-weight:600;
-}
 .pinyin-position{
   margin:0 0 8px;
   text-align:right;
@@ -85,7 +56,6 @@
 }
 .pinyin-form input[aria-invalid="true"]{border-color:var(--red)}
 .pinyin-tip,.pinyin-feedback{margin:8px 0;font-size:14px}
-.pinyin-length{margin:12px 0}
 .basics-button{margin-bottom:14px}
 .tone-examples{display:grid;gap:8px;padding:0;list-style:none}
 .tone-examples li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px 0}
