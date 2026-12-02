@@ -662,7 +662,7 @@ function restoreFocus(previous) {
 function render({ focus = false } = {}) {
   const previous = document.activeElement;
   document.documentElement.lang = lang;
-  document.title = 'HanyuWed · ' + t('Арабский', 'Arab tili');
+  document.title = 'LingUWED · ' + t('Арабский', 'Arab tili');
   $('subtitle').textContent = t('Арабский · Manhaj A1','Arab tili · Manhaj A1');
   $('home').textContent = t('Выбрать язык','Tilni tanlash');
   $('locale').setAttribute('aria-label',t('Язык интерфейса','Interfeys tili'));

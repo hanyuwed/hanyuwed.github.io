@@ -8,7 +8,7 @@ const translations = Array.from(document.querySelectorAll('[data-uz]'), node => 
 
 function renderLanguage(language) {
   document.documentElement.lang = language;
-  document.title = language === 'uz' ? 'hanyuwed — Tilni tanla' : 'hanyuwed — Выбери язык';
+  document.title = language === 'uz' ? 'LingUWED — Tilni tanla' : 'LingUWED — Выбери язык';
   document.getElementById('interface-language').setAttribute(
     'aria-label', language === 'uz' ? 'Interfeys tili' : 'Язык интерфейса'
   );

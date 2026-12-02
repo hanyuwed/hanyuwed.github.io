@@ -1,6 +1,6 @@
 {
-  "name": "hanyuwed — Языковые карточки",
-  "short_name": "hanyuwed",
+  "name": "LingUWED — Языковые карточки",
+  "short_name": "LingUWED",
   "lang": "ru",
   "start_url": "./",
   "scope": "./",
@@ -9,12 +9,12 @@
   "theme_color": "#f6f3ed",
   "icons": [
     {
-      "src": "./icon-192.png",
+      "src": "./icon-192.png?v=2",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "./icon-512.png",
+      "src": "./icon-512.png?v=2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

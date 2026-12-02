@@ -165,7 +165,7 @@ const attributes = ['aria-label', 'placeholder', 'title'].flatMap(attribute =>
 );
 function localize() {
   document.documentElement.lang = language;
-  document.title = t('HanyuWed · Корейский', 'HanyuWed · Koreys tili');
+  document.title = t('LingUWED · Корейский', 'LingUWED · Koreys tili');
   for (const [element, ru] of localized) element.textContent = t(ru, element.dataset.uz);
   for (const [element, attribute, ru] of attributes) element.setAttribute(attribute, t(ru, element.getAttribute(`data-uz-${attribute}`)));
   for (const button of $('languages').querySelectorAll('button')) pressed(button, language === button.dataset.language);

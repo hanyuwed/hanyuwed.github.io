@@ -26,7 +26,9 @@ button, input, select { font-family: inherit; }
 .app > header { min-height: 88px; padding: 18px 0; gap: 12px; }
 .brand { gap: 12px; min-width: 0; color: var(--ink); font: 700 1rem/1.25 var(--sans); letter-spacing: -.025em; }
 .brand small { margin-top: 4px; color: var(--muted); font: 500 .8125rem/1.35 var(--sans); letter-spacing: 0; overflow-wrap: anywhere; }
-.seal { width: 44px; height: 44px; flex: none; border-radius: var(--radius); background: var(--red); color: var(--paper); font: 700 1.5rem/1 var(--serif); transform: rotate(-3deg); }
+.brand-mark { display: block; width: 44px; height: 44px; flex: none; }
+.brand-name { color: var(--green); font-weight: 800; white-space: nowrap; }
+.brand-name > span { color: var(--red); }
 .header-tools, .language-switch, .languages { flex: none; }
 .header-tools { gap: 8px; }
 :is(.language-switch, .languages) { display: flex; gap: 3px; padding: 3px; border: 1px solid var(--line); background: #eceee6; border-radius: var(--radius); }

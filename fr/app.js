@@ -715,7 +715,7 @@ function renderHints() {
 
 function render() {
   document.documentElement.lang = lang;
-  document.title = t('hanyuwed — Карточки французского', 'hanyuwed — Fransuz tili kartochkalari');
+  document.title = t('LingUWED — Карточки французского', 'LingUWED — Fransuz tili kartochkalari');
   for (const button of document.querySelectorAll('[data-lang]')) button.setAttribute('aria-pressed',button.dataset.lang===lang);
   const headings = {
     topics:[HanyuCourse.labels.units,['Можно повторять одну тему или смешать несколько.','Bir yoki bir nechta mavzuni takrorlash mumkin.']],
