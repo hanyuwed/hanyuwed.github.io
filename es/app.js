@@ -259,7 +259,7 @@ async function restoreDownloads() {
 
 function render() {
   document.documentElement.lang = lang;
-  document.title = 'HanyuWed · ' + t('Испанский','Ispan tili');
+  document.title = 'LingUWED · ' + t('Испанский','Ispan tili');
   $('locale').setAttribute('aria-label',t('Язык интерфейса','Interfeys tili'));
   $('navigation').setAttribute('aria-label',t('Разделы','Bo‘limlar'));
   $('home').textContent = t('Выбрать язык','Tilni tanlash');
