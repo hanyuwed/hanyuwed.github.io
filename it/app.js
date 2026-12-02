@@ -230,7 +230,10 @@ function renderTopics() {
       '" aria-pressed="' + chosen.has(unit.id) + '">' + label + '</button>';
   }).join('');
   const disabled = !chosen.size ? 'disabled' : '';
-  return '<section><div class="bar">' + selectAllUnitsButton() + '</div><div class="tile-grid">' +
+  return '<section><div class="selection-tools">' +
+    btn('Выбрать все','Barchasini tanlash','select-all-units','','text-button') +
+    btn('Снять выбор','Tanlovni bekor qilish','clear-units','','text-button') +
+    '</div><div class="tile-grid">' +
     list + '</div><div class="selection actions">' +
     btn('Карточки','Kartochkalar','begin','all','primary',disabled) +
     btn('Практика','Mashqlar','open-practice','','btn',disabled) + '</div></section>';
@@ -620,11 +623,14 @@ document.addEventListener('click',event => {
     return;
   }
   if (action === 'open-practice') { go('practice'); return; }
-  if (action === 'unit' || action === 'select-all-units') {
+  if (action === 'unit' || action === 'select-all-units' || action === 'clear-units') {
     const unit = Number(value);
     if (action === 'select-all-units') {
       if (chosen.size === IT_UNITS.length) return;
       IT_UNITS.forEach(unit=>chosen.add(unit.id));
+    } else if (action === 'clear-units') {
+      if (!chosen.size) return;
+      chosen.clear();
     } else if (chosen.has(unit)) chosen.delete(unit);
     else chosen.add(unit);
     stopAudio();
@@ -634,7 +640,7 @@ document.addEventListener('click',event => {
     session = readPracticeSession(mode);
     restorePracticeSettings();
     render();
-    const nextFocus = action === 'unit' ? '[data-action="unit"][data-value="' + unit + '"]' : '[data-action="select-all-units"]';
+    const nextFocus = action === 'unit' ? '[data-action="unit"][data-value="' + unit + '"]' : '[data-action="' + action + '"]';
     (content.querySelector(nextFocus) || content.querySelector('.practice-modes [aria-pressed=true]'))?.focus();
     return;
   }

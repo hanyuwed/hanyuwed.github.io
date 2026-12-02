@@ -331,7 +331,9 @@ async function guidedLayout(context,base) {
     ['fr/#practice','Mashqlar'],
     ['fr/#practice/present','Mashqlar'],
     ['fr/#practice/past','Mashqlar'],
+    ['it/#topics','Darslar'],
     ['it/#practice','Mashqlar'],
+    ['es/#topics','Darslar'],
     ['es/#practice','Mashqlar'],
     ['ar/#practice','Mashqlar'],
     ['ko/#practice','Mashqlar']
@@ -341,6 +343,11 @@ async function guidedLayout(context,base) {
     for(const [route,heading] of routes){
       await page.goto(base+route);
       await page.getByRole('heading',{name:heading,exact:true,level:1}).waitFor();
+      if (['it/#topics','es/#topics'].includes(route)) {
+        const tools=page.locator('.selection-tools');
+        await tools.getByRole('button',{name:'Barchasini tanlash',exact:true}).waitFor();
+        await tools.getByRole('button',{name:'Tanlovni bekor qilish',exact:true}).waitFor();
+      }
       if (/#[^/]*(?:practice|pinyin)/u.test(route)) {
         const modes=page.locator('.practice-modes:visible').first();
         await modes.waitFor();
@@ -621,7 +628,23 @@ async function mixedUnits(context,base) {
     const lessons=page.locator('[data-action=unit]');
     assert.equal(await lessons.count(),all.length,course);
     assert.equal(await page.locator('[data-action=unit][aria-pressed=true]').count(),all.length,course);
-    await page.evaluate(key=>localStorage.setItem(key,'[0,1]'),unitsKey);
+    const toolbar=page.locator('.selection-tools');
+    const select=toolbar.getByRole('button',{name:'Выбрать все',exact:true});
+    const clear=toolbar.getByRole('button',{name:'Снять выбор',exact:true});
+    const [selectBox,clearBox,firstLesson]=await Promise.all([select.boundingBox(),clear.boundingBox(),lessons.first().boundingBox()]);
+    assert.ok(selectBox.x<clearBox.x && selectBox.y+selectBox.height<firstLesson.y,course);
+    await clear.click();
+    assert.equal(await page.locator('[data-action=unit][aria-pressed=true]').count(),0,course);
+    assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),unitsKey),[],course);
+    assert.equal(await page.locator('.selection .primary').isDisabled(),true,course);
+    await page.reload();
+    assert.equal(await page.locator('[data-action=unit][aria-pressed=true]').count(),0,course);
+    await select.click();
+    assert.equal(await page.locator('[data-action=unit][aria-pressed=true]').count(),all.length,course);
+    await clear.click();
+    await page.locator('[data-action=unit][data-value="0"]').click();
+    await page.locator('[data-action=unit][data-value="1"]').click();
+    assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),unitsKey),[0,1],course);
     await page.goto(base+course+'/#practice');
     await page.reload();
     for (const mode of modes) {

@@ -105,6 +105,8 @@ main > .tabs #wordCount { margin: 0; padding: 2px 5px; background: var(--soft); 
 .guided-model { margin-top: 12px; padding: 10px 12px; border-radius: var(--radius); background: var(--soft); }
 :is(#units, #study, #cards, #practice, #dictionary, #pinyin) { scroll-margin-block-start: 100vh; }
 
+.selection-tools { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.selection-tools .text-button { border: 0; padding: 9px 4px; background: transparent; color: var(--muted); }
 :is(.unit-grid, .tile-grid) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 :is(.unit-grid, .tile-grid) > :is(.unit-tile, .tile), .course-list .course-link { position: relative; display: flex; align-items: center; gap: 14px; min-height: 124px; padding: 16px 48px 16px 16px; border: 1px solid var(--line); border-radius: var(--panel-radius); color: var(--ink); background: var(--paper); box-shadow: 0 2px 8px #25342606; }
 :is(.unit-tile, .tile) > :is(.unit-symbol, .tile-symbol) { display: grid; place-items: center; flex: 0 0 50px; width: 50px; min-width: 0; min-height: 50px; padding: 5px; border-radius: 11px; background: var(--symbol-bg); color: var(--red); font-size: 1.375rem; line-height: 1.05; text-align: center; overflow-wrap: anywhere; }

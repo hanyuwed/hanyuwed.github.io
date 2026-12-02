@@ -303,8 +303,10 @@ function renderTopics() {
       '" aria-pressed="' + chosen.has(unit.id) + '">' + label + '</button>';
   }).join('');
   const disabled = !chosen.size ? 'disabled' : '';
-  return '<section><div class="tile-grid">' + list + '</div><div class="selection actions">' +
-    selectAllUnitsButton() +
+  return '<section><div class="selection-tools">' +
+    btn('Выбрать все','Barchasini tanlash','select-all-units','','text-button') +
+    btn('Снять выбор','Tanlovni bekor qilish','clear-units','','text-button') +
+    '</div><div class="tile-grid">' + list + '</div><div class="selection actions">' +
     btn('Перемешать и повторять','Aralashtirib takrorlash','shuffle','','primary',disabled) +
     btn('Практика по выбранным юнитам','Tanlangan darslar bo‘yicha mashq','route','practice','btn',disabled) +
     btn('Материалы и аудио','Materiallar va audio','route','materials') + '</div></section>';
@@ -775,11 +777,15 @@ document.addEventListener('click',event => {
     content.querySelector('.practice-modes [aria-pressed=true]').focus();
     return;
   }
-  if (action === 'unit' || action === 'select-all-units') {
-    if (target.getAttribute('aria-disabled') === 'true') return;
+  if (action === 'unit' || action === 'select-all-units' || action === 'clear-units') {
     const unit = Number(value);
-    if (action === 'select-all-units') ES_UNITS.forEach(({id})=>chosen.add(id));
-    else if (chosen.has(unit)) chosen.delete(unit);
+    if (action === 'select-all-units') {
+      if (chosen.size === ES_UNITS.length) return;
+      ES_UNITS.forEach(({id})=>chosen.add(id));
+    } else if (action === 'clear-units') {
+      if (!chosen.size) return;
+      chosen.clear();
+    } else if (chosen.has(unit)) chosen.delete(unit);
     else chosen.add(unit);
     deck = null;
     saveDeck();
@@ -787,8 +793,8 @@ document.addEventListener('click',event => {
     session = readPracticeSession(mode);
     restorePracticeSettings();
     render();
-    content.querySelector(action === 'unit' ? '[data-action="unit"][data-value="' + unit + '"]' :
-      '[data-action="select-all-units"]')?.focus();
+    const nextFocus = action === 'unit' ? '[data-action="unit"][data-value="' + unit + '"]' : '[data-action="' + action + '"]';
+    (content.querySelector(nextFocus) || content.querySelector('.practice-modes [aria-pressed=true]'))?.focus();
     return;
   }
   if (action === 'begin' || action === 'direction' || action === 'shuffle') {
