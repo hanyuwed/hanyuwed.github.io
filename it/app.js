@@ -158,7 +158,7 @@ function speak(text, slow, origin, onStart) {
 
 function render() {
   document.documentElement.lang = lang;
-  document.title = 'HanyuWed · ' + t('Итальянский','Italyan tili');
+  document.title = 'LingUWED · ' + t('Итальянский','Italyan tili');
   $('locale').setAttribute('aria-label',t('Язык интерфейса','Interfeys tili'));
   $('navigation').setAttribute('aria-label',t('Разделы','Bo‘limlar'));
   $('home').textContent = t('Выбрать язык','Tilni tanlash');
