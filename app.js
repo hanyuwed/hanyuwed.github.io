@@ -20,7 +20,7 @@ const translatedAttributes = ['aria-label', 'placeholder', 'title'].flatMap(name
 );
 function renderLanguage() {
   document.documentElement.lang = language;
-  document.title = t('hanyuwed — Карточки китайского', 'hanyuwed — Xitoy tili kartochkalari');
+  document.title = t('LingUWED — Карточки китайского', 'LingUWED — Xitoy tili kartochkalari');
   $('languageRu').setAttribute('aria-pressed', String(language === 'ru'));
   $('languageUz').setAttribute('aria-pressed', String(language === 'uz'));
   for (const {node, ru, uz} of staticTranslations) {
