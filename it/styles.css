@@ -17,8 +17,7 @@
 .lesson select,.bar select { border: 1px solid #899487; border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; min-height: 42px; max-width: 100%; padding: 4px 8px; }
 .lesson .bar { justify-content: flex-start; }
 .practice .prompt { margin-bottom: 14px; }
-.accents { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-.accents button { min-width: 38px; padding: 4px 8px; }
+[data-action="select-all-units"][aria-disabled=true] { opacity: .5; cursor: default; }
 .summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 20px; }
 .summary dd { font-weight: 700; margin: 0; }
 .audio-answer { margin-bottom: 12px; }

@@ -21,10 +21,9 @@ footer a { color:var(--green); }
 .answer.ar { font-size:1.45rem; }
 .options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:10px 0; }
 .options button { overflow-wrap:anywhere; }
-.options [aria-pressed=true],.letters [aria-pressed=true] { border-color:var(--green); background:var(--soft); }
+.options [aria-pressed=true] { border-color:var(--green); background:var(--soft); }
 .tokens { display:flex; flex-wrap:wrap; gap:8px; min-height:50px; margin:8px 0; }
-.tokens .btn,.letters .btn { font-size:1.36rem; min-width:40px; }
-.letters .btn { white-space:nowrap; }
+.tokens .btn { font-size:1.36rem; min-width:40px; }
 .token-answer { border:1px solid var(--line); border-radius:8px; padding:6px; background:var(--bg); }
 .option-gap { margin-top:12px; }
 #feedback:empty { display:none; }

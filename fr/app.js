@@ -631,8 +631,6 @@ function questionPage() {
   const item = practice.queue[practice.index];
   const reply = practice.replies[practice.index];
   const last = practice.index === practice.queue.length - 1;
-  const accents = item.fr ? '<div class="accent-bar" aria-label="'+t('Французские знаки','Fransuzcha belgilar')+'">'+
-    [...'éèêëàâîïôùûüçœ’'].map(letter=>actionButton(letter,'accent','accent-key','data-letter="'+letter+'"')).join('')+'</div>' : '';
   const hint = item.transcripts || CONTEXT_HINTS[item.group];
   const detail = hint ? (reply?.hintUsed ? '<p class="detail">'+esc(tr(hint))+'</p>' :
     !reply?.correct && !reply?.shown ? actionButton(t('Подсказка','Yordam'),'practice-hint','text-button') : '') : '';
@@ -646,7 +644,7 @@ function questionPage() {
       'data-text="' + esc(item.clip) + '"') + '</div>' : '')+detail+
     '<form id="answer-form" class="answer-form" novalidate><label class="field"><span>'+t('Твой ответ','Javobingiz')+
     '</span><input id="answer" type="text" lang="'+(item.fr?'fr':lang)+'" value="'+esc(reply?.draft || '')+
-    '" aria-describedby="instruction '+(item.hint?'question-context ':'')+'feedback" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></label>'+accents+
+    '" aria-describedby="instruction '+(item.hint?'question-context ':'')+'feedback" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></label>'+
     '<div id="feedback" class="feedback" role="status" aria-live="polite"></div><div class="row answer-actions"><button class="primary" id="check" type="submit">'+
     t('Проверить','Tekshirish')+'</button>'+actionButton(t('Показать ответ','Javobni ko‘rish'),'reveal','text-button','id="reveal"')+
     '</div></form><div class="row">'+
@@ -759,17 +757,56 @@ const MESSAGES = {
   incorrect:['Попробуй ещё раз.','Yana urinib ko‘ring.']
 };
 
+function feedbackCue(text) {
+  const cue = document.createElement('span');
+  cue.className = 'feedback-cue';
+  cue.lang = lang;
+  cue.textContent = text;
+  return cue;
+}
+
+function appendAnswerErrors(box, value, item) {
+  const ranges = answerErrorRanges(value,item);
+  if (!ranges.length) return;
+  const comparison = document.createElement('p');
+  comparison.className = 'answer-difference';
+  comparison.lang = item.fr ? 'fr' : lang;
+  let cursor = 0;
+  for (const {start,end} of ranges) {
+    comparison.append(value.slice(cursor,start));
+    const marker = document.createElement('mark');
+    if (start === end) {
+      comparison.append(feedbackCue(t('Здесь пропуск. ', 'Bu yerda belgi tushib qolgan. ')));
+      marker.dataset.error = 'missing';
+      marker.setAttribute('aria-hidden','true');
+      marker.textContent = '▯';
+    } else {
+      comparison.append(feedbackCue(t('Начало ошибки. ', 'Xato boshlanishi. ')));
+      marker.dataset.error = 'text';
+      marker.textContent = value.slice(start,end);
+    }
+    comparison.append(marker);
+    if (start !== end) comparison.append(feedbackCue(t('Конец ошибки. ', 'Xato oxiri. ')));
+    cursor = end;
+  }
+  comparison.append(value.slice(cursor));
+  box.append(comparison);
+}
+
 function updateFeedback() {
   const reply = practice.replies[practice.index];
   const item = practice.queue[practice.index];
   const box = $('feedback');
   const status = reply?.feedback;
   const locked = reply?.correct || reply?.shown;
-  $('answer').readOnly = Boolean(locked);
+  const answer = $('answer');
+  answer.readOnly = Boolean(locked);
+  const incorrect = status && status !== 'empty' && !locked;
+  if (incorrect) answer.setAttribute('aria-invalid','true');
+  else answer.removeAttribute('aria-invalid');
   $('check').hidden = Boolean(locked);
   $('check').disabled = mode === 'dictation' && !reply?.heard;
   $('reveal').hidden = Boolean(locked);
-  for (const button of document.querySelectorAll('[data-action=accent]')) button.disabled = Boolean(locked);
   box.replaceChildren();
   delete box.dataset.state;
   if (!status) return;
@@ -781,7 +818,7 @@ function updateFeedback() {
     example.textContent = item.solution || item.accepted[0];
     box.append(example);
     if (item.rule) box.append(tr(item.rule));
-  }
+  } else if (incorrect) appendAnswerErrors(box,reply.draft,item);
 }
 
 function replyRecord() {
@@ -909,7 +946,7 @@ document.addEventListener('click',event=>{
   if (language) { setLanguage(language.dataset.lang); return; }
   const button = event.target.closest('[data-action]');
   if (!button) return;
-  const {action,id,text,letter} = button.dataset;
+  const {action,id,text} = button.dataset;
   if (action==='sound') {
     say(text,button);
     return;
@@ -1000,13 +1037,6 @@ document.addEventListener('click',event=>{
   if (action==='reveal') { displayAnswer(); return; }
   if (action==='previous-question'||action==='next-question') {
     moveQuestion(action==='previous-question' ? -1 : 1);
-    return;
-  }
-  if (action==='accent') {
-    const input = $('answer');
-    input.setRangeText(letter,input.selectionStart,input.selectionEnd,'end');
-    input.dispatchEvent(new Event('input',{bubbles:true}));
-    input.focus();
     return;
   }
   if (action==='flip'||action==='card-direction'||action.endsWith('-card')||action.startsWith('grade-')) saveCards();

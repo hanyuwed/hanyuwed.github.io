@@ -253,34 +253,70 @@ async function guidedGrammar(context,base) {
   }
 }
 
-async function guidedScenes(context,base) {
+async function practiceCleanup(context,base) {
   const page=await context.newPage();
-  for(const [path,selector,answer] of [
-    ['ar/#practice','[data-action=practice-mode][data-value=scenes]','إِلَى اللِّقَاءِ'],
-    ['ko/#practice','[data-practice-mode=scenes]','커피를 마셔요.'],
-    ['it/#practice','[data-action=practice-mode][data-value=dialogue]','Mi chiamo Anna.'],
-    ['es/#practice','[data-action=practice-mode][data-value=dialogue]','Vivo cerca.']
-  ]){
-    await page.goto(base+path);
-    await page.locator(selector).click();
-    const reply=page.locator('.guided-reply').first();
-    const input=reply.locator('textarea');
-    await input.fill(answer);
-    const toggle=reply.locator('[data-guided-reply-model]');
-    const model=reply.locator('.guided-model');
-    assert.equal(await model.isVisible(),false);
-    await toggle.click();
-    assert.equal(await toggle.getAttribute('aria-expanded'),'true');
-    await model.locator('button').first().click();
-    await page.waitForFunction(()=>{
-      const player=document.querySelector('.audio-player:not([hidden]) audio');
-      return player?.currentSrc.includes('.mp3') && player.currentTime>0;
-    });
-    await page.locator('.audio-player [data-close-player]').click();
-    await page.reload();
-    if (!(await input.isVisible())) await page.locator(selector).click();
-    assert.equal(await input.inputValue(),answer);
+  await page.addInitScript(()=>{
+    const ko='hanyuwed:ko:snu1a:';
+    localStorage.setItem(ko+'guided-scene:v1','weather');
+    localStorage.setItem(ko+'settings:v1','[11]');
+    localStorage.setItem(ko+'practice:v1',JSON.stringify({
+      selection:'11',controls:['context','10','all'],queue:['ko-context-41'],
+      index:0,outcomes:[],draft:''
+    }));
+    localStorage.setItem('hanyuwed:ar:manhaj-a1:settings:v1',JSON.stringify({sceneId:'greeting'}));
+    localStorage.setItem('hanyuwed:it:practice-mode:v1','dialogue');
+    localStorage.setItem('hanyuwed:es:practice-mode:v1','dialogue');
+  });
+  for(const course of ['ar','ko','it','es']){
+    await page.goto(base+course+'/#practice');
+    const modes=page.locator('.practice-modes');
+    assert.ok(await modes.getByRole('button').count()>0,course);
+    assert.equal(await modes.locator('[data-practice-mode=scenes], [data-value=scenes], [data-value=dialogue]').count(),0,course);
+    if (course==='ko') {
+      const blank=page.locator('#prompt .practice-blank');
+      assert.equal(await blank.getAttribute('aria-label'),'Пропуск');
+      assert.equal(await blank.evaluate(node=>node.previousSibling.textContent),'5월 3일');
+      assert.equal(await blank.evaluate(node=>node.nextSibling.textContent),' 생일 파티를 해요.');
+      assert.ok(await blank.evaluate(node=>node.getBoundingClientRect().width>30));
+    } else if (course==='ar') {
+      await modes.locator('[data-value=writing]').click();
+      await page.locator('[data-action=start-practice]').click();
+      await page.locator('#typed-answer').waitFor();
+      assert.equal(await page.locator('[data-action=insert]').count(),0);
+      await modes.locator('[data-value=marks]').click();
+      await page.locator('[data-action=start-practice]').click();
+      assert.equal(await page.locator('[data-action=pick-option]').count(),3);
+    } else {
+      await modes.locator('[data-value=grammar]').click();
+      await page.locator('[data-action=start]').click();
+      await page.locator('#answer').waitFor();
+      assert.equal(await page.locator('[data-action=insert]').count(),0,course);
+    }
   }
+}
+
+async function frenchErrorLocation(context,base) {
+  const page=await context.newPage();
+  await page.goto(base+'fr/#practice/present/%C3%A9couter');
+  await page.locator('[data-setting=form]').selectOption('affirmative');
+  await page.locator('[data-setting=person]').selectOption('je');
+  await page.locator('[data-action=start-practice]').click();
+  assert.equal(await page.locator('[data-action=accent]').count(),0);
+  const answer=page.locator('#answer');
+  const feedback=page.locator('#feedback');
+  await answer.fill('J’ecoute la radio');
+  await page.locator('#check').click();
+  assert.equal(await feedback.locator('mark[data-error=text]').textContent(),'e');
+  await answer.fill('J’écout la radio');
+  assert.equal(await feedback.locator('mark').count(),0);
+  await page.locator('#check').click();
+  const missing=feedback.locator('mark[data-error=missing]');
+  assert.equal(await missing.evaluate(node=>node.previousSibling.previousSibling.textContent),'J’écout');
+  assert.equal(await missing.evaluate(node=>node.nextSibling.textContent),' la radio');
+  await answer.fill("J'écoute la radio.");
+  await page.locator('#check').click();
+  assert.equal(await feedback.locator('mark').count(),0);
+  assert.match(await feedback.textContent(),/Верно/u);
 }
 
 async function guidedLayout(context,base) {
@@ -319,8 +355,8 @@ async function guidedLayout(context,base) {
 async function practiceModeDrafts(context,base) {
   const page=await context.newPage();
   for(const [course,start,normal,other] of [
-    ['it','[data-action=start]','[data-action=practice-mode][data-value=translation]','[data-action=practice-mode][data-value=dialogue]'],
-    ['es','[data-action=start]','[data-action=practice-mode][data-value=translation]','[data-action=practice-mode][data-value=dialogue]'],
+    ['it','[data-action=start]','[data-action=practice-mode][data-value=translation]','[data-action=practice-mode][data-value=dictation]'],
+    ['es','[data-action=start]','[data-action=practice-mode][data-value=translation]','[data-action=practice-mode][data-value=dictation]'],
     ['ko','#start-practice','[data-practice-mode=meaning]','[data-practice-mode=dictation]']
   ]){
     await page.goto(base+course+'/#practice');
@@ -377,7 +413,8 @@ async function spanish(context,base) {
   await page.goto(base+'es/#practice');
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
   await page.locator('[data-action=practice-mode][data-value=dictation]').click();
-  const select=page.locator('#practice-unit');
+  await page.goto(base+'es/#materials');
+  const select=page.locator('#materials-unit');
   for(const unit of ['0','1','8']) {
     await select.selectOption(unit);
     assert.match(await page.locator('#download-audio [role=status]').textContent(),/\d+\.\d{2} MB/u);
@@ -567,6 +604,42 @@ async function practiceAmounts(context,base) {
   assert.equal(await page.locator('progress').getAttribute('max'),recordings);
 }
 
+async function mixedUnits(context,base) {
+  const page=await context.newPage();
+  for (const [course,amountId,modes] of [
+    ['es','practice-limit',['translation','grammar','listen','dictation']],
+    ['it','amount',['translation','grammar','dictation']]
+  ]) {
+    await page.goto(base+course+'/#practice');
+    const unitsKey='hanyuwed:'+course+':units:v1';
+    assert.equal(await page.locator('#practice-unit').count(),0,course);
+    const selectAll=page.locator('[data-action=select-all-units]');
+    await selectAll.click();
+    const all=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),unitsKey);
+    assert.ok(all.length>2,course);
+    await page.locator('.practice-scope a[href="#topics"]').click();
+    const lessons=page.locator('[data-action=unit]');
+    assert.equal(await lessons.count(),all.length,course);
+    assert.equal(await page.locator('[data-action=unit][aria-pressed=true]').count(),all.length,course);
+    await page.evaluate(key=>localStorage.setItem(key,'[0,1]'),unitsKey);
+    await page.goto(base+course+'/#practice');
+    await page.reload();
+    for (const mode of modes) {
+      await page.locator(`[data-action=practice-mode][data-value=${mode}]`).click();
+      const number=page.locator('#'+amountId+'-number');
+      await number.fill('2');
+      await page.locator('[data-action=start]').click();
+      assert.equal(await page.locator('progress').getAttribute('max'),'2',course+'/'+mode);
+      const key='hanyuwed:'+course+':session:v3:'+mode+':0,1';
+      const session=await page.evaluate(storageKey=>JSON.parse(localStorage.getItem(storageKey))?.session,key);
+      assert.deepEqual(session?.units,[0,1],course+'/'+mode);
+      assert.deepEqual(new Set(session.questions.map(question=>question.unit)),new Set([0,1]),course+'/'+mode);
+      await page.reload();
+      assert.equal(await page.locator('progress').getAttribute('max'),'2',course+'/'+mode);
+    }
+  }
+}
+
 (async()=>{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const browser=await chromium.launch({channel:process.env.HANYUWED_BROWSER_CHANNEL,headless:true});
@@ -579,7 +652,8 @@ async function practiceAmounts(context,base) {
       finally {await context.close();}
     };
     const results=await Promise.allSettled([arabic,italian,spanish,chinese,french,korean,italianOffline,backup,presentationNavigation,keyboardAudit,
-      chineseBasics,guidedGrammar,guidedScenes,guidedLayout,practiceModeDrafts,offlineIndicators,storageUnavailable,pinyinKeyboard,practiceAmounts].map(run));
+      chineseBasics,guidedGrammar,practiceCleanup,guidedLayout,practiceModeDrafts,offlineIndicators,
+      storageUnavailable,pinyinKeyboard,practiceAmounts,mixedUnits,frenchErrorLocation].map(run));
     for(const result of results) if(result.status==='rejected'){console.error(result.reason);process.exitCode=1;}
     await run(offlineAudit);
   } finally {await browser.close();}

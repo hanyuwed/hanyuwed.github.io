@@ -5,7 +5,8 @@ const {languageKey, readLanguage, readStored:saved, writeStored,
 const prefix = 'hanyuwed:es:';
 const keys = {
   deck: prefix + 'deck:v1', units: prefix + 'units:v1', session: prefix + 'session:v1',
-  mode: prefix + 'practice-mode:v1', attempt: mode => prefix + 'session:v2:' + mode,
+  mode: prefix + 'practice-mode:v1', legacyAttempt: mode => prefix + 'session:v2:' + mode,
+  attempt: (mode, units) => prefix + 'session:v3:' + mode + ':' + units.join(','),
   practiceLimit: prefix + 'practice-limit:v1', word: id => prefix + 'progress:v1:' + id
 };
 const $ = id => document.getElementById(id);
@@ -38,8 +39,7 @@ const practiceModes = {
   translation: ['Перевод','Tarjima'],
   grammar: ['Грамматика','Grammatika'],
   listen: ['Аудирование','Tinglab tushunish'],
-  dictation: ['Диктант','Diktant'],
-  dialogue: ['Диалог','Dialog']
+  dictation: ['Диктант','Diktant']
 };
 const wordContexts = {
   'es-el-cafe':'Por la mañana tomo el café sin azúcar.',
@@ -54,7 +54,7 @@ const imperativeTranslations = {
 };
 let view = 'topics';
 let deck = restoreDeck();
-let practiceUnit = [...chosen][0] ?? 0;
+let materialsUnit = [...chosen][0] ?? 0;
 let direction = 'from-es';
 const legacySession = restoreSession(saved(keys.session));
 const legacyType = legacySession?.mode ?? legacySession?.questions[0].prompt;
@@ -97,13 +97,17 @@ function restoreSession(value) {
 }
 
 function readPracticeSession(mode) {
-  const attempt = saved(keys.attempt(mode));
-  return attempt ? restoreSession(attempt.session) : mode === legacyMode ? legacySession : null;
+  const units = practiceUnits();
+  if (!units.length) return null;
+  const attempt = saved(keys.attempt(mode,units));
+  if (attempt) return restoreSession(attempt.session);
+  const earlier = saved(keys.legacyAttempt(mode));
+  const previous = earlier ? restoreSession(earlier.session) : mode === legacyMode ? legacySession : null;
+  return units.length === 1 && previous?.unit === units[0] ? {...previous,units} : null;
 }
 
 function restorePracticeSettings() {
   if (!session) return;
-  practiceUnit = ES_UNITS[session.unit]?.id ?? practiceUnit;
   if (mode === 'translation' && ['from-es','to-es'].includes(session.questions[0].prompt)) {
     direction = session.questions[0].prompt;
   }
@@ -126,6 +130,10 @@ function go(destination) {
 
 function selectedWords() {
   return vocabulary.filter(word => word.sources.some(source => chosen.has(source.unit)));
+}
+
+function practiceUnits() {
+  return ES_UNITS.filter(({id}) => chosen.has(id)).map(({id}) => id);
 }
 
 function wordsForUnit(unit) {
@@ -253,7 +261,8 @@ async function restoreDownloads() {
       const {files,incomplete} = lessonAudio(id);
       if (!incomplete && files.length && files.every(url => paths.has(url))) downloaded.add(id);
     }
-    refreshDownload(practiceUnit);
+    const download = $('download-audio');
+    if (download) refreshDownload(Number(download.dataset.unit));
   } catch {}
 }
 
@@ -295,8 +304,10 @@ function renderTopics() {
   }).join('');
   const disabled = !chosen.size ? 'disabled' : '';
   return '<section><div class="tile-grid">' + list + '</div><div class="selection actions">' +
+    selectAllUnitsButton() +
     btn('Перемешать и повторять','Aralashtirib takrorlash','shuffle','','primary',disabled) +
-    btn('Тест по юниту','Dars bo‘yicha test','unit-practice') + '</div></section>';
+    btn('Практика по выбранным юнитам','Tanlangan darslar bo‘yicha mashq','route','practice','btn',disabled) +
+    btn('Материалы и аудио','Materiallar va audio','route','materials') + '</div></section>';
 }
 
 function restoreDeck() {
@@ -386,95 +397,126 @@ function renderCards() {
     button('→','card-move','1','btn','aria-label="' + t('Следующая карточка','Keyingi kartochka') + '"') + '</div></section>';
 }
 
-function renderLesson(lesson) {
+function renderLesson(unit) {
+  const lesson = ES_LESSONS[unit];
   const rules = lesson.rules.map(([ru,uz,bodyRu,bodyUz,phrases]) =>
     '<details class="surface lesson"><summary>' + esc(t(ru,uz)) + '</summary><p>' + esc(t(bodyRu,bodyUz)) +
     '</p><div class="listen-controls">' + phrases.map(phrase => button(phrase,'audio',phrase,'btn','lang="es"')).join('') + '</div></details>').join('');
   return rules + '<details class="surface lesson"><summary>' + t('Диалог и самостоятельная реплика','Dialog va mustaqil javob') +
-    '</summary>' + renderDialogue(lesson) + '</details>';
+    '</summary>' + renderDialogue(lesson,unit) + '</details>';
 }
 
-function renderDialogue(lesson) {
+function renderDialogue(lesson, unit) {
   const scene = lesson.scene.map(([phrase,ru,uz]) => '<li><div><p>' + es(phrase) +
     '</p><p class="meta">' + esc(t(ru,uz)) + '</p></div>' +
     button('♪','audio',phrase,'btn','aria-label="' + esc(t('Слушать · ','Tinglash · ') + phrase) + '"') + '</li>').join('');
   const model = '<p>' + es(lesson.model[0]) + '</p><p class="meta">' +
     esc(t(lesson.model[1],lesson.model[2])) + '</p>' + player(lesson.model[0]);
   return '<ol class="practice-dialogue-lines">' + scene + '</ol>' +
-    HanyuGuided.reply(prefix + 'guided:v1:reply:' + practiceUnit,lesson.task,'es',model);
+    HanyuGuided.reply(prefix + 'guided:v1:reply:' + unit,lesson.task,'es',model);
+}
+
+function selectAllUnitsButton() {
+  return btn('Выбрать все юниты','Barcha darslarni tanlash','select-all-units','','btn',
+    'aria-disabled="' + (chosen.size === ES_UNITS.length) + '"');
 }
 
 function renderPractice() {
   const modes = '<div class="practice-modes" role="group" aria-label="' + t('Тип практики','Mashq turi') + '">' +
     Object.entries(practiceModes).map(([id,labels]) => button(t(...labels),'practice-mode',id,'btn',
       'aria-pressed="' + (mode === id) + '"')).join('') + '</div>';
-  const downloadUnit = ES_UNITS[session?.unit]?.id ?? practiceUnit;
-  const download = mode === 'translation' || mode === 'grammar' ? '' :
-    '<div class="practice-download" id="download-audio" data-unit="' + downloadUnit + '">' +
-      downloadControls(downloadUnit) + '</div>';
+  const units = practiceUnits();
+  const downloadUnit = session?.questions[session.index]?.unit ?? session?.unit ?? units[0];
+  const download = downloadUnit === undefined || (mode !== 'listen' && mode !== 'dictation') ? '' :
+    '<div class="practice-download"><div id="download-audio" data-unit="' + downloadUnit + '">' +
+      downloadControls(downloadUnit) + '</div><a href="#materials">' +
+      t('Материалы и аудио','Materiallar va audio') + '</a></div>';
   if (session) return '<section>' + modes + (session.done ? renderResults() : renderQuestion()) + download + '</section>';
-  const unit = '<label class="field">' + t('Урок','Dars') + '<select id="practice-unit">' +
-    unitOptions(practiceUnit) + '</select></label>';
-  const lesson = ES_LESSONS[practiceUnit];
-  if (mode === 'dialogue') return '<section>' + modes + '<div class="surface practice-setup">' +
-    '<div class="practice-fields">' + unit + '</div>' + renderDialogue(lesson) + '</div>' + download + '</section>';
+  const scope = units.length === ES_UNITS.length ? t('Все юниты','Barcha darslar') : units.length ?
+    t('Выбрано юнитов: ','Tanlangan darslar: ') + units.length : t('Юниты не выбраны','Darslar tanlanmagan');
   const directions = mode === 'translation' ? '<label class="field">' + t('Направление','Yo‘nalish') +
     '<select id="practice-direction">' +
     [['to-es',lang.toUpperCase()+' → ES'],['from-es','ES → '+lang.toUpperCase()]]
       .map(([id,label]) => '<option value="' + id + '"' + (direction === id ? ' selected' : '') + '>' + label + '</option>').join('') +
     '</select></label>' : '';
-  const count = mode === 'grammar' ? lesson.drills.length :
-    testWords(practiceUnit,mode === 'translation' ? direction : mode).length;
+  const count = mode === 'grammar' ? units.reduce((total,unit) => total + ES_LESSONS[unit].drills.length,0) :
+    testWords(units,mode === 'translation' ? direction : mode).length;
   const shownCount = practiceAmountCount('practice-limit',practiceLimit,count);
-  return '<section>' + modes + '<div class="surface practice-setup"><div class="practice-fields">' +
-    unit + directions + practiceAmount('practice-limit',practiceLimit) + '</div><p class="meta" role="status">' +
+  return '<section>' + modes + '<div class="surface practice-setup"><p class="meta practice-scope">' +
+    scope + ' · <a href="#topics">' + t('Выбрать юниты','Darslarni tanlash') + '</a> · ' +
+    selectAllUnitsButton() + '</p><div class="practice-fields">' + directions +
+    practiceAmount('practice-limit',practiceLimit) + '</div><p class="meta" role="status">' +
     t('Заданий: ','Mashqlar: ') + shownCount + ' / ' + count + '</p>' +
     btn('Начать','Boshlash','start','','primary',count ? '' : 'disabled') + '</div>' + download + '</section>';
 }
 
 function renderMaterials() {
-  const lesson = ES_LESSONS[practiceUnit];
   return '<section><div class="surface lesson"><label>' + t('Юнит','Dars') +
-    '<select id="materials-unit">' + unitOptions(practiceUnit) + '</select></label>' +
-    '<div id="download-audio" data-unit="' + practiceUnit + '">' + downloadControls(practiceUnit) + '</div>' +
-    renderLesson(lesson) + '</div></section>';
+    '<select id="materials-unit">' + unitOptions(materialsUnit) + '</select></label>' +
+    '<div id="download-audio" data-unit="' + materialsUnit + '">' + downloadControls(materialsUnit) + '</div>' +
+    renderLesson(materialsUnit) + '</div></section>';
 }
 
 function drillQuestions(unit) {
   return ES_LESSONS[unit].drills.map(([ru,uz,frame,list,model,hintRu,hintUz,hintType,choices,tokens,punctuation]) => ({
-    prompts:{ru,uz}, prompt:'grammar', frame, accepted:list.split('|'), language:'es', model,
+    unit, prompts:{ru,uz}, prompt:'grammar', frame, accepted:list.split('|'), language:'es', model,
     hint:{ru:hintRu,uz:hintUz}, hintType, choices:choices ? choices.split('|') : undefined,
     tokens:tokens ? tokens.split('|') : undefined, punctuation
   }));
 }
 
-function testWords(unit, type) {
+function testWords(units, type) {
   const translation = type === 'from-es' || type === 'to-es';
-  return [...new Map(wordsForUnit(unit).map(word => [translation && wordContexts[word.id] ? word.id : word.es,word])).values()];
+  const unique = new Map();
+  for (const word of vocabulary) {
+    const source = word.sources.find(source => units.includes(source.unit));
+    if (!source) continue;
+    const key = translation && wordContexts[word.id] ? word.id : word.es;
+    if (!unique.has(key)) unique.set(key,{word,unit:source.unit});
+  }
+  return [...unique.values()];
 }
 
-function wordQuestions(unit, type) {
-  const pool = testWords(unit,type);
-  const questions = shuffled(pool);
+function wordQuestions(units, type) {
+  const pool = testWords(units,type);
   if (type === 'dictation') {
-    return questions.map(word => ({prompt:'dictation',audio:word.es,model:word.es,accepted:[word.es],language:'es'}));
+    return pool.map(({word,unit}) => ({unit,prompt:'dictation',audio:word.es,model:word.es,accepted:[word.es],language:'es'}));
   }
   if (type === 'listen') {
-    return questions.map(word => {
-      const alternatives = shuffled(pool.filter(other =>
-        spanishSearch(other.es) !== spanishSearch(word.es)
-      )).slice(0,2).map(other => other.es);
-      return {prompt:'listen',audio:word.es,choices:shuffled([word.es,...alternatives]),accepted:[word.es],language:'es'};
+    return pool.map(({word,unit}) => {
+      const normalized = spanishSearch(word.es);
+      const alternatives = new Map();
+      for (const {word:other} of shuffled(pool)) {
+        const key = spanishSearch(other.es);
+        if (key !== normalized) alternatives.set(key,other.es);
+        if (alternatives.size === 2) break;
+      }
+      return {unit,prompt:'listen',audio:word.es,choices:shuffled([word.es,...alternatives.values()]),accepted:[word.es],language:'es'};
     });
   }
-  return questions.map(word =>
-    ({prompt:type,wordId:word.id,contextual:Boolean(wordContexts[word.id]),language:type === 'to-es'?'es':lang,accepted:[word.es]}));
+  return pool.map(({word,unit}) =>
+    ({unit,prompt:type,wordId:word.id,contextual:Boolean(wordContexts[word.id]),language:type === 'to-es'?'es':lang,accepted:[word.es]}));
+}
+
+function mixQuestions(questions) {
+  const byUnit = new Map();
+  for (const question of questions) {
+    if (!byUnit.has(question.unit)) byUnit.set(question.unit,[]);
+    byUnit.get(question.unit).push(question);
+  }
+  let groups = [...byUnit.values()].map(shuffled);
+  const mixed = [];
+  for (let index = 0; groups.length; index++) {
+    groups = shuffled(groups.filter(group => group.length > index));
+    for (const group of groups) mixed.push(group[index]);
+  }
+  return mixed;
 }
 
 function questionForLocale(question) {
   const word = wordById.get(question.wordId);
   if (!word) return question;
-  const pool = ES_UNITS[session?.unit] ? wordsForUnit(session.unit) : vocabulary;
+  const pool = vocabulary.filter(other => other.sources.some(source => session.units.includes(source.unit)));
   if (question.prompt === 'from-es') {
     const context = wordContexts[word.id];
     const translations = context && question.contextual ? [word[lang]] :
@@ -488,9 +530,9 @@ function questionForLocale(question) {
   return {...question,article:Boolean(word.bare),accepted:[...new Set(equivalent.flatMap(other => [other.es,...(other.bare ? [other.bare] : [])]))],model:word.es};
 }
 
-function start(questions) {
+function start(questions, units = practiceUnits()) {
   if (!questions.length) return;
-  session = {index:0,done:false,unit:practiceUnit,mode:mode === 'translation' ? direction : mode,questions,replies:[]};
+  session = {index:0,done:false,units,mode:mode === 'translation' ? direction : mode,questions,replies:[]};
   saveSession();
   render();
   focusQuestion();
@@ -500,7 +542,7 @@ function focusQuestion() {
   (content.querySelector('[data-action="audio"]') || content.querySelector('[data-action="choose"]') || $('answer'))?.focus();
 }
 
-function saveSession() { write(keys.attempt(mode),{session}); }
+function saveSession() { write(keys.attempt(mode,session?.units ?? practiceUnits()),{session}); }
 
 function questionLabel(q) {
   if (q.prompts) return q.prompts[lang];
@@ -547,14 +589,13 @@ function renderQuestion() {
   const clue = q.frame ? es(q.frame) : word ? q.prompt === 'from-es' ? es(word.es) : esc(word[lang].split(' / ')[0]) : '';
   const locked = a.solved || a.assisted;
   const needsAudio = Boolean(q.audio && !a.heard);
-  const keys = q.language === 'es' && !q.choices && !locked ? '<div class="accents">' + Array.from('áéíóúüñ¿¡').map(s => button(s,'insert',s)).join('') + '</div>' : '';
   const feedback = feedbackText(q,a);
   const choices = q.choices?.map(choice => button(choice,'choose',choice,'btn','lang="es" aria-pressed="' +
     (choice === a.text) + '"' + (needsAudio||locked?' disabled':''))).join('') || '';
   const tokens = !locked && q.tokens?.map((token,index) => button(token,'token',index,'btn','lang="es" ' +
     ((a.tokens || []).includes(index) ? 'disabled' : ''))).join('');
   const tone = a.result === 'correct' ? 'good' : a.result === 'shown' ? 'shown' : 'bad';
-  const unit = ES_UNITS[session.unit];
+  const unit = ES_UNITS[q.unit ?? session.unit];
   return '<section class="surface practice"><p class="meta">' + (unit ? esc(unit[lang]) + ' · ' : '') +
     (session.index+1) + ' / ' + session.questions.length +
     '</p><progress class="progress" aria-label="' + t('Ход теста','Test jarayoni') + '" value="' +(session.index+1)+ '" max="' + session.questions.length+'"></progress>' +
@@ -566,7 +607,7 @@ function renderQuestion() {
     (choices ? '<div class="listen-controls">' + choices + '</div>' : '') +
     (tokens ? '<div class="listen-controls">' + tokens + btn('Очистить','Tozalash','clear-tokens') + '</div>' : '') +
     '<input id="answer" lang="' + q.language + '" type="' + (choices ? 'hidden' : 'text') + '" autocomplete="off" autocapitalize="off" spellcheck="false" value="' +
-    esc(a.text) + '"' + (locked?' readonly':'') + '>' + keys + '<p id="feedback" role="status" data-tone="' + tone + '">' + esc(feedback) + '</p>' +
+    esc(a.text) + '"' + (locked?' readonly':'') + '><p id="feedback" role="status" data-tone="' + tone + '">' + esc(feedback) + '</p>' +
     (a.assisted ? '<p>' + q.accepted.map(s=>q.language === 'es' ? es(s) : esc(s)).join(' · ') + '</p>' : '') +
     ((a.solved || a.assisted) && q.model ?
       '<div class="audio-answer">' + es(q.model) + (audioUrl(q.model) ? ' ' + player(q.model,true) : '') + '</div>' : '') +
@@ -606,7 +647,7 @@ function renderResults() {
       stats.every(s=>s==='first')?'disabled':'') +
     btn('Повторить трудные','Qiyinlarini takrorlash','begin','hard','btn',hardWords().length?'':'disabled') +
     btn('К последнему вопросу','Oxirgi savolga','question-move','-1') +
-    btn('Выбрать юнит','Darsni tanlash','practice-clear') + '</div></section>';
+    btn('Новая попытка','Yangi urinish','practice-clear') + '</div></section>';
 }
 
 function verify() {
@@ -734,21 +775,20 @@ document.addEventListener('click',event => {
     content.querySelector('.practice-modes [aria-pressed=true]').focus();
     return;
   }
-  if (action === 'unit-practice') {
-    if (!session && chosen.size === 1) practiceUnit = [...chosen][0];
-    go('practice');
-    if (!session && chosen.size > 1) $('practice-unit')?.focus();
-    return;
-  }
-  if (action === 'unit') {
+  if (action === 'unit' || action === 'select-all-units') {
+    if (target.getAttribute('aria-disabled') === 'true') return;
     const unit = Number(value);
-    if (chosen.has(unit)) chosen.delete(unit);
+    if (action === 'select-all-units') ES_UNITS.forEach(({id})=>chosen.add(id));
+    else if (chosen.has(unit)) chosen.delete(unit);
     else chosen.add(unit);
     deck = null;
     saveDeck();
     write(keys.units,[...chosen]);
+    session = readPracticeSession(mode);
+    restorePracticeSettings();
     render();
-    content.querySelector('[data-action="unit"][data-value="' + unit + '"]')?.focus();
+    content.querySelector(action === 'unit' ? '[data-action="unit"][data-value="' + unit + '"]' :
+      '[data-action="select-all-units"]')?.focus();
     return;
   }
   if (action === 'begin' || action === 'direction' || action === 'shuffle') {
@@ -776,19 +816,13 @@ document.addEventListener('click',event => {
     deck.opened.delete(deck.entries[deck.index]?.id);
   }
   if (action === 'start') {
-    const questions = mode === 'grammar' ? shuffled(drillQuestions(practiceUnit)) :
-      wordQuestions(practiceUnit,mode === 'translation' ? direction : mode);
-    start(questions.slice(0,practiceCount(practiceLimit,questions.length)));
+    const units = practiceUnits();
+    const questions = mode === 'grammar' ? units.flatMap(drillQuestions) :
+      wordQuestions(units,mode === 'translation' ? direction : mode);
+    start(mixQuestions(questions).slice(0,practiceCount(practiceLimit,questions.length)),units);
     return;
   }
   if (action === 'check') { verify(); return; }
-  if (action === 'insert') {
-    const input = $('answer');
-    input.setRangeText(value,input.selectionStart,input.selectionEnd,'end');
-    input.dispatchEvent(new Event('input',{bubbles:true}));
-    input.focus();
-    return;
-  }
   if (action === 'answer') {
     const a = reply();
     if (!a.solved) {
@@ -809,8 +843,7 @@ document.addEventListener('click',event => {
   }
   if (action === 'retry') {
     const questions = session.questions.filter((_,i) => resultAt(i)!=='first');
-    practiceUnit = session.unit;
-    start(questions);
+    start(questions,session.units);
     return;
   }
   if (action === 'practice-clear') {
@@ -874,9 +907,9 @@ content.addEventListener('change',event => {
     practiceLimit = value;
     write(keys.practiceLimit,value === 'all' ? 0 : Number(value));
   }
-  if (['practice-unit','materials-unit','practice-direction'].includes(id)) {
+  if (id === 'materials-unit' || id === 'practice-direction') {
     if (id === 'practice-direction') direction = value;
-    else practiceUnit = Number(value);
+    else materialsUnit = Number(value);
     render();
     $(id)?.focus();
   }

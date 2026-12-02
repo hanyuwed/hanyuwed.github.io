@@ -2,27 +2,6 @@ import {entries, units} from './data.js?v=2';
 import {contextTasks, evaluate, forSearch, numberTasks, spellingTask} from './answers.js?v=3';
 import {KO_AUDIO} from './audio-index.js?v=2';
 
-const guidedScenes = [
-  {id:'daily-life',unit:3,title:['Чем занимаешься?','Nima qilyapsiz?'],
-    rule:['В разговоре вежливую форму можно узнать по окончанию 요. Произноси фразу целиком.',
-      'Suhbatda xushmuomala shaklni gap oxiridagi 요 orqali bilish mumkin. Iborani yaxlit ayting.'],
-    dialogue:[['뭐 해요?','Что делаешь?','Nima qilyapsiz?'],['책을 읽어요.','Читаю книгу.','Kitob o‘qiyapman.']],
-    prompt:['Ответь на тот же вопрос словами «Пью кофе».','Shu savolga «Qahva ichyapman» deb javob bering.'],
-    model:['커피를 마셔요.','Пью кофе.','Qahva ichyapman.']},
-  {id:'buying-water',unit:6,title:['Покупаем воду','Suv sotib olish'],
-    rule:['Цену можно спросить фразой 얼마예요? Для просьбы назови товар и количество, затем добавь 주세요.',
-      'Narxni 얼마예요? deb so‘rash mumkin. Iltimos uchun mahsulot va miqdorni ayting, so‘ng 주세요 ni qo‘shing.'],
-    dialogue:[['얼마예요?','Сколько стоит?','Narxi qancha?'],['천 원이에요.','Тысяча вон.','Ming von.']],
-    prompt:['Попроси одну бутылку воды.','Bir shisha suv so‘rang.'],
-    model:['물 한 병 주세요.','Дайте одну бутылку воды, пожалуйста.','Iltimos, bir shisha suv bering.']},
-  {id:'weather',unit:7,title:['Какая сегодня погода?','Bugun ob-havo qanday?'],
-    rule:['Чтобы спросить о погоде, используй 날씨가 어때요? В ответе можно сказать, тепло ли или идёт дождь.',
-      'Ob-havoni so‘rash uchun 날씨가 어때요? iborasini ishlating. Javobda havo iliq yoki yomg‘ir yog‘ayotganini aytish mumkin.'],
-    dialogue:[['오늘 날씨가 어때요?','Какая сегодня погода?','Bugun ob-havo qanday?'],['오늘은 따뜻해요.','Сегодня тепло.','Bugun havo iliq.']],
-    prompt:['Ответь на вопрос о погоде словами «Идёт дождь».','Ob-havo haqidagi savolga «Yomg‘ir yog‘yapti» deb javob bering.'],
-    model:['비가 와요.','Идёт дождь.','Yomg‘ir yog‘yapti.']}
-];
-
 const $ = id => document.getElementById(id);
 const allUnitIds = units.map((_, index) => index + 1);
 const standalone = document.documentElement.hasAttribute('data-standalone');
@@ -30,7 +9,6 @@ const prefix = standalone ? 'hanyuwed:ko:preview:' : 'hanyuwed:ko:snu1a:';
 const settingsKey = prefix + 'settings:v1';
 const cardsKey = prefix + 'cards:v1';
 const practiceKey = prefix + 'practice:v1';
-const sceneKey = prefix + 'guided-scene:v1';
 const languageKey = standalone ? prefix + 'language' : HanyuCourse.languageKey;
 const markKey = id => prefix + 'marks:v1:' + id;
 const legacyKey = 'hanyuwed-ko-snu1a-v1';
@@ -78,7 +56,6 @@ let practiceMode = 'meaning';
 let practiceDirection = 'hangul';
 let practice = null;
 let practiceSettingsOpen = false;
-let sceneId = load(sceneKey);
 const practiceModes = [...$('practice-modes').querySelectorAll('[data-practice-mode]')];
 
 const t = (ru, uz) => language === 'uz' ? uz : ru;
@@ -128,32 +105,6 @@ function speak(ko, origin, onStart) {
   });
 }
 
-function renderGuidedScenes() {
-  const host = $('guided-scenes');
-  const signature = JSON.stringify([language,selectedSignature(),sceneId]);
-  if (host.dataset.scope === signature) return;
-  host.dataset.scope = signature;
-  const escape = text=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-  host.innerHTML = HanyuGuided.scenePractice({
-    items:guidedScenes,selected,prefix:prefix.slice(0,-1),language:'ko',sceneId,
-    line:([phrase,ru,uz])=>'<div><p lang="ko">' + escape(phrase) + '</p><p class="meta">' +
-      escape(t(ru,uz)) + '</p></div><button class="btn" type="button" data-scene-audio="' + escape(phrase) +
-      '" aria-label="' + escape(t('Слушать · ','Tinglash · ') + phrase) + '">♪</button>'
-  });
-}
-$('guided-scenes').addEventListener('click',event=>{
-  const control=event.target.closest('[data-scene-audio]');
-  if (control) speak(control.dataset.sceneAudio,control);
-  const scene=event.target.closest('[data-guided-scene]');
-  if (scene) {
-    stopAudio();
-    sceneId = scene.dataset.guidedScene;
-    save(sceneKey,sceneId);
-    renderGuidedScenes();
-    [...$('guided-scenes').querySelectorAll('[data-guided-scene]')].find(button=>
-      button.dataset.guidedScene===sceneId)?.focus({preventScroll:true});
-  }
-});
 window.speechSynthesis?.addEventListener('voiceschanged', () => {
   if (view === 'practice' && practiceMode === 'dictation') renderPractice();
 });
@@ -406,7 +357,7 @@ function restorePractice(session = json(practiceKey)) {
   if ([...numbers.options].some(option=>option.value===numberKind)) numbers.value = numberKind;
   const legacyStrict = savedMode === 'spelling';
   if (legacyStrict) practiceMode = 'meaning';
-  else if (savedMode !== 'scenes' && practiceModes.some(button=>button.dataset.practiceMode===savedMode)) practiceMode = savedMode;
+  else if (practiceModes.some(button=>button.dataset.practiceMode===savedMode)) practiceMode = savedMode;
   $('practice-strict').checked = legacyStrict || session.strict === true;
   practiceDirection = !legacyStrict && session.direction === 'translation' ? 'translation' : 'hangul';
   if (!Array.isArray(session.queue) || !validPosition(session.index,session.queue.length) ||
@@ -448,20 +399,27 @@ function newPractice(queue, locale = language) {
   persistPractice();
 }
 
-function renderPractice() {
-  const isScene = sceneId !== null;
-  const mode = practiceMode;
-  for (const button of practiceModes) pressed(button,button.dataset.practiceMode===(isScene?'scenes':mode));
-  show('guided-scenes',isScene);
-  show('practice-setup',!isScene && (!practice || practiceSettingsOpen));
-  show('practice-tools',!isScene && Boolean(practice) && !practiceSettingsOpen);
-  if (isScene) {
-    show('question',false);
-    show('practice-end',false);
-    show('practice-notice',false);
-    renderGuidedScenes();
+function renderPracticePrompt(task) {
+  const prompt = $('prompt');
+  prompt.lang = task.reverse || task.contextual ? 'ko' : language;
+  const [before, after] = (task.prompt || '').split('□');
+  if (!task.contextual || after === undefined) {
+    prompt.textContent = task.prompt;
     return;
   }
+  const blank = document.createElement('span');
+  blank.className = 'practice-blank';
+  blank.lang = language;
+  blank.setAttribute('role','img');
+  blank.setAttribute('aria-label',t('Пропуск','Bo‘sh joy'));
+  prompt.replaceChildren(before,blank,after);
+}
+
+function renderPractice() {
+  const mode = practiceMode;
+  for (const button of practiceModes) pressed(button,button.dataset.practiceMode===mode);
+  show('practice-setup',!practice || practiceSettingsOpen);
+  show('practice-tools',Boolean(practice) && !practiceSettingsOpen);
   const task = currentTask();
   const available = practiceTasks().length;
   const count = HanyuCourse.practiceCount($('practice-limit').value,available);
@@ -513,8 +471,7 @@ function renderPractice() {
   text('question-unit', nameFor(task.word.unit));
   text('question-count', positionFor(practice.index, practice.queue.length));
   setProgress('question-progress', practice.index + 1, practice.queue.length);
-  text('prompt', task.prompt);
-  $('prompt').lang = task.reverse || task.contextual ? 'ko' : language;
+  renderPracticePrompt(task);
   show('prompt', Boolean(task.prompt));
   show('listen-question', Boolean(task.audio));
   $('answer').lang = task.reverse ? practice.locale : 'ko';
@@ -709,19 +666,9 @@ $('repeat-hard').onclick = () => changeCardMode('hard');
 for (const button of practiceModes) {
   button.onclick = () => {
     const next = button.dataset.practiceMode;
-    if (next === 'scenes') {
-      if (sceneId !== null) return;
-      stopAudio();
-      sceneId = '';
-    } else {
-      if (next === practiceMode && sceneId === null) return;
-      sceneId = null;
-      if (next !== practiceMode) {
-        practiceMode = next;
-        loadPracticeSetup();
-      } else stopAudio();
-    }
-    save(sceneKey,sceneId);
+    if (next === practiceMode) return;
+    practiceMode = next;
+    loadPracticeSetup();
     practiceSettingsOpen = false;
     renderPractice();
   };
@@ -851,12 +798,13 @@ HanyuCourse.keepHeaderOnEntry();
 navigate(initialView, false, false);
 if (!standalone && 'serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
 if (!standalone) {
-  const paths=Object.values(KO_AUDIO);
+  const groups=allUnitIds.map(id=>({
+    title:()=>nameFor(id),
+    paths:entries.filter(word=>word.unit===id).map(word=>KO_AUDIO[word.spoken.trim()]).filter(Boolean)
+  }));
+  const reading=['공',...[...document.querySelectorAll('[data-read]')].map(button=>button.dataset.read)];
+  const paths=[...new Set([...groups.flatMap(group=>group.paths),...reading.map(text=>KO_AUDIO[text])])].filter(Boolean);
   const base=new URL('../',location.href);
   HanyuCourse.initOfflineAudio($('offline-audio'),paths,base);
-  HanyuCourse.initOfflineStatus({base,paths,groups:allUnitIds.map(id=>{
-    const words=entries.filter(word=>word.unit===id).map(word=>word.spoken.trim());
-    const scenes=guidedScenes.filter(scene=>scene.unit===id).flatMap(scene=>[...scene.dialogue,scene.model].map(([phrase])=>phrase));
-    return {title:()=>nameFor(id),paths:[...words,...scenes].map(text=>KO_AUDIO[text])};
-  })});
+  HanyuCourse.initOfflineStatus({base,paths,groups});
 }

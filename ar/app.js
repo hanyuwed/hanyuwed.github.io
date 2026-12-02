@@ -19,17 +19,6 @@ const situationalPhrases = [
   ['أَسْتَيْقِظُ فِي السَّاعَةِ السَّابِعَةِ صَبَاحًا.','Я просыпаюсь в семь часов утра.','Ertalab soat yettida uyg‘onaman.']
 ].map(([ar,ru,uz],index)=>({id:'situation-'+(index+1),ar,ru:[ru],uz:[uz],kind:'phrase',units:[index+1]}));
 const byId = new Map([...entries,...situationalPhrases].map(entry => [entry.id, entry]));
-const guidedScenes = [
-  {id:'greeting',unit:1,title:['При встрече','Uchrashuvda'],
-    rule:['На вопрос о самочувствии можно ответить одним словом. При прощании пригодится формула «до встречи».',
-      'Ahvol haqidagi savolga bir so‘z bilan javob berish mumkin. Xayrlashganda «ko‘rishguncha» iborasini ishlating.'],
-    dialogue:['u01-p03-e03','u01-p03-e06'],prompt:['Закончи разговор словами «До встречи».','Suhbatni «Ko‘rishguncha» deb yakunlang.'],model:'u01-p03-e04'},
-  {id:'at-the-table',unit:8,title:['За столом','Dasturxon atrofida'],
-    rule:['За столом можно пожелать приятного аппетита и поблагодарить того, кто приготовил еду.',
-      'Dasturxon atrofida yoqimli ishtaha tilash va ovqat tayyorlagan kishiga rahmat aytish mumkin.'],
-    dialogue:['u08-p12-e05','u08-p12-e04'],prompt:['Пожелай приятного аппетита другому гостю. Используй знакомую или другую формулу.',
-      'Boshqa mehmonga yoqimli ishtaha tilang. Tanish iborani yoki boshqa variantni ishlating.'],model:'u09-p13-e03'}
-];
 const solo = document.documentElement.hasAttribute('data-standalone');
 const prefix = solo ? 'hanyuwed:ar:preview:' : 'hanyuwed:ar:manhaj-a1:';
 const languageKey = solo ? prefix + 'language' : HanyuCourse.languageKey;
@@ -86,7 +75,6 @@ let kind = Object.hasOwn(types, saved.kind) ? saved.kind : 'all';
 let decorated = saved.decorated !== false;
 let reverse = saved.reverse === true;
 let mode = Object.hasOwn(modes, saved.mode) ? saved.mode : 'choice';
-let sceneId = typeof saved.sceneId === 'string' ? saved.sceneId : null;
 let practiceSettingsOpen = false;
 const savedAmount = normalizePracticeAmount(saved.size === 0 ? 'all' : saved.size);
 let size = savedAmount === 'all' ? 0 : Number(savedAmount);
@@ -115,9 +103,7 @@ const audioCache = 'hanyuwed-media:' + new URL('../', import.meta.url).pathname;
 const audioDownload = { count:0, running:false, error:false, checked:false };
 
 const markNames = {
-  'َ':['фатха','fatha'], 'ِ':['касра','kasra'], 'ُ':['дамма','damma'],
-  'ْ':['сукун','sukun'], 'ّ':['шадда','shadda'], 'ً':['фатхатан','fathatan'],
-  'ٍ':['касратан','kasratan'], 'ٌ':['дамматан','dammatan']
+  'َ':['фатха','fatha'], 'ِ':['касра','kasra'], 'ُ':['дамма','damma']
 };
 const alphabetQuestions = [
   { text:['Найди букву «та», две точки сверху.','«Ta» harfini top. Tepasida ikkita nuqta bor.'], options:['ب','ت','ث'], answer:'ت' },
@@ -129,7 +115,7 @@ const alphabetQuestions = [
 ];
 
 function storeSettings() {
-  save(settingsKey, JSON.stringify({ units:[...selected], kind, decorated, reverse, mode, size, sceneId }));
+  save(settingsKey, JSON.stringify({ units:[...selected], kind, decorated, reverse, mode, size }));
 }
 function setMark(id, state) {
   if (state === null) {
@@ -434,12 +420,8 @@ function questionAnswer(question) {
 
 function renderPractice() {
   const group = Object.keys(practiceGroups).find(id=>practiceGroups[id][1].includes(mode));
-  const activeGroup = sceneId === null ? group : 'scenes';
-  const groups = Object.entries(practiceGroups).map(([id,[label]])=>[id,label]);
-  groups.push(['scenes',['Ситуации','Vaziyatlar']]);
   const navigation = '<div class="practice-modes" role="group" aria-label="' + t('Тип практики','Mashq turi') + '">' +
-    groups.map(([id,label])=>button(t(...label),'practice-mode',{value:id,pressed:id===activeGroup})).join('') + '</div>';
-  if (sceneId !== null) return navigation + renderGuidedScenes();
+    Object.entries(practiceGroups).map(([id,[label]])=>button(t(...label),'practice-mode',{value:id,pressed:id===group})).join('') + '</div>';
 
   const session = practice();
   if (session && !practiceSettingsOpen) {
@@ -534,8 +516,6 @@ function renderPracticeRun(session) {
     input = '<label for="typed-answer">' + t('Твой ответ','Javobing') + '</label><input spellcheck="false" autocomplete="off" autocapitalize="off" id="typed-answer" class="answer ' +
       (isArabic ? 'ar" lang="ar" dir="rtl"' : '"') + ' value="' + escape(current.draft) + '"' + (revealed ? ' readonly' : '') + '>';
     if (isArabic && !revealed) input += '<p class="meta">' + t('Для ввода букв включи арабскую раскладку на устройстве.', 'Harflarni yozish uchun qurilmada arabcha klaviaturani yoqing.') + '</p>';
-    if (isArabic && !revealed) input += '<div class="wrap letters below" dir="rtl" aria-label="' + t('Огласовки','Harakatlar') +
-      '">' + Object.keys(markNames).map(value => button(arabic('ـ' + value),'insert',{raw:true,value})).join('') + '</div>';
   }
   const alternate = mode==='writing' && correct && bareArabic(current.draft)!==bareArabic(entry.ar);
   const solution = alternate ? arabic(current.draft)+' · '+t('В учебнике','Darslikda')+' '+arabic(entry.ar) :
@@ -628,17 +608,6 @@ function playAudio(id, origin, onStart) {
 }
 
 const views = {units:renderUnits,alphabet:renderAlphabet,cards:renderCards,practice:renderPractice,dictionary:renderDictionary};
-function renderGuidedScenes() {
-  return HanyuGuided.scenePractice({
-    items:guidedScenes,selected,prefix:prefix.slice(0,-1),language:'ar',sceneId,
-    line:id=>{
-      const entry=byId.get(id);
-      return '<div><p>' + arabic(entry.ar) + '</p><p class="meta">' + escape(entry[lang][0]) + '</p></div>' +
-        '<button type="button" class="btn" data-action="play" data-value="' + escape(id) + '" aria-label="' +
-        escape(t('Слушать · ','Tinglash · ') + entry.ar) + '">♪</button>';
-    }
-  });
-}
 function showStatus() {
   const status = $('storage-message');
   status.textContent = memoryOnly ? t('Часть изменений сохранена только в этой вкладке.',
@@ -649,11 +618,6 @@ function restoreFocus(previous) {
   if (!previous || previous === document.body) return;
   if (previous.id && $(previous.id)) return $(previous.id).focus({preventScroll:true});
   const { action, value } = previous.dataset ?? {};
-  if (previous.hasAttribute('data-guided-scene')) {
-    [...$('content').querySelectorAll('[data-guided-scene]')].find(node=>
-      node.dataset.guidedScene === previous.dataset.guidedScene)?.focus({preventScroll:true});
-    return;
-  }
   if (!action) return;
   const target = [...$('content').querySelectorAll('[data-action]')].find(node =>
     node.dataset.action === action && node.dataset.value === value && !node.disabled);
@@ -766,24 +730,13 @@ document.addEventListener('click', event => {
     save(languageKey,locale.dataset.language);
     return changeLang(locale.dataset.language);
   }
-  const scene = event.target.closest('[data-guided-scene]');
-  if (scene && view === 'practice' && sceneId !== null) {
-    stopAudio();
-    sceneId = scene.dataset.guidedScene;
-    storeSettings();
-    return render();
-  }
   const selectedButton = event.target.closest('button[data-action]');
   if (!selectedButton) return;
   const {action,value} = selectedButton.dataset;
   if (action === 'practice-mode') {
     stopAudio();
-    if (value === 'scenes') sceneId ??= '';
-    else {
-      sceneId = null;
-      const choices = practiceGroups[value][1];
-      if (!choices.includes(mode)) mode = choices[0];
-    }
+    const choices = practiceGroups[value][1];
+    if (!choices.includes(mode)) mode = choices[0];
     practiceSettingsOpen = false;
     storeSettings();
     return render();
@@ -862,20 +815,13 @@ document.addEventListener('click', event => {
   } else if (action === 'prev-question' || action === 'next-question') {
     stopAudio();
     session.index = Math.max(0,Math.min(session.queue.length,session.index+(action==='prev-question'?-1:1)));
-  } else if (question && ['pick-option','chip-add','chip-remove','insert','check','skip','hint','practice-hard'].includes(action)) {
+  } else if (question && ['pick-option','chip-add','chip-remove','check','skip','hint','practice-hard'].includes(action)) {
     if (action === 'practice-hard') setMark(question.entry.id,marks.get(question.entry.id)==='hard'?null:'hard');
     else if (question.result !== null) return;
     else if (action === 'pick-option') question.draft = value;
     else if (action === 'chip-add') question.chips.push(Number(value));
     else if (action === 'chip-remove') question.chips = question.chips.filter(id=>id!==Number(value));
-    else if (action === 'insert') {
-      const field = $('typed-answer');
-      if (field.selectionStart === 0) return field.focus();
-      field.setRangeText(value,field.selectionStart,field.selectionStart,'end');
-      question.draft = field.value;
-      savePractice();
-      return field.focus();
-    } else if (!answerQuestion(question,action)) {
+    else if (!answerQuestion(question,action)) {
       const feedback = $('feedback');
       feedback.textContent = t('Сначала введи или выбери ответ.','Avval javob yoz yoki tanla.');
       return;

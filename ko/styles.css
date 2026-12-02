@@ -54,6 +54,11 @@ section { margin-top:19px; }
 .deck-footer { margin-top:13px; }
 .practice { padding:clamp(15px,5vw,26px); }
 .prompt { font-size:clamp(1.4rem,5vw,2.25rem); font-weight:650; margin:4px 0 23px; text-align:center; }
+.practice-blank {
+  display:inline-block; inline-size:1.65em; block-size:.75em; margin-inline:.13em;
+  border-block-end:.1em solid var(--green); border-radius:.14em .14em 0 0;
+  background:var(--soft,#e8eee4); vertical-align:-.04em;
+}
 label { display:block; font-weight:650; }
 input { width:100%; min-height:46px; padding:9px 12px; background:var(--paper); border:1px solid #899487; border-radius:8px; margin:5px 0 1px; }
 #feedback { min-height:25px; margin:8px 0; font-weight:650; }
