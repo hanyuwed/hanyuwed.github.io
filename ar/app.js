@@ -1,30 +1,15 @@
 import { entries, units } from './data.js';
-import { approvedAnswer, bareArabic, cleanTranslation, graphemes, searchArabic } from './answers.js?v=2';
+import { searchArabic } from './answers.js?v=2';
 import { recordings } from './speech-data.js';
 
-const {normalizePracticeAmount, practiceAmount, practiceCount, practiceAmountCount} = HanyuCourse;
+import { createGrammar } from './grammar.js';
 const $ = id => document.getElementById(id);
-const situationalPhrases = [
-  ['اِسْمِي مَرْيَمُ وَأَنَا طَالِبَةٌ.','Меня зовут Марьям, и я студентка.','Ismim Maryam, men talabaman.'],
-  ['عِنْدِي أَخٌ كَبِيرٌ وَأُخْتٌ صَغِيرَةٌ.','У меня есть старший брат и младшая сестра.','Mening akam va singlim bor.'],
-  ['أَدْرُسُ اللُّغَةَ الْعَرَبِيَّةَ فِي الْجَامِعَةِ.','Я изучаю арабский язык в университете.','Universitetda arab tilini o‘rganaman.'],
-  ['أَبِي طَبِيبٌ وَأُمِّي مُعَلِّمَةٌ.','Мой отец врач, а мама учительница.','Otam shifokor, onam esa o‘qituvchi.'],
-  ['أَسْكُنُ فِي شَقَّةٍ قَرِيبَةٍ مِنَ الْمَدْرَسَةِ.','Я живу в квартире рядом со школой.','Maktab yaqinidagi kvartirada yashayman.'],
-  ['الْجَوُّ بَارِدٌ فِي الْمَدِينَةِ الْيَوْمَ.','Сегодня в городе холодно.','Bugun shaharda havo sovuq.'],
-  ['أَيْنَ مَحَطَّةُ الْحَافِلَاتِ مِنْ فَضْلِكَ؟','Скажите, пожалуйста, где автобусная станция?','Ayting-chi, avtobus bekati qayerda?'],
-  ['أُرِيدُ كُوبًا مِنَ الشَّايِ مِنْ فَضْلِكَ.','Я хотел бы чашку чая, пожалуйста.','Iltimos, bir piyola choy bering.'],
-  ['كَمْ سِعْرُ هَذَا الْقَمِيصِ؟','Сколько стоит эта рубашка?','Bu ko‘ylak qancha turadi?'],
-  ['أَشْعُرُ بِأَلَمٍ فِي رَأْسِي.','У меня болит голова.','Boshim og‘riyapti.'],
-  ['أَلْعَبُ كُرَةَ الْقَدَمِ مَعَ أَصْدِقَائِي.','Я играю в футбол с друзьями.','Do‘stlarim bilan futbol o‘ynayman.'],
-  ['أَسْتَيْقِظُ فِي السَّاعَةِ السَّابِعَةِ صَبَاحًا.','Я просыпаюсь в семь часов утра.','Ertalab soat yettida uyg‘onaman.']
-].map(([ar,ru,uz],index)=>({id:'situation-'+(index+1),ar,ru:[ru],uz:[uz],kind:'phrase',units:[index+1]}));
-const byId = new Map([...entries,...situationalPhrases].map(entry => [entry.id, entry]));
+const byId = new Map(entries.map(entry => [entry.id, entry]));
 const solo = document.documentElement.hasAttribute('data-standalone');
 const prefix = solo ? 'hanyuwed:ar:preview:' : 'hanyuwed:ar:manhaj-a1:';
 const languageKey = solo ? prefix + 'language' : HanyuCourse.languageKey;
 const settingsKey = prefix + 'settings:v1';
 const studyKey = prefix + 'study:v1';
-const sessionKey = id => prefix + 'practice:v2:' + id;
 const cardsKey = () => prefix + 'cards:v2:' + selectionKey();
 const markKey = id => prefix + 'marks:v1:' + id;
 const unitIds = units.map((_, index) => index + 1);
@@ -48,25 +33,7 @@ const tabs = {
   units: HanyuCourse.labels.units,
   ...(readingEnabled ? {alphabet:['Чтение','O‘qish']} : {}),
   cards: HanyuCourse.labels.cards,
-  practice: HanyuCourse.labels.practice, dictionary: HanyuCourse.labels.dictionary
-};
-const modes = {
-  choice: ['Выбрать перевод','Tarjimani tanlash'], meaning: ['Написать перевод','Tarjima yozish'],
-  writing: ['Написать по-арабски','Arabcha yozish'], tokens: ['Собрать выражение','Iborani tuzish'],
-  marks: ['Краткие гласные на слух','Qisqa unlilarni eshitish'], letters: ['Собрать слово из букв','So‘zni harflardan tuzish'],
-  dictation: ['Диктант','Diktant']
-};
-const practiceGroups = {
-  translation:[['Перевод','Tarjima'],['choice','meaning']],
-  writing:[modes.writing,['writing']],
-  assemble:[['Собрать','Yig‘ish'],['tokens','letters']],
-  marks:[modes.marks,['marks']],
-  dictation:[modes.dictation,['dictation']]
-};
-const translationVariants = {
-  'مَرِح':{ru:['жизнерадостный']},
-  'مَرْحَبًا':{ru:['приветствую']},
-  'كَيْفَ حَالُكَ؟':{ru:['как поживаешь','как ты себя чувствуешь'],uz:['Qalaysan','Qalaysiz']}
+  grammar: ['Грамматика','Grammatika'], dictionary: HanyuCourse.labels.dictionary
 };
 const types = { all:['Все','Hammasi'], word:['Слова','So‘zlar'], phrase:['Выражения','Iboralar'] };
 const saved = readSettings();
@@ -74,11 +41,6 @@ const selected = new Set((Array.isArray(saved.units) ? saved.units : [1]).filter
 let kind = Object.hasOwn(types, saved.kind) ? saved.kind : 'all';
 let decorated = saved.decorated !== false;
 let reverse = saved.reverse === true;
-let mode = Object.hasOwn(modes, saved.mode) ? saved.mode : 'choice';
-let practiceSettingsOpen = false;
-const savedAmount = normalizePracticeAmount(saved.size === 0 ? 'all' : saved.size);
-let size = savedAmount === 'all' ? 0 : Number(savedAmount);
-const requestedAmount = () => size === 0 ? 'all' : String(size);
 const marks = new Map();
 for (const entry of entries) {
   const state = read(markKey(entry.id));
@@ -86,8 +48,6 @@ for (const entry of entries) {
 }
 let view = 'units';
 let deck = null;
-const practices = new Map();
-const sessionSnapshots = new Map();
 const legacyStudy = HanyuCourse.readStored(studyKey);
 let filterUnit = 0;
 let filterKind = 'all';
@@ -102,9 +62,6 @@ const audioUrls = Object.entries(recordings)
 const audioCache = 'hanyuwed-media:' + new URL('../', import.meta.url).pathname;
 const audioDownload = { count:0, running:false, error:false, checked:false };
 
-const markNames = {
-  'َ':['фатха','fatha'], 'ِ':['касра','kasra'], 'ُ':['дамма','damma']
-};
 const alphabetQuestions = [
   { text:['Найди букву «та», две точки сверху.','«Ta» harfini top. Tepasida ikkita nuqta bor.'], options:['ب','ت','ث'], answer:'ت' },
   { text:['Найди букву «ха» без точки.','Nuqtasiz «ha» harfini top.'], options:['ج','ح','خ'], answer:'ح' },
@@ -115,7 +72,7 @@ const alphabetQuestions = [
 ];
 
 function storeSettings() {
-  save(settingsKey, JSON.stringify({ units:[...selected], kind, decorated, reverse, mode, size }));
+  save(settingsKey, JSON.stringify({ units:[...selected], kind, decorated, reverse }));
 }
 function setMark(id, state) {
   if (state === null) {
@@ -140,14 +97,6 @@ const activePool = () => entries.filter(entry => entry.units.some(id => selected
   (kind === 'all' || entry.kind === kind));
 const hardPool = () => activePool().filter(entry => marks.get(entry.id) === 'hard');
 const selectionKey = () => [[...selected].sort((a,b)=>a-b).join(','),kind].join(':');
-const practiceKey = (language = lang, type = mode) => [language,selectionKey(),type,size].join(':');
-function practice() {
-  const id = practiceKey();
-  if (!practices.has(id)) restorePractice(id);
-  return practices.get(id);
-}
-const translationAnswers = entry => [...entry[lang],...(translationVariants[entry.ar]?.[lang] || [])];
-
 function shuffle(values) {
   const result = [...values];
   for (let i = result.length - 1; i > 0; i--) {
@@ -346,218 +295,6 @@ function renderCards() {
     button(t('Вперёд','Oldinga'),'next-card') + '</div>';
 }
 
-function selectMark(entry, preview = false) {
-  const parts = graphemes(entry.ar);
-  let position = 0;
-  const candidates = [];
-  parts.forEach((part, index) => {
-    if (!/\p{Script=Arabic}/u.test(part[0])) return;
-    position++;
-    if (!parts[index + 1] || !/\p{Script=Arabic}/u.test(parts[index + 1][0])) return;
-    for (const sign of ['َ', 'ِ', 'ُ']) {
-      if (part.includes(sign)) candidates.push({ index, pos:position, sign, letter:part[0] });
-    }
-  });
-  if (!candidates.length) return null;
-  const selected = candidates[preview ? 0 : Math.floor(Math.random() * candidates.length)];
-  parts[selected.index] = parts[selected.index].replace(selected.sign, '');
-  return { ...selected, prompt:parts.join('') };
-}
-function chipSet(words) {
-  return shuffle(words.map((text, id) => ({text,id})));
-}
-function makeQuestion(entry, pool) {
-  let options = [];
-  if (mode === 'choice') {
-    const accepted = new Set(translationAnswers(entry).map(cleanTranslation));
-    const distractors = [];
-    const form = item => item.kind === 'phrase' || /^(я|ты|он|она|мы|вы|они|men|sen|u|biz|siz|ular)\s/iu.test(translation(item));
-    const related = item => item.units.some(id=>entry.units.includes(id));
-    const sameForm = item => form(item) === form(entry);
-    const candidates = shuffle(pool).sort((left,right)=>
-      (Number(related(right))*2+Number(sameForm(right))) - (Number(related(left))*2+Number(sameForm(left))));
-    for (const alternative of candidates) {
-      const label = cleanTranslation(translation(alternative));
-      if (accepted.has(label) || alternative[lang].some(x => accepted.has(cleanTranslation(x)))) continue;
-      accepted.add(label);
-      distractors.push(translation(alternative));
-      if (distractors.length === 3) break;
-    }
-    options = shuffle([translation(entry), ...distractors]);
-  }
-  const parts = mode === 'tokens' ? chipSet(entry.ar.split(' ')) :
-    mode === 'letters' ? chipSet([...bareArabic(entry.ar)]) : [];
-  return { entry, options, parts, target: mode === 'marks' ? selectMark(entry) : null, chips:[],
-    draft:'', result:null, heard:false };
-}
-function eligible(entry) {
-  if (mode === 'tokens') return entry.ar.split(' ').length > 1;
-  if (mode === 'letters') return !bareArabic(entry.ar).includes(' ');
-  if (mode === 'marks') return Boolean(recordings[entry.id]) && Boolean(selectMark(entry,true));
-  if (mode === 'dictation') return Object.hasOwn(recordings,entry.id);
-  return true;
-}
-function practicePool() {
-  const contextual = ['tokens','meaning','choice'].includes(mode) && kind !== 'word' ?
-    situationalPhrases.filter(entry=>selected.has(entry.units[0])) : [];
-  return [...activePool(),...contextual].filter(eligible);
-}
-function startPractice(repeat = false) {
-  const prior = practice();
-  const available = practicePool();
-  const pool = repeat ? prior.queue.filter(q => q.result !== 'correct').map(q => q.entry) : available;
-  if (!pool.length) return false;
-  const list = shuffle(pool).slice(0,practiceCount(requestedAmount(),pool.length));
-  const choicePool = [...new Set([...pool,...available,...entries])];
-  practices.set(practiceKey(), { mode, index:0, queue:list.map(entry => makeQuestion(entry, choicePool)) });
-  return true;
-}
-
-function questionAnswer(question) {
-  return ['tokens','letters'].includes(mode) ?
-    question.chips.map(id=>question.parts.find(part=>part.id===id).text).join(mode==='tokens'?' ':'') : question.draft;
-}
-
-function renderPractice() {
-  const group = Object.keys(practiceGroups).find(id=>practiceGroups[id][1].includes(mode));
-  const navigation = '<div class="practice-modes" role="group" aria-label="' + t('Тип практики','Mashq turi') + '">' +
-    Object.entries(practiceGroups).map(([id,[label]])=>button(t(...label),'practice-mode',{value:id,pressed:id===group})).join('') + '</div>';
-
-  const session = practice();
-  if (session && !practiceSettingsOpen) {
-    return navigation + '<div class="practice-tools">' +
-      button(t('Настроить практику','Mashqni sozlash'),'practice-settings') + '</div>' +
-      '<div id="practice-run">' + renderPracticeRun(session) + '</div>';
-  }
-
-  const typesInGroup = practiceGroups[group][1];
-  const total = practicePool().length;
-  const questionCount = practiceAmountCount('size',requestedAmount(),total);
-  const scope = selected.size ? t('Выбрано уроков: ' + selected.size,'Tanlangan darslar: ' + selected.size) :
-    t('Уроки не выбраны','Darslar tanlanmagan');
-  return navigation + '<div class="surface practice-setup"><p class="meta practice-scope">' + escape(scope) +
-    ' · <a href="#units">' + t('Выбрать уроки','Darslarni tanlash') + '</a></p><div class="practice-fields">' +
-    (typesInGroup.length>1?select('mode',t('Вариант','Variant'),typesInGroup.map(id=>[id,t(...modes[id])]),mode):'') +
-    practiceAmount('size',requestedAmount()) + '</div>' +
-    '<p class="meta" role="status">'+t('Заданий: ','Mashqlar: ')+questionCount+' / '+total+'</p>' +
-    (!total ? '<p class="meta" role="status">' +
-      t('Выбери уроки с подходящим материалом.','Mos materialli darslarni tanla.') + '</p>' : '') +
-    (session ? button(t('Продолжить','Davom etish'),'practice-continue',{primary:true}) :
-      button(t('Начать','Boshlash'),'start-practice',{primary:true,disabled:!total})) + '</div>';
-}
-
-function renderPracticeRun(session) {
-  const current = session.queue[session.index];
-  if (!current) {
-    const results = session.queue.map(q => q.result);
-    const correct = results.filter(result => result === 'correct').length;
-    const skipped = results.filter(result => result === 'skip' || result === null).length;
-    const tipped = results.filter(result => result === 'hint').length;
-    const errors = results.length - correct - skipped - tipped;
-    const review = session.queue.filter(q=>q.result!=='correct').map(q=>{
-      const answer = questionAnswer(q);
-      const model = mode==='marks'?arabic('ـ'+q.target.sign):['choice','meaning'].includes(mode)?
-        escape(translation(q.entry)):arabic(q.entry.ar);
-      return '<li>'+arabic(q.entry.ar)+' · '+escape(translation(q.entry))+
-        '<p>'+t('Твой ответ','Javobing')+' · '+escape(answer||'—')+'</p>'+
-        '<p>'+t('Образец','Namuna')+' · '+model+'</p></li>';
-    }).join('');
-    return '<div class="surface empty"><h2>' + t('Результат','Natija') + '</h2><p>' +
-      t('Верно: ','To‘g‘ri: ') + count(correct, results.length) + ' · ' + t('Ошибки: ','Xato: ') + errors +
-      ' · ' + t('С подсказкой: ','Yordam bilan: ') + tipped + ' · ' + t('Пропущено: ','O‘tkazilgan: ') + skipped +
-      '</p>'+(review?'<details><summary>'+t('Разбор заданий','Mashqlar tahlili')+'</summary><ol>'+review+'</ol></details>':'')+
-      '<div class="wrap">' + button(t('Повторить задания','Mashqlarni takrorlash'),'retry-practice',
-        {primary:true,disabled:correct===results.length}) + button(t('Новая практика','Yangi mashq'),'start-practice') +
-      button(t('Назад','Orqaga'),'prev-question') + '</div></div>';
-  }
-  const isArabic = !['meaning','choice'].includes(mode);
-  const entry = current.entry;
-  let prompt = isArabic ? escape(translation(entry)) : arabic(shown(entry),'main-text');
-  if (mode === 'marks') {
-    const parts = graphemes(current.target.prompt).map((part,index)=>
-      index===current.target.index?'<mark class="mark-target">'+escape(part)+'</mark>':escape(part));
-    prompt = '<bdi class="ar main-text" lang="ar" dir="rtl">'+parts.join('')+'</bdi><div class="meta">' +
-      t('Прослушай и выбери краткую гласную для выделенной буквы №', 'Tingla va belgilangan harf uchun qisqa unlini tanla №') +
-      current.target.pos + ' · ' + arabic(current.target.letter) + ' · ' + escape(translation(entry)) + '</div>';
-  }
-  if (['choice','meaning'].includes(mode) && !decorated &&
-      entries.some(other => other.id !== entry.id && bareArabic(other.ar) === bareArabic(entry.ar) && other.ar !== entry.ar)) {
-    prompt = arabic(entry.ar,'main-text');
-  }
-  if (mode === 'dictation') {
-    prompt = t('Прослушай и запиши по-арабски. Огласовки можно не вводить.', 'Tingla va arabcha yoz. Harakatlarni yozish shart emas.');
-  }
-  const correct = current.result === 'correct';
-  const revealed = current.result !== null;
-  const checked = current.result;
-  const explanations = {
-    correct:t('Верно.','To‘g‘ri.'),
-    ta:t('В конце нужна ة. У тебя ه.','Oxirida ة kerak. Javobingda ه bor.'),
-    marks:t('Проверь огласовку. Сравни её с образцом.','Harakatni tekshir. Namuna bilan solishtir.'),
-    letters:t('Сравни свой ответ с образцом.','Javobingni namuna bilan solishtir.'),
-    hint:t('Ответ показан.','Javob ko‘rsatildi.'),
-    skip:t('Вопрос пропущен.','Savol o‘tkazildi.')
-  };
-  let input;
-  if (mode === 'choice' || mode === 'marks') {
-    const choices = mode === 'choice' ? current.options : ['َ', 'ِ', 'ُ'];
-    input = '<div class="options">' + choices.map(value => button(mode === 'marks' ? arabic('ـ' + value) + ' ' + escape(t(...markNames[value])) : value,
-      'pick-option',{value,raw:mode === 'marks',disabled:revealed,pressed:current.draft===value})).join('') + '</div>';
-  } else if (mode === 'tokens' || mode === 'letters') {
-    function partButtons(parts, action) {
-      return parts.map(part => button(arabic(part.text),'chip-' + action,{raw:true,value:part.id,disabled:revealed})).join('');
-    }
-    const ordered = current.chips.map(id => current.parts.find(part => part.id === id));
-    const rest = current.parts.filter(part => !current.chips.includes(part.id));
-    input = '<div class="meta">' + t('Твой ответ','Javobing') + '</div><div class="tokens token-answer" dir="rtl">' +
-      partButtons(ordered,'remove') + '</div><div class="tokens" dir="rtl">' + partButtons(rest,'add') + '</div>';
-    if (mode==='letters' && ordered.length) input += '<p>'+arabic(questionAnswer(current))+'</p>';
-  } else {
-    input = '<label for="typed-answer">' + t('Твой ответ','Javobing') + '</label><input spellcheck="false" autocomplete="off" autocapitalize="off" id="typed-answer" class="answer ' +
-      (isArabic ? 'ar" lang="ar" dir="rtl"' : '"') + ' value="' + escape(current.draft) + '"' + (revealed ? ' readonly' : '') + '>';
-    if (isArabic && !revealed) input += '<p class="meta">' + t('Для ввода букв включи арабскую раскладку на устройстве.', 'Harflarni yozish uchun qurilmada arabcha klaviaturani yoqing.') + '</p>';
-  }
-  const alternate = mode==='writing' && correct && bareArabic(current.draft)!==bareArabic(entry.ar);
-  const solution = alternate ? arabic(current.draft)+' · '+t('В учебнике','Darslikda')+' '+arabic(entry.ar) :
-    isArabic ? arabic(entry.ar) : escape(translation(entry));
-  return progress(session.index+1,session.queue.length) +
-    '<div class="surface practice"><div class="prompt" id="question-prompt">' + prompt + '</div>' +
-    (recordings[entry.id] && (mode === 'dictation' || revealed || ['choice','meaning','marks'].includes(mode)) ?
-      '<div class="wrap below">' + soundButton(entry, mode === 'dictation' || mode === 'marks') + '</div>' : '') + input +
-    '<p id="feedback" role="status" data-tone="' + (correct ? 'good' : 'bad') + '">' +
-    (revealed ? explanations[checked] + ' ' + solution : '') + '</p><div class="wrap option-gap">' +
-    (revealed ? '' : button(t('Проверить','Tekshirish'),'check',{primary:true,disabled:['dictation','marks'].includes(mode) && !current.heard}) +
-      button(t('Показать ответ','Javobni ko‘rsatish'),'hint') + button(t('Пропустить','O‘tkazish'),'skip')) +
-    (recordings[entry.id]?button(t('Ещё учу','Hali o‘rganyapman'),'practice-hard',{pressed:marks.get(entry.id)==='hard'}):'') +
-    '</div><div class="actions card-nav">' +
-    button(t('Назад','Orqaga'),'prev-question',{disabled:session.index===0}) +
-    button(t('Вперёд','Oldinga'),'next-question',{primary:revealed}) + '</div></div>';
-}
-
-function answerQuestion(question, result) {
-  if (question.result !== null) return false;
-  if (result !== 'check') {
-    question.result = result;
-    return true;
-  }
-  const answer = questionAnswer(question);
-  if (!answer.trim() || (['dictation','marks'].includes(mode) && !question.heard)) return false;
-  if (mode === 'marks') {
-    question.result = answer === question.target.sign ? 'correct' : 'marks';
-    return true;
-  }
-  const entry = question.entry;
-  const arabicAnswer = ['writing','dictation','tokens','letters'].includes(mode);
-  let candidates = arabicAnswer ? [entry.ar] : translationAnswers(entry);
-  if (mode === 'writing') {
-    const label = cleanTranslation(translation(entry));
-    candidates = entries.filter(other => other[lang].some(gloss => cleanTranslation(gloss) === label))
-      .map(other => other.ar);
-  }
-  question.result = approvedAnswer(answer, candidates, arabicAnswer, mode !== 'letters');
-  return true;
-}
-
 function dictionaryResults() {
   const scope = entries.filter(entry => {
     if (filterUnit && !entry.units.includes(filterUnit)) return false;
@@ -596,8 +333,8 @@ function renderDictionary() {
     '<span id="result-count" class="meta" role="status"></span></div><div id="word-list"></div>';
 }
 
-function soundButton(entry, dictation = false) {
-  return button(t('Прослушать','Tinglash'),dictation ? 'play-question' : 'play',{value:entry.id});
+function soundButton(entry) {
+  return button(t('Прослушать','Tinglash'),'play',{value:entry.id});
 }
 function stopAudio() {
   pronunciation.stop();
@@ -607,7 +344,10 @@ function playAudio(id, origin, onStart) {
   pronunciation.play({src:clip && new URL(clip,import.meta.url).href,origin,onStart});
 }
 
-const views = {units:renderUnits,alphabet:renderAlphabet,cards:renderCards,practice:renderPractice,dictionary:renderDictionary};
+const grammar = createGrammar({
+  root:$('content'),t,escape,arabic,select,count,rerender:render,storageKey:prefix+'grammar:v1'
+});
+const views = {units:renderUnits,alphabet:renderAlphabet,cards:renderCards,grammar:grammar.render,dictionary:renderDictionary};
 function showStatus() {
   const status = $('storage-message');
   status.textContent = memoryOnly ? t('Часть изменений сохранена только в этой вкладке.',
@@ -651,7 +391,11 @@ function changeView(next) {
   render({focus:true});
 }
 function applyLocation() {
-  const key = location.hash.slice(1);
+  let key = location.hash.slice(1);
+  if (key === 'practice') {
+    key = 'grammar';
+    history.replaceState(null,'','#grammar');
+  }
   if (key === 'alphabet' && !readingEnabled) history.replaceState(null,'','#units');
   const next = Object.hasOwn(tabs,key) ? key : 'units';
   if (next === view) return;
@@ -689,39 +433,6 @@ function restoreCards() {
   }
 }
 
-function restorePractice(id) {
-  const stored = read(sessionKey(id));
-  const snapshot = sessionSnapshots.get(id);
-  if (snapshot && snapshot.stored === stored) return;
-  const legacy = legacyStudy?.sessions?.[lang];
-  const session = stored === null ?
-    legacyStudy?.sessions?.[id] || (matchesLegacySelection() && legacy?.mode === mode && size === (saved.size ?? 10) ? legacy : null) :
-    HanyuCourse.readStored(sessionKey(id));
-  sessionSnapshots.set(id,{stored});
-  if (!session || !Object.hasOwn(modes,session.mode) || !Array.isArray(session.queue) ||
-        !Number.isInteger(session.index) || session.index < 0 || session.index > session.queue.length ||
-        !session.queue.every(question => byId.has(question?.entry) && Array.isArray(question.chips) &&
-          Array.isArray(question.parts) && Array.isArray(question.options) && typeof question.draft === 'string')) return;
-  practices.set(id, {...session,queue:session.queue.map(question => ({...question,entry:byId.get(question.entry)}))});
-}
-
-function savePractice() {
-  const id = practiceKey();
-  const session = practices.get(id);
-  if (!session) return;
-  const key = sessionKey(id);
-  const stored = JSON.stringify({...session,queue:session.queue.map(question => ({...question,entry:question.entry.id}))});
-  const previous = sessionSnapshots.get(id)?.stored ?? null;
-  if (stored === previous) return;
-  if (read(key) !== previous) {
-    memoryOnly = true;
-    showStatus();
-    return;
-  }
-  save(key,stored);
-  if (read(key) === stored) sessionSnapshots.set(id,{stored});
-}
-
 $('navigation').innerHTML = Object.keys(tabs).map(key => button('', 'view', {value:key})).join('');
 if (solo) $('home').href = $('brand').href = 'https://hanyuwed.github.io/';
 document.addEventListener('click', event => {
@@ -733,38 +444,12 @@ document.addEventListener('click', event => {
   const selectedButton = event.target.closest('button[data-action]');
   if (!selectedButton) return;
   const {action,value} = selectedButton.dataset;
-  if (action === 'practice-mode') {
-    stopAudio();
-    const choices = practiceGroups[value][1];
-    if (!choices.includes(mode)) mode = choices[0];
-    practiceSettingsOpen = false;
-    storeSettings();
-    return render();
-  }
-  if (action === 'practice-settings' || action === 'practice-continue') {
-    stopAudio();
-    practiceSettingsOpen = action === 'practice-settings';
-    render();
-    if (practiceSettingsOpen) $('size-number').focus({preventScroll:true});
-    else ($('typed-answer') || $('content').querySelector('[data-action=practice-settings]'))?.focus({preventScroll:true});
-    return;
-  }
-  const session = practice();
-  const question = session?.queue[session.index];
   const actionCard = deck && byId.get(deck.queue[deck.index]);
   if (action === 'view') return changeView(value);
   if (action === 'open-alphabet') return changeView('alphabet');
   if (action === 'focus-units') return $('content').querySelector('[data-action=unit]').focus();
   if (action === 'download-audio') { void downloadAudio(); return; }
   if (action === 'play') return playAudio(value,selectedButton);
-  if (action === 'play-question' && question) {
-    return playAudio(question.entry.id,selectedButton,() => {
-      question.heard = true;
-      savePractice();
-      const check = $('content').querySelector('[data-action=check]');
-      if (check) check.disabled = false;
-    });
-  }
   if (action === 'letter-audio') {
     return playAudio(alphabetQuestions[alphabet.index].audio,selectedButton,() => {
       alphabet.played = true;
@@ -808,24 +493,6 @@ document.addEventListener('click', event => {
     stopAudio();
     if (action.startsWith('grade-') && actionCard) setMark(actionCard.id,action.slice(6));
     deck.index = Math.max(0,Math.min(deck.queue.length,deck.index+(action==='prev-card'?-1:1)));
-  } else if (action === 'start-practice' || action === 'retry-practice') {
-    stopAudio();
-    practiceSettingsOpen = false;
-    startPractice(action === 'retry-practice');
-  } else if (action === 'prev-question' || action === 'next-question') {
-    stopAudio();
-    session.index = Math.max(0,Math.min(session.queue.length,session.index+(action==='prev-question'?-1:1)));
-  } else if (question && ['pick-option','chip-add','chip-remove','check','skip','hint','practice-hard'].includes(action)) {
-    if (action === 'practice-hard') setMark(question.entry.id,marks.get(question.entry.id)==='hard'?null:'hard');
-    else if (question.result !== null) return;
-    else if (action === 'pick-option') question.draft = value;
-    else if (action === 'chip-add') question.chips.push(Number(value));
-    else if (action === 'chip-remove') question.chips = question.chips.filter(id=>id!==Number(value));
-    else if (!answerQuestion(question,action)) {
-      const feedback = $('feedback');
-      feedback.textContent = t('Сначала введи или выбери ответ.','Avval javob yoz yoki tanla.');
-      return;
-    }
   } else if (action === 'filter-hard') {
     filterHard = !filterHard;
   } else if (action === 'dictionary-mark') {
@@ -839,11 +506,7 @@ document.addEventListener('click', event => {
     return;
   }
   if (view === 'cards') saveCards();
-  if (view === 'practice') savePractice();
   render();
-  if (['check','hint','skip'].includes(action)) $('content').querySelector('[data-action=next-question]')?.focus();
-  if (['prev-question','next-question','start-practice','retry-practice'].includes(action))
-    $('typed-answer')?.focus({preventScroll:true});
   if (['prev-card','next-card','grade-hard','grade-known'].includes(action))
     $('content').querySelector('.flash')?.focus({preventScroll:true});
 });
@@ -852,21 +515,6 @@ document.addEventListener('change', event => {
   if (id === 'kind') {
     kind = value;
     resetPools();
-  } else if (id === 'mode') {
-    stopAudio();
-    mode = value;
-    storeSettings();
-  } else if (id === 'size') {
-    const prior = practice();
-    stopAudio();
-    size = value === 'all' ? 0 : Number(value);
-    storeSettings();
-    const next = practice();
-    if (prior || next) {
-      practiceSettingsOpen = true;
-      render();
-    }
-    return;
   } else if (id === 'filter-unit') filterUnit = Number(value);
   else if (id === 'filter-kind') filterKind = value;
   else return;
@@ -877,24 +525,9 @@ document.addEventListener('input', event => {
     search = event.target.value;
     updateDictionary();
   }
-  if (event.target.id === 'typed-answer') {
-    const q = practice()?.queue[practice()?.index];
-    if (q && q.result === null) {
-      q.draft = event.target.value;
-      savePractice();
-      $('feedback').textContent = '';
-    }
-  }
-});
-document.addEventListener('keydown', event => {
-  if (event.key === 'Enter' && !event.isComposing && event.target.id === 'typed-answer') {
-    event.preventDefault();
-    $('content').querySelector(event.target.readOnly ? '[data-action=next-question]' : '[data-action=check]')?.click();
-  }
 });
 window.addEventListener('storage', event => {
   if (event.key === languageKey) changeLang(event.newValue);
-  if (event.key === sessionKey(practiceKey()) && !practices.has(practiceKey()) && view === 'practice') render();
   const markPrefix = markKey('');
   if (!event.key?.startsWith(markPrefix)) return;
   const id = event.key.slice(markPrefix.length);
