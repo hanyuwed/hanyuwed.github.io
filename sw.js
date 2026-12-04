@@ -1,6 +1,6 @@
 const BASE=new URL(self.registration.scope);
 const CACHE_PREFIX=`hanyuwed:${BASE.pathname}:`;
-const CACHE=CACHE_PREFIX+'v34';
+const CACHE=CACHE_PREFIX+'v35';
 const MEDIA_CACHE='hanyuwed-media:'+BASE.pathname;
 const assetUrl=path=>new URL(path,BASE).href;
 const PAGES=new Map([
@@ -17,7 +17,8 @@ const ASSETS=[
   'manifest.webmanifest','icon.svg?v=2','icon-192.png?v=2','icon-512.png?v=2','apple-touch-icon.png?v=2',
   'fr/','fr/index.html','fr/styles.css?v=4','fr/course-data.js','fr/grammar.js?v=3','fr/answers.js?v=3','fr/app.js?v=10','fr/audio-index.js',
   'ko/','ko/index.html','ko/styles.css','ko/styles.css?v=4','ko/data.js?v=2','ko/answers.js?v=3','ko/app.js?v=10','ko/audio-index.js?v=2',
-  'ar/','ar/index.html','ar/styles.css?v=4','ar/data.js','ar/answers.js?v=2','ar/app.js?v=13','ar/speech-data.js',
+  'ar/','ar/index.html','ar/styles.css?v=5','ar/data.js','ar/answers.js?v=2','ar/app.js?v=14','ar/speech-data.js',
+  'ar/grammar.js','ar/grammar-bank.js',
   'it/','it/index.html','it/styles.css?v=2','it/course-data.js?v=2','it/grammar.js?v=2','it/answers.js','it/audio-index.js','it/app.js?v=13',
   'es/','es/index.html','es/styles.css?v=2','es/course-data.js','es/grammar.js?v=3','es/answers.js','es/audio-index.js?v=2','es/app.js?v=14',
 ].map(assetUrl);
