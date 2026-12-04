@@ -56,6 +56,7 @@ async function offlineAudit(context,base){
     const offlineRoutes=[];
     for(const [file,state,field] of [
       ['', '', '.course-list'],['chinese.html','#pinyin','#pinyinPractice button'],['ar','#dictionary','#word-list .dictionary-item'],
+      ['ar/','#grammar','#grammar-topics .tile'],
       ['ko/','#practice','#practice-limit-number'],['fr/','#practice/context','#practice-amount-number'],
       ['it/','#practice','.practice-setup'],['es/','#practice','.practice-setup']
     ]){
@@ -80,7 +81,7 @@ async function offlineAudit(context,base){
     failedPath='';
     const missing=await page.goto(base+'no-such-course/');
     assert.equal(missing.status(),404);
-    assert.equal(offlineRoutes.length,7);
+    assert.equal(offlineRoutes.length,8);
   } finally {failedPath='';}
 }
 
@@ -335,7 +336,7 @@ async function guidedLayout(context,base) {
     ['it/#practice','Mashqlar'],
     ['es/#topics','Darslar'],
     ['es/#practice','Mashqlar'],
-    ['ar/#practice','Mashqlar'],
+    ['ar/#grammar','Grammatika'],
     ['ko/#practice','Mashqlar']
   ];
   for(const width of [320,1280]){
@@ -377,19 +378,40 @@ async function practiceModeDrafts(context,base) {
 }
 
 async function arabic(context,base) {
-  const a=await context.newPage(),b=await context.newPage();
-  await a.goto(base+'ar/#practice');
-  await b.goto(base+'ar/#practice');
-  await a.locator('[data-action=practice-mode][data-value=writing]').click();
-  await a.locator('[data-action=start-practice]').click();
-  await a.locator('#typed-answer').fill('س');
-  await b.locator('[data-action=start-practice]').click();
-  await a.reload();
-  await a.locator('[data-action=practice-mode][data-value=writing]').click();
-  assert.equal(await a.locator('#typed-answer').inputValue(),'س');
-  await b.reload();
-  await b.locator('[data-action=practice-mode][data-value=translation]').click();
-  assert.equal(await b.locator('[data-action=check]').count(),1);
+  const page=await context.newPage();
+  const action=name=>page.locator('[data-grammar="'+name+'"]');
+  const topic=id=>page.locator('[data-grammar=topic][data-value="'+id+'"]');
+  await page.goto(base+'ar/#practice');
+  await page.getByRole('heading',{name:'Грамматика',level:1}).waitFor();
+  assert.equal(new URL(page.url()).hash,'#grammar');
+  assert.equal(await action('topic').count(),24);
+  await page.locator('[data-grammar=mode][data-value=mixed]').click();
+  await page.locator('#grammar-search').fill('юнит 5');
+  assert.equal(await action('topic').count(),2);
+  await topic('housing-location').click();
+  await page.locator('#grammar-search').fill('');
+  await page.locator('#grammar-unit').selectOption('8');
+  await topic('want').click();
+  assert.equal(await page.locator('#grammar-selection').innerText(),'Тем выбрано: 2 · Заданий: 45');
+  await action('start').click();
+  assert.equal(await page.locator('.grammar progress').getAttribute('max'),'45');
+  assert.match(await page.locator('.grammar-quiz-unit').textContent(),/Юнит (5|8) ·/u);
+  await action('topics').click();
+  await page.locator('[data-grammar=mode][data-value=single]').click();
+  await page.locator('#grammar-unit').selectOption('1');
+  await topic('pronouns').click();
+  await action('start').click();
+  await action('option').filter({hasText:'أَنْتِ'}).click();
+  assert.match(await page.locator('#grammar-feedback strong').textContent(),/Верно/u);
+  await action('next').click();
+  await action('option').filter({hasText:'هُوَ'}).click();
+  assert.match(await page.locator('#grammar-feedback').textContent(),/Правильный ответ/u);
+  await action('next').click();
+  await page.locator('#grammar-answer').fill('أنا');
+  await page.reload();
+  assert.equal(await page.locator('#grammar-answer').inputValue(),'أنا');
+  await page.locator('#grammar-answer').press('Enter');
+  assert.match(await page.locator('#grammar-feedback strong').textContent(),/Верно/u);
 }
 
 async function italian(context,base) {
@@ -542,8 +564,8 @@ async function presentationNavigation(context,base) {
     assert.equal(await page.locator('#navigation button').count(),4);
     assert.equal(await page.locator('[data-action=open-alphabet]').count(),0);
     assert.equal(await page.locator('#study-alphabet').count(),0);
-    await page.locator('#navigation [data-value=practice]').click();
-    assert.equal(await page.locator('h1').innerText(),locale === 'ru' ? 'Практика' : 'Mashqlar');
+    await page.locator('#navigation [data-value=grammar]').click();
+    assert.equal(await page.locator('h1').innerText(),locale === 'ru' ? 'Грамматика' : 'Grammatika');
     await page.goto(base+'es/#practice');
     assert.equal(await page.locator('#navigation button').count(),4);
     assert.equal(await page.locator('#navigation [data-value=materials]').count(),0);
@@ -558,7 +580,6 @@ async function practiceAmounts(context,base) {
   for (const [route,id,start,position] of [
     ['chinese.html#pinyin','pinyinAmount',null,'#pinyinPosition'],
     ['ko/#practice','practice-limit','#start-practice','#question-count'],
-    ['ar/#practice','size','[data-action=start-practice]','#practice-run progress'],
     ['fr/#practice','practice-amount','[data-action=start-practice]','progress'],
     ['it/#practice','amount','[data-action=start]','progress'],
     ['es/#practice','practice-limit','[data-action=start]','progress']

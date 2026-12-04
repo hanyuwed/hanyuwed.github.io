@@ -4,6 +4,8 @@ import vm from 'node:vm';
 import {words as chinese} from '../data.js';
 import {entries as arabic} from '../ar/data.js';
 import {recordings as arAudio} from '../ar/speech-data.js';
+import {grammarTasks, grammarTopics, vocabularyIssues} from '../ar/grammar-bank.js';
+import {checkGrammarAnswer, findGrammarTopics, grammarQueue} from '../ar/grammar.js';
 import {entries as korean} from '../ko/data.js';
 import {KO_AUDIO as koAudio} from '../ko/audio-index.js';
 
@@ -50,6 +52,35 @@ translations('Korean', korean, 'hangul');
 translations('Arabic', arabic, 'ar');
 translations('Italian', italian, 'it');
 translations('Spanish', spanish, 'es');
+assert.deepEqual(vocabularyIssues(),[], 'Arabic grammar uses vocabulary from a later or unknown unit');
+assert.deepEqual([...new Set(grammarTopics.map(topic=>topic.unit))],Array.from({length:12},(_,i)=>i+1));
+for (const topic of grammarTopics) {
+  assert(topic.tasks.length>=20 && populated(topic.title) && populated(topic.rule), topic.id);
+  assert.equal(new Set(topic.tasks.map(q=>JSON.stringify([q.prompt,q.cue]))).size,topic.tasks.length,topic.id);
+  assert(topic.tasks.some(q=>q.kind==='choice') && topic.tasks.some(q=>q.kind==='input'),topic.id);
+  for (const q of topic.tasks) {
+    assert.equal(q.unit,topic.unit,q.id);
+    assert.equal(q.topic,topic.id,q.id);
+    assert((q.prompt.includes('___') || q.prompt.includes('‹')) && populated(q.cue) && populated(q.why),q.id);
+    for (const answer of q.answers) assert(checkGrammarAnswer(q,answer),q.id);
+    if(q.kind==='choice') {
+      assert(q.options.length>=2 && q.options.length<=4,q.id);
+      assert.equal(q.options.filter(answer=>checkGrammarAnswer(q,answer)).length,1,q.id);
+    } else {
+      assert(checkGrammarAnswer(q,q.answers[0].replace(/[\u064b-\u0652]/gu,'')),q.id);
+      assert(!checkGrammarAnswer(q,' '),q.id);
+    }
+  }
+}
+for (const query of ['5','юнит 5','٥','Turar joy','السكن']) {
+  assert.deepEqual(findGrammarTopics(query).map(t=>t.unit),[5,5],query);
+}
+const pool=['housing-location','want'];
+const ordered=grammarQueue(pool,false);
+const mixed=grammarQueue(pool,true,()=>0);
+assert.notDeepEqual(ordered,mixed);
+assert.deepEqual(new Set(ordered),new Set(mixed));
+console.log('Arabic grammar: '+grammarTopics.length+' topics, '+grammarTasks.size+' checked exercises');
 assert(chinese.every(word => populated(word.note) && populated(word.noteUz)), 'Missing Chinese example');
 assert(arabic.every(entry => arAudio[entry.id]), 'Missing Arabic recording');
 assert(korean.every(entry => koAudio[entry.spoken.trim()]), 'Missing Korean recording');
