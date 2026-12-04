@@ -302,15 +302,15 @@ async function practiceCleanup(context,base) {
     assert.ok(await modes.getByRole('button').count()>0,course);
     assert.equal(await modes.locator('[data-practice-mode=scenes], [data-value=scenes], [data-value=dialogue]').count(),0,course);
     if (course==='ko') {
-      const blank=page.locator('#prompt .practice-blank');
-      assert.equal(await blank.getAttribute('aria-label'),'Пропуск');
-      assert.equal(await blank.evaluate(node=>node.previousSibling.textContent),'5월 3일');
-      assert.equal(await blank.evaluate(node=>node.nextSibling.textContent),' 생일 파티를 해요.');
-      assert.ok(await blank.evaluate(node=>node.getBoundingClientRect().width>30));
+      assert.deepEqual(await modes.locator('[data-practice-mode]').evaluateAll(buttons=>buttons.map(button=>button.dataset.practiceMode)),['meaning','dictation']);
+      assert.equal(await page.locator('[data-practice-mode=meaning]').getAttribute('aria-pressed'),'true');
+      assert.equal(await page.locator('#reading-guide').count(),0);
+      await page.locator('#start-practice').click();
+      await page.locator('#answer').waitFor();
     } else {
       await modes.locator('[data-value=grammar]').click();
       await page.locator('[data-action=start]').click();
-      await page.locator('#answer').waitFor();
+      await page.locator('#answer:not([type=hidden]), [data-action=choose]').first().waitFor();
       assert.equal(await page.locator('[data-action=insert]').count(),0,course);
     }
   }

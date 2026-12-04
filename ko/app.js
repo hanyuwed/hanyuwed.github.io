@@ -1,5 +1,5 @@
 import {entries, units} from './data.js?v=2';
-import {contextTasks, evaluate, forSearch, numberTasks, spellingTask} from './answers.js?v=3';
+import {evaluate, forSearch, spellingTask} from './answers.js?v=3';
 import {KO_AUDIO} from './audio-index.js?v=2';
 import {createGrammar} from './grammar.js';
 
@@ -121,14 +121,6 @@ function localize() {
   for (const [element, ru] of localized) element.textContent = t(ru, element.dataset.uz);
   for (const [element, attribute, ru] of attributes) element.setAttribute(attribute, t(ru, element.getAttribute(`data-uz-${attribute}`)));
   for (const button of $('languages').querySelectorAll('button')) pressed(button, language === button.dataset.language);
-  updatePracticeAvailability();
-}
-function updatePracticeAvailability() {
-  const numbers = numberTasks(chosen(), language, 'all', entries);
-  for (const option of $('number-kind').options) {
-    option.disabled = !numbers.some(task => option.value === 'all' || task.type === option.value);
-  }
-  if ($('number-kind').selectedOptions[0]?.disabled) $('number-kind').value = 'all';
 }
 function updateSelection(ids, focusId) {
   selected = new Set(ids);
@@ -291,15 +283,7 @@ const feedbackMessages = {
 const instructions = {
   meaning:['Напиши слово или выражение хангылем.', 'So‘z yoki iborani hangulda yoz.'],
   spelling:['Напиши хангылем и проверь пробелы.', 'Hangulda yoz va bo‘sh joylarni tekshir.'],
-  dictation:['Прослушай и напиши хангылем.', 'Tingla va hangulda yoz.'],
-  native:['Напиши исконно корейским числительным.', 'Sof koreyscha sonni yoz.'],
-  sino:['Напиши китайско-корейским числительным.', 'Xitoycha asosli sonni yoz.'],
-  money:['Запиши цену хангылем с 원.', 'Narxni 원 bilan hangulda yoz.'],
-  letters:['Запиши полностью хангылем.', 'To‘liq hangulda yoz.'],
-  digits:['Запиши цифрами с 년, 월 или 일.', 'Raqamlar bilan yoz va 년, 월 yoki 일 qo‘sh.'],
-  particle:['Впиши только частицу.', 'Faqat yuklamani yoz.'],
-  verb:['Впиши глагол в словарной форме на -다.', 'Fe’lni lug‘atdagi -다 shaklida yoz.'],
-  form:['Заполни пропуск.', 'Bo‘sh joyni to‘ldir.']
+  dictation:['Прослушай и напиши хангылем.', 'Tingla va hangulda yoz.']
 };
 let composing = false;
 let compositionJustEnded = false;
@@ -310,25 +294,22 @@ function currentTask() {
 function practiceTasks(locale = language) {
   const mode = practiceMode;
   const words = chosen();
-  if (mode === 'context') return contextTasks(selected);
-  if (mode === 'numbers') return numberTasks(words, locale, $('number-kind').value, entries);
   const type = mode === 'meaning' ? practiceDirection === 'translation' ? 'translation' :
     $('practice-strict').checked ? 'spelling' : 'meaning' : mode;
   return words.map(word => spellingTask(word, locale, type));
 }
 function taskKey(task) {
-  return task.contextual ? task.id : `${task.word.id}:${task.type}`;
+  return `${task.word.id}:${task.type}`;
 }
 function setupKey() {
   const mode = practiceMode;
-  const option = mode === 'numbers' ? $('number-kind').value :
-    mode === 'meaning' ? practiceDirection + ($('practice-strict').checked && practiceDirection === 'hangul' ? ':strict' : '') : '';
+  const option = mode === 'meaning' ? practiceDirection + ($('practice-strict').checked && practiceDirection === 'hangul' ? ':strict' : '') : '';
   return [practiceKey,selectedSignature(),mode,$('practice-limit').value,option].join(':');
 }
 function persistPractice() {
   const settings = {
     selection:selectedSignature(),
-    controls:[practiceMode,$('practice-limit').value,$('number-kind').value],
+    controls:[practiceMode,$('practice-limit').value,'all'],
     direction:practiceDirection,
     strict:$('practice-strict').checked
   };
@@ -351,14 +332,13 @@ function persistPractice() {
 }
 function restorePractice(session = json(practiceKey)) {
   if (session?.selection !== selectedSignature() || !Array.isArray(session.controls) || session.controls.length !== 3) return;
-  const [savedMode,amount,numberKind] = session.controls;
+  const [savedMode,amount] = session.controls;
   const amountControl = $('practice-limit');
   HanyuCourse.setPracticeAmount(amountControl,HanyuCourse.normalizePracticeAmount(amount,amountControl.value));
-  const numbers = $('number-kind');
-  if ([...numbers.options].some(option=>option.value===numberKind)) numbers.value = numberKind;
   const legacyStrict = savedMode === 'spelling';
   if (legacyStrict) practiceMode = 'meaning';
   else if (practiceModes.some(button=>button.dataset.practiceMode===savedMode)) practiceMode = savedMode;
+  else return;
   $('practice-strict').checked = legacyStrict || session.strict === true;
   practiceDirection = !legacyStrict && session.direction === 'translation' ? 'translation' : 'hangul';
   if (!Array.isArray(session.queue) || !validPosition(session.index,session.queue.length) ||
@@ -376,7 +356,7 @@ function restorePractice(session = json(practiceKey)) {
   practice = {
     queue,index:session.index,completed,locale,heard:session.heard===true,
     report:session.outcomes.map((outcome,index) => ({task:queue[index],outcome,answer:session.answers?.[index] || ''})),
-    result:session.result === 'context' || Object.hasOwn(feedbackMessages,session.result) ? session.result : '',
+    result:Object.hasOwn(feedbackMessages,session.result) ? session.result : '',
     hadMistake:session.hadMistake === true
   };
   $('answer').value = typeof session.draft === 'string' ? session.draft : '';
@@ -400,22 +380,6 @@ function newPractice(queue, locale = language) {
   persistPractice();
 }
 
-function renderPracticePrompt(task) {
-  const prompt = $('prompt');
-  prompt.lang = task.reverse || task.contextual ? 'ko' : language;
-  const [before, after] = (task.prompt || '').split('□');
-  if (!task.contextual || after === undefined) {
-    prompt.textContent = task.prompt;
-    return;
-  }
-  const blank = document.createElement('span');
-  blank.className = 'practice-blank';
-  blank.lang = language;
-  blank.setAttribute('role','img');
-  blank.setAttribute('aria-label',t('Пропуск','Bo‘sh joy'));
-  prompt.replaceChildren(before,blank,after);
-}
-
 function renderPractice() {
   const mode = practiceMode;
   for (const button of practiceModes) pressed(button,button.dataset.practiceMode===mode);
@@ -435,7 +399,6 @@ function renderPractice() {
   $('practice-direction').value = practiceDirection;
   show('practice-directions', mode === 'meaning');
   show('practice-strict-option', mode === 'meaning' && practiceDirection === 'hangul');
-  show('number-options', mode === 'numbers' && !$('number-kind').options[0].disabled);
   show('question', Boolean(task) && !practiceSettingsOpen);
   show('practice-end', !task && !practiceSettingsOpen && (practice?.queue.length ?? 0) > 0 && voiceAvailable);
   const notice = !voiceAvailable
@@ -472,7 +435,8 @@ function renderPractice() {
   text('question-unit', nameFor(task.word.unit));
   text('question-count', positionFor(practice.index, practice.queue.length));
   setProgress('question-progress', practice.index + 1, practice.queue.length);
-  renderPracticePrompt(task);
+  $('prompt').lang = task.reverse ? 'ko' : language;
+  text('prompt', task.prompt);
   show('prompt', Boolean(task.prompt));
   show('listen-question', Boolean(task.audio));
   $('answer').lang = task.reverse ? practice.locale : 'ko';
@@ -481,9 +445,7 @@ function renderPractice() {
   $('answer').readOnly = practice.completed;
   const result = practice.result;
   const translated = feedbackMessages[result];
-  const message = translated ? t(...translated) : '';
-  const explanation = task.contextual && (result === 'context' || practice.completed) ? task.hint[language] : '';
-  text('feedback', [message,explanation].filter(Boolean).join(' '));
+  text('feedback', translated ? t(...translated) : '');
   $('feedback').dataset.tone = result === 'shown' ? 'shown' : practice.completed ? 'good' : result ? 'bad' : '';
   const showSolution = ['shown','meaning-spacing'].includes(result);
   text('solution', showSolution ? task.accepted.slice(0, 4).join(' · ') : '');
@@ -598,11 +560,7 @@ function changeLanguage(next) {
   if (next === language) return;
   language = next;
   if (practice && !practice.queue.some(task=>task.reverse)) {
-    const mode = practiceMode;
-    const localizeTask = task => {
-      if (mode === 'numbers') return numberTasks([task.word], language, task.type, entries)[0];
-      return mode === 'context' ? task : spellingTask(task.word, language, task.type);
-    };
+    const localizeTask = task => spellingTask(task.word, language, task.type);
     practice.queue = practice.queue.map(localizeTask);
     practice.report = practice.report.map(item => ({...item, task:localizeTask(item.task)}));
     practice.locale = language;
@@ -685,7 +643,7 @@ $('practice-direction').onchange = event => {
   loadPracticeSetup();
   renderPractice();
 };
-for (const id of ['practice-limit','number-kind','practice-strict']) $(id).onchange = () => {
+for (const id of ['practice-limit','practice-strict']) $(id).onchange = () => {
   loadPracticeSetup();
   renderPractice();
 };
@@ -764,32 +722,6 @@ $('retry-practice').onclick = () => {
   $('answer').focus();
 };
 $('search').oninput = renderDictionary;
-let letters = '';
-for (const button of $('letter-choices').querySelectorAll('button')) {
-  button.onclick = () => {
-    if (letters.length === 2) letters = '';
-    letters += button.textContent;
-    text('letter-status', letters === 'ㄱㅏ' ? '가 ✓' : letters.length === 1
-      ? letters : t('Сначала ㄱ, затем ㅏ.', 'Avval ㄱ, keyin ㅏ.'));
-  };
-}
-let syllables = '';
-for (const button of $('syllable-choices').querySelectorAll('.choices button')) {
-  button.onclick = () => {
-    if (syllables.length === 2) syllables = '';
-    syllables += button.textContent;
-    text('syllable-result', syllables);
-    text('syllable-status', syllables.length < 2 ? '' : syllables === '가방'
-      ? t('Верно. Сумка.', 'To‘g‘ri. Sumka.')
-      : t('Собери слово 가방.', '가방 so‘zini yig‘.'));
-  };
-}
-$('clear-syllable').onclick = () => {
-  syllables = '';
-  text('syllable-result', '');
-  text('syllable-status', '');
-};
-for (const button of document.querySelectorAll('[data-read]')) button.onclick = () => speak(button.dataset.read,button);
 localize();
 restoreCards();
 restorePractice();
@@ -809,8 +741,7 @@ if (!standalone) {
     title:()=>nameFor(id),
     paths:entries.filter(word=>word.unit===id).map(word=>KO_AUDIO[word.spoken.trim()]).filter(Boolean)
   }));
-  const reading=['공',...[...document.querySelectorAll('[data-read]')].map(button=>button.dataset.read)];
-  const paths=[...new Set([...groups.flatMap(group=>group.paths),...reading.map(text=>KO_AUDIO[text])])].filter(Boolean);
+  const paths=[...new Set([...groups.flatMap(group=>group.paths),KO_AUDIO['공']])].filter(Boolean);
   const base=new URL('../',location.href);
   HanyuCourse.initOfflineAudio($('offline-audio'),paths,base);
   HanyuCourse.initOfflineStatus({base,paths,groups});

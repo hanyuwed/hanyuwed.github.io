@@ -52,27 +52,6 @@
         <summary data-uz="Qo‘shimcha materiallar">Дополнительные материалы</summary>
         <div id="extra-grid" class="tile-grid"></div>
       </details>
-      <details id="reading-guide">
-        <summary data-uz="Hangulni qanday o‘qish kerak">Как читать хангыль</summary>
-        <p class="meta" data-uz="Harflar bo‘g‘in bloklariga birikadi. Boshlang‘ich ㅇ unli oldidan o‘qilmaydi, oxirida esa ng tovushini bildiradi. Bo‘g‘in oxiridagi undosh 받침 deyiladi.">Буквы собираются в слоговые блоки. В начале блока ㅇ перед гласной не звучит, в конце обозначает [ŋ]. Конечная согласная в блоке называется 받침.</p>
-        <p lang="ko">ㄱ + ㅏ → 가 · ㅂ + ㅏ + ㅇ → 방 · 가방</p>
-        <div class="bar" id="letter-choices" role="group" aria-label="Собери слог 가" data-uz-aria-label="가 bo‘g‘inini yig‘ing">
-          <span class="meta" data-uz="가 bo‘g‘inini yig‘ing">Собери слог 가</span>
-          <div class="choices"><button type="button" lang="ko">ㄱ</button><button type="button" lang="ko">ㅏ</button><button type="button" lang="ko">ㅗ</button></div>
-          <span id="letter-status" class="meta" role="status"></span>
-        </div>
-        <div class="row below" id="syllable-choices" role="group" aria-label="Собери слово" data-uz-aria-label="So‘zni yig‘ing">
-          <div class="choices"><button type="button" lang="ko">가</button><button type="button" lang="ko">방</button><button type="button" lang="ko">고</button></div>
-          <button type="button" id="clear-syllable" class="quiet" data-uz="Tozalash">Очистить</button>
-        </div>
-        <p class="meta" data-uz="Sumka so‘zini yig‘ing.">Собери слово «сумка».</p>
-        <p id="syllable-result" lang="ko"></p>
-        <p id="syllable-status" class="meta" role="status"></p>
-        <p class="meta" data-uz="Yozilishi 학교 va 읽다. Talaffuzi [학꾜] va [익따]. 읽어 talaffuzida [일거] eshitiladi.">Пишем 학교 и 읽다, произносим [학꾜] и [익따]. В форме 읽어 слышим [일거].</p>
-        <p class="meta" data-uz="Tinglang va tovushlarni solishtiring.">Послушай и сравни звуки.</p>
-        <div class="bar"><button type="button" class="btn" data-read="어" lang="ko">♪ 어</button><button type="button" class="btn" data-read="오" lang="ko">♪ 오</button><button type="button" class="btn" data-read="으" lang="ko">♪ 으</button><button type="button" class="btn" data-read="우" lang="ko">♪ 우</button></div>
-        <div class="bar"><button type="button" class="btn" data-read="학교" lang="ko">♪ 학교</button><button type="button" class="btn" data-read="읽다" lang="ko">♪ 읽다</button><button type="button" class="btn" data-read="읽어" lang="ko">♪ 읽어</button></div>
-      </details>
       <div class="selection">
         <p id="selection-count" class="meta" role="status"></p>
         <button type="button" id="start" class="primary" data-uz="Kartochkalarni boshlash">Начать карточки</button>
@@ -123,8 +102,6 @@
     <section id="practice" hidden>
       <div id="practice-modes" class="practice-modes" role="group" aria-label="Тип практики" data-uz-aria-label="Mashq turi">
         <button type="button" data-practice-mode="meaning" aria-pressed="true" data-uz="Tarjima">Перевод</button>
-        <button type="button" data-practice-mode="numbers" aria-pressed="false" data-uz="Sonlar va sanalar">Числа и даты</button>
-        <button type="button" data-practice-mode="context" aria-pressed="false" data-uz="Ibora va qo‘shimchalar">Фразы и частицы</button>
         <button type="button" data-practice-mode="dictation" aria-pressed="false" data-uz="Diktant">Диктант</button>
       </div>
       <div id="practice-setup" class="surface practice-setup">
@@ -134,16 +111,6 @@
             <select id="practice-direction">
               <option value="hangul" id="to-hangul">RU → KO</option>
               <option value="translation" id="to-translation">KO → RU</option>
-            </select>
-          </label>
-          <label id="number-options" for="number-kind" hidden><span data-uz="Son yoki sana turi">Система или формат</span>
-            <select id="number-kind">
-              <option value="all" data-uz="Hammasi">Все</option>
-              <option value="native" data-uz="Sof koreyscha sanoq">Исконно корейские</option>
-              <option value="sino" data-uz="Xitoycha asosli sanoq">Китайско-корейские</option>
-              <option value="money" data-uz="Narxlar">Цены</option>
-              <option value="letters" data-uz="Oy va sana · hangulda">Месяцы и даты · хангылем</option>
-              <option value="digits" data-uz="Oy va sana · raqamlar bilan">Месяцы и даты · цифрами</option>
             </select>
           </label>
           <div id="practice-amount-slot"></div>
@@ -199,6 +166,6 @@
 </div>
 <script defer src="../course-common.js?v=4"></script>
 <script defer src="../course-audio.js?v=2"></script>
-<script type="module" src="./app.js?v=11"></script>
+<script type="module" src="./app.js?v=12"></script>
 </body>
 </html>
