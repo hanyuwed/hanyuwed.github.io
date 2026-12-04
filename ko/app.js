@@ -1,6 +1,7 @@
 import {entries, units} from './data.js?v=2';
 import {contextTasks, evaluate, forSearch, numberTasks, spellingTask} from './answers.js?v=3';
 import {KO_AUDIO} from './audio-index.js?v=2';
+import {createGrammar} from './grammar.js';
 
 const $ = id => document.getElementById(id);
 const allUnitIds = units.map((_, index) => index + 1);
@@ -558,6 +559,11 @@ function renderDictionary() {
   $('word-list').replaceChildren(fragment);
 }
 const navigation = [...document.querySelectorAll('[data-view]')];
+const views = {units:renderUnits, cards:renderCards, practice:renderPractice, grammar:renderGrammar, dictionary:renderDictionary};
+const grammar = createGrammar({root:$('grammar'), t, rerender:renderGrammar, storageKey:prefix+'grammar:v1'});
+function renderGrammar() {
+  $('grammar').innerHTML = grammar.render();
+}
 function navigate(nextView, scroll = true, writeHistory = true) {
   view = nextView;
   if (writeHistory && location.hash !== `#${view}`) history.pushState(null, '', `#${view}`);
@@ -565,7 +571,7 @@ function navigate(nextView, scroll = true, writeHistory = true) {
   for (const button of navigation) {
     const isCurrent = button.dataset.view === view;
     show(button.dataset.view, isCurrent);
-    button.disabled = button.dataset.view !== 'units' && !selected.size;
+    button.disabled = !['units','grammar'].includes(button.dataset.view) && !selected.size;
     if (isCurrent) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   }
@@ -573,13 +579,14 @@ function navigate(nextView, scroll = true, writeHistory = true) {
     units:t(...HanyuCourse.labels.units),
     cards:t('Карточки', 'Kartochkalar'),
     practice:t(...HanyuCourse.labels.practice),
+    grammar:t('Грамматика', 'Grammatika'),
     dictionary:t('Словарь', 'Lug‘at')
   };
   text('heading', headings[view]);
   text('intro', view === 'units' ? t('8 уроков SNU Korean 1A и дополнительные слова', 'SNU Korean 1A darsligidan 8 ta dars va qo‘shimcha so‘zlar')
     : t(`В выбранных разделах ${chosen().length} карточек`, `Tanlangan bo‘limlarda ${chosen().length} ta kartochka`));
-  show('intro',view !== 'practice');
-  ({units:renderUnits, cards:renderCards, practice:renderPractice, dictionary:renderDictionary})[view]();
+  show('intro',view !== 'practice' && view !== 'grammar');
+  views[view]();
   if (scroll) window.scrollTo(0, 0);
 }
 
@@ -788,11 +795,11 @@ restoreCards();
 restorePractice();
 function routeFromHash() {
   const destination = location.hash.slice(1);
-  navigate(['units','cards','practice','dictionary'].includes(destination) ? destination : 'units', false, false);
+  navigate(Object.hasOwn(views,destination) ? destination : 'units', false, false);
   $('heading').focus({preventScroll:true});
 }
 window.addEventListener('hashchange', routeFromHash);
-const initialView = ['units','cards','practice','dictionary'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'units';
+const initialView = Object.hasOwn(views,location.hash.slice(1)) ? location.hash.slice(1) : 'units';
 if (!location.hash) history.replaceState(null, '', `#${initialView}`);
 HanyuCourse.keepHeaderOnEntry();
 navigate(initialView, false, false);

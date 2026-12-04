@@ -8,6 +8,8 @@ import {grammarTasks, grammarTopics, vocabularyIssues} from '../ar/grammar-bank.
 import {checkGrammarAnswer, findGrammarTopics, grammarQueue} from '../ar/grammar.js';
 import {entries as korean} from '../ko/data.js';
 import {KO_AUDIO as koAudio} from '../ko/audio-index.js';
+import {grammarTasks as koTasks, grammarTopics as koTopics} from '../ko/grammar-bank.js';
+import {checkGrammarAnswer as checkKoreanGrammar} from '../ko/grammar.js';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const readData = (path, variable) => vm.runInNewContext(`${read(path)}\n${variable}`, {}, {filename:path});
@@ -81,6 +83,30 @@ const mixed=grammarQueue(pool,true,()=>0);
 assert.notDeepEqual(ordered,mixed);
 assert.deepEqual(new Set(ordered),new Set(mixed));
 console.log('Arabic grammar: '+grammarTopics.length+' topics, '+grammarTasks.size+' checked exercises');
+
+assert.deepEqual(Array.from({length:8},(_,i)=>koTopics.filter(topic=>topic.unit===i+1).length),Array(8).fill(4));
+for (const topic of koTopics) {
+  assert(topic.tasks.length>=20 && populated(topic.title) && populated(topic.rule),topic.id);
+  assert(topic.tasks.some(q=>q.kind==='choice') && topic.tasks.some(q=>q.kind==='input'),topic.id);
+  for (const q of topic.tasks) {
+    assert.equal(q.unit,topic.unit,q.id);
+    assert.equal(q.topic,topic.id,q.id);
+    assert(q.prompt.includes('___') && populated(q.cue) && populated(q.why),q.id);
+    assert(q.answers.length && q.answers.every(answer=>checkKoreanGrammar(q,answer)),q.id);
+    if (q.kind==='choice') {
+      assert(q.options.length>=2,q.id);
+      assert.equal(q.options.filter(answer=>checkKoreanGrammar(q,answer)).length,1,q.id);
+    }
+  }
+}
+for (const [id,full] of [['present-polite-7','보아요'],['past-tense-7','보았어요']]) {
+  const choice = koTasks.get(id);
+  const input = koTasks.get(id.replace(/7$/, '8'));
+  assert(checkKoreanGrammar(choice,full) && checkKoreanGrammar(input,full),id);
+  assert(!choice.options.includes(full),id);
+}
+console.log('Korean grammar: '+koTopics.length+' topics, '+koTasks.size+' checked exercises');
+
 assert(chinese.every(word => populated(word.note) && populated(word.noteUz)), 'Missing Chinese example');
 assert(arabic.every(entry => arAudio[entry.id]), 'Missing Arabic recording');
 assert(korean.every(entry => koAudio[entry.spoken.trim()]), 'Missing Korean recording');

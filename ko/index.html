@@ -12,6 +12,7 @@
 <link rel="canonical" href="https://hanyuwed.github.io/ko/">
 <title>LingUWED · Корейский</title>
 <link rel="stylesheet" href="./styles.css?v=4">
+<link rel="stylesheet" href="../grammar-practice.css">
 <link rel="stylesheet" href="../ui.css?v=7">
 <link rel="stylesheet" href="../course-audio.css">
 
@@ -38,6 +39,7 @@
       <button type="button" data-view="units" data-uz="Darslar">Уроки</button>
       <button type="button" data-view="cards" data-uz="Kartochkalar">Карточки</button>
       <button type="button" data-view="practice" data-uz="Mashqlar">Практика</button>
+      <button type="button" data-view="grammar" data-uz="Grammatika">Грамматика</button>
       <button type="button" data-view="dictionary" data-uz="Lug‘at">Словарь</button>
     </nav>
     <section id="units">
@@ -185,6 +187,7 @@
         </div>
       </div>
     </section>
+    <section id="grammar" aria-labelledby="heading" hidden></section>
     <section id="dictionary" hidden>
       <label for="search" data-uz="So‘z qidirish">Поиск слов</label>
       <input id="search" type="search" autocomplete="off" placeholder="Хангыль, чтение или перевод" data-uz-placeholder="Hangul, o‘qilishi yoki tarjima">
@@ -196,6 +199,6 @@
 </div>
 <script defer src="../course-common.js?v=4"></script>
 <script defer src="../course-audio.js?v=2"></script>
-<script type="module" src="./app.js?v=10"></script>
+<script type="module" src="./app.js?v=11"></script>
 </body>
 </html>

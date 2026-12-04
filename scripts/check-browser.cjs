@@ -47,6 +47,34 @@ async function korean(context,base) {
   assert.equal(await page.locator('#check').isDisabled(),true);
 }
 
+async function koreanGrammar(context,base) {
+  const page=await context.newPage();
+  const action=name=>page.locator('[data-grammar="'+name+'"]');
+  const topic=id=>page.locator('[data-grammar=topic][data-value="'+id+'"]');
+  await page.goto(base+'ko/#grammar');
+  await action('mode').filter({hasText:'Перемешанный'}).click();
+  await page.locator('#grammar-search').fill('юнит 5');
+  assert.equal(await action('topic').count(),4);
+  await topic('past-tense').click();
+  await page.locator('#grammar-search').clear();
+  await page.locator('#grammar-unit').selectOption('1');
+  await topic('greetings').click();
+  assert.equal(await page.locator('#grammar-selection').innerText(),'Тем выбрано: 2 · Заданий: 48');
+  await action('start').click();
+  assert.equal(await page.locator('.grammar progress').getAttribute('max'),'48');
+  assert.match(await page.locator('.grammar-quiz-unit').textContent(),/Юнит (1|5) ·/u);
+  await action('topics').click();
+  await action('mode').filter({hasText:'По теме'}).click();
+  await topic('greetings').click();
+  await action('start').click();
+  await action('option').filter({hasText:/^안녕하세요$/u}).click();
+  assert.match(await page.locator('#grammar-feedback strong').textContent(),/Верно/u);
+  await action('next').click();
+  await page.locator('#grammar-answer').fill('안녕하세요');
+  await action('check').click();
+  assert.match(await page.locator('#grammar-feedback strong').textContent(),/Верно/u);
+}
+
 async function offlineAudit(context,base){
   try{
     const page=await context.newPage();
@@ -57,7 +85,8 @@ async function offlineAudit(context,base){
     for(const [file,state,field] of [
       ['', '', '.course-list'],['chinese.html','#pinyin','#pinyinPractice button'],['ar','#dictionary','#word-list .dictionary-item'],
       ['ar/','#grammar','#grammar-topics .tile'],
-      ['ko/','#practice','#practice-limit-number'],['fr/','#practice/context','#practice-amount-number'],
+      ['ko/','#practice','#practice-limit-number'],['ko/','#grammar','#grammar-topics .tile'],
+      ['fr/','#practice/context','#practice-amount-number'],
       ['it/','#practice','.practice-setup'],['es/','#practice','.practice-setup']
     ]){
       await page.goto(base+file+state);
@@ -81,7 +110,7 @@ async function offlineAudit(context,base){
     failedPath='';
     const missing=await page.goto(base+'no-such-course/');
     assert.equal(missing.status(),404);
-    assert.equal(offlineRoutes.length,8);
+    assert.equal(offlineRoutes.length,9);
   } finally {failedPath='';}
 }
 
@@ -687,7 +716,7 @@ async function mixedUnits(context,base) {
       catch(error) {throw new Error(test.name+': '+error.message,{cause:error});}
       finally {await context.close();}
     };
-    const results=await Promise.allSettled([arabic,italian,spanish,chinese,french,korean,italianOffline,backup,presentationNavigation,keyboardAudit,
+    const results=await Promise.allSettled([arabic,italian,spanish,chinese,french,korean,koreanGrammar,italianOffline,backup,presentationNavigation,keyboardAudit,
       chineseBasics,guidedGrammar,practiceCleanup,guidedLayout,practiceModeDrafts,offlineIndicators,
       storageUnavailable,pinyinKeyboard,practiceAmounts,mixedUnits,frenchErrorLocation].map(run));
     for(const result of results) if(result.status==='rejected'){console.error(result.reason);process.exitCode=1;}
