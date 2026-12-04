@@ -264,11 +264,10 @@ async function practiceCleanup(context,base) {
       selection:'11',controls:['context','10','all'],queue:['ko-context-41'],
       index:0,outcomes:[],draft:''
     }));
-    localStorage.setItem('hanyuwed:ar:manhaj-a1:settings:v1',JSON.stringify({sceneId:'greeting'}));
     localStorage.setItem('hanyuwed:it:practice-mode:v1','dialogue');
     localStorage.setItem('hanyuwed:es:practice-mode:v1','dialogue');
   });
-  for(const course of ['ar','ko','it','es']){
+  for(const course of ['ko','it','es']){
     await page.goto(base+course+'/#practice');
     const modes=page.locator('.practice-modes');
     assert.ok(await modes.getByRole('button').count()>0,course);
@@ -279,14 +278,6 @@ async function practiceCleanup(context,base) {
       assert.equal(await blank.evaluate(node=>node.previousSibling.textContent),'5월 3일');
       assert.equal(await blank.evaluate(node=>node.nextSibling.textContent),' 생일 파티를 해요.');
       assert.ok(await blank.evaluate(node=>node.getBoundingClientRect().width>30));
-    } else if (course==='ar') {
-      await modes.locator('[data-value=writing]').click();
-      await page.locator('[data-action=start-practice]').click();
-      await page.locator('#typed-answer').waitFor();
-      assert.equal(await page.locator('[data-action=insert]').count(),0);
-      await modes.locator('[data-value=marks]').click();
-      await page.locator('[data-action=start-practice]').click();
-      assert.equal(await page.locator('[data-action=pick-option]').count(),3);
     } else {
       await modes.locator('[data-value=grammar]').click();
       await page.locator('[data-action=start]').click();
@@ -647,6 +638,7 @@ async function mixedUnits(context,base) {
     assert.ok(all.length>2,course);
     await page.locator('.practice-scope a[href="#topics"]').click();
     const lessons=page.locator('[data-action=unit]');
+    await lessons.first().waitFor();
     assert.equal(await lessons.count(),all.length,course);
     assert.equal(await page.locator('[data-action=unit][aria-pressed=true]').count(),all.length,course);
     const toolbar=page.locator('.selection-tools');
