@@ -40,3 +40,7 @@
 #grammar .wrap { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 #grammar .options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:10px 0; }
 #grammar .options button { overflow-wrap:anywhere; white-space:normal; min-width:0; }
+.grammar-limit { display: inline-grid; gap: 5px; margin-inline-end: 12px; }
+.grammar-limit input { width: 9rem; min-height: 44px; }
+.grammar-limit-message { margin-block: 6px; }
+.grammar-limit-message:empty { display:none; }

@@ -13,6 +13,32 @@ export function grammarQueue(grammarTopics, ids, mixed, random = Math.random) {
   return mixed ? shuffle(questions, random) : questions;
 }
 
+// One question per group per round, skipping groups that are exhausted.
+function takeEvenly(groups, limit) {
+  const picked = [];
+  for (let round=0; picked.length<limit; round++) {
+    const before = picked.length;
+    for (const group of groups) {
+      if (round<group.length) picked.push(group[round]);
+      if (picked.length===limit) break;
+    }
+    if (picked.length===before) break;
+  }
+  return picked;
+}
+
+export function balancedGrammarQueue(topics, ids, limit, random = Math.random) {
+  const selected = new Set(ids);
+  const units = new Map();
+  for (const topic of topics) {
+    if (!selected.has(topic.id)) continue;
+    if (!units.has(topic.unit)) units.set(topic.unit, []);
+    units.get(topic.unit).push(shuffle(topic.tasks.map(task=>task.id),random));
+  }
+  const groups = shuffle([...units.values()],random).map(unit=>takeEvenly(shuffle(unit,random),limit));
+  return shuffle(takeEvenly(groups,limit),random);
+}
+
 const outcomes = new Set(['correct','wrong','skipped']);
 
 function restoreRun(raw, grammarTasks, keepFeedback) {
@@ -35,14 +61,15 @@ export function createGrammarPractice({
   root, t, escape, select, count, rerender, storageKey, units, grammarTopicById, grammarTasks,
   findGrammarTopics, grammarQueue, checkGrammarAnswer, formatTerm, topicTerm, lang, dir, blank,
   wordPattern, emptyAnswer, searchExample, answerLabel, answerHint, keyboard, keyboardLabel,
-  keepFeedback = false
+  keepFeedback = false, allowMixedLimit = false
 }) {
   const cleanIds = list => Array.isArray(list) ? [...new Set(list.filter(id=>grammarTopicById.has(id)))] : [];
-  const saved = HanyuCourse.readStored(storageKey,{});
+  const saved = HanyuCourse.readStored(storageKey,{}) ?? {};
   let mode = saved.mode === 'mixed' ? 'mixed' : 'single';
   let filterUnit = Number.isInteger(saved.unit) && saved.unit <= units.length && saved.unit >= 0 ? saved.unit : 0;
   let pickedSingle = grammarTopicById.has(saved.single) ? saved.single : '';
   const pickedMixed = new Set(cleanIds(saved.mixed));
+  let mixedLimit = Number.isSafeInteger(saved.mixedLimit) && saved.mixedLimit > 0 ? saved.mixedLimit : null;
   let query = '';
   let run = restoreRun(saved.run, grammarTasks, keepFeedback);
   let showRun = Boolean(saved.showRun && run);
@@ -58,11 +85,31 @@ export function createGrammarPractice({
   const picked = ()=>mode === 'mixed' ? [...pickedMixed] : pickedSingle ? [pickedSingle] : [];
   const matches = ()=>findGrammarTopics(query,filterUnit);
   const persist = ()=>HanyuCourse.writeStored(storageKey,{
-    mode,unit:filterUnit,single:pickedSingle,mixed:[...pickedMixed],run,showRun
+    mode,unit:filterUnit,single:pickedSingle,mixed:[...pickedMixed],mixedLimit,run,showRun
   });
   const countPicked = ()=>picked().reduce((total,id)=>total+grammarTopicById.get(id).tasks.length,0);
+  const limitEnabled = ()=>allowMixedLimit && mode==='mixed';
+  const invalidLimit = input=>input && (input.validity.badInput ||
+    (input.value!=='' && (!Number.isSafeInteger(input.valueAsNumber) || input.valueAsNumber<1)));
+  const sessionSize = ()=>limitEnabled() && mixedLimit ? Math.min(mixedLimit,countPicked()) : countPicked();
   const selectionSummary = ()=>t('Тем выбрано: ','Tanlangan mavzular: ')+picked().length+
-    ' · '+t('Заданий: ','Mashqlar: ')+countPicked();
+    ' · '+t('Заданий: ','Mashqlar: ')+sessionSize()+
+    (sessionSize()<countPicked() ? t(' из ',' / ')+countPicked() : '');
+  const limitMessage = input=>{
+    if(invalidLimit(input)) return t('Введи целое число от 1.','1 dan boshlab butun son yoz.');
+    if(mixedLimit>countPicked() && countPicked()) return t(
+      'Доступно заданий: '+countPicked(),'Mavjud mashqlar: '+countPicked());
+    return '';
+  };
+  function updateLimit() {
+    const input=root.querySelector('#grammar-limit');
+    if(input) {
+      input.disabled=!countPicked();
+      input.setAttribute('aria-invalid',String(Boolean(invalidLimit(input))));
+      root.querySelector('#grammar-limit-message').textContent=limitMessage(input);
+    }
+    root.querySelector('[data-grammar="start"]').disabled=!countPicked() || Boolean(invalidLimit(input));
+  }
   const action = (text, actionId, {value='',primary=false,disabled=false,pressed,id='',attrs=''} = {}) =>
     '<button type="button" class="'+(primary?'primary':'btn')+'" data-grammar="'+actionId+'" data-value="'+escape(value)+'"'+
     (id?' id="'+id+'"':'')+(pressed===undefined?'':' aria-pressed="'+pressed+'"')+(disabled?' disabled':'')+attrs+'>'+escape(text)+'</button>';
@@ -70,22 +117,25 @@ export function createGrammarPractice({
   function tiles() {
     const chosen=new Set(picked());
     const available=matches();
-    if(!available.length) return '<p class="section-note">'+tx('Тем не найдено. Попробуй другой номер юнита или название.',
+    const empty = available.length ? '' : '<p class="section-note">'+tx(
+      'Тем не найдено. Попробуй другой номер юнита или название.',
       'Mavzu topilmadi. Boshqa yunit raqami yoki nomini izla.')+'</p>';
-    return available.map(topic=>{
+    const ordered = mode==='mixed' ? [
+      ...[...chosen].map(id=>grammarTopicById.get(id)),
+      ...available.filter(topic=>!chosen.has(topic.id)),
+    ] : available;
+    return ordered.map(topic=>{
       const isSelected=chosen.has(topic.id);
       return '<button type="button" class="tile" data-grammar="topic" data-value="'+topic.id+'" aria-pressed="'+isSelected+'">'
         + '<span class="tile-symbol" aria-hidden="true">'+topic.unit+'</span><span><small class="meta grammar-unit-label">'
         + escape(unitLine(topic.unit))+'</small><span class="tile-title">'+escape(title(topic))+'</span>'
         + formatTerm(topicTerm(topic)) + '<small class="meta">'+tx('Заданий: ','Mashqlar: ')+topic.tasks.length
         + '</small></span><span class="tick" aria-hidden="true">'+(isSelected?'✓':'')+'</span></button>';
-    }).join('');
+    }).join('')+empty;
   }
 
   function selection() {
-    return '<div class="grammar"><p class="section-note">'+tx(
-      'Выбери тему по юниту. В каждом задании — лексика этого и предыдущих юнитов.',
-      'Mavzuni yunit bo‘yicha tanla. Har bir mashqda shu va oldingi yunitlarning lug‘ati ishlatiladi.')+'</p>'
+    return '<div class="grammar">'
       + '<div class="bar"><div class="choices grammar-modes" role="group" aria-label="'+tx('Режим грамматики','Grammatika rejimi')+'">'
       + action(t('По теме','Mavzu bo‘yicha'),'mode',{value:'single',pressed:mode==='single'})
       + action(t('Перемешанный','Aralash'),'mode',{value:'mixed',pressed:mode==='mixed'})+'</div>'
@@ -96,10 +146,15 @@ export function createGrammarPractice({
       + '<input id="grammar-search" type="search" dir="auto" autocomplete="off" value="'+escape(query)+'" placeholder="'
       + tx(...searchExample)+'"></label></div>'
       + (mode==='mixed'?'<div class="bar">'
-        + action(t('Выбрать показанные','Ko‘ringanlarini tanlash'),'select-visible',{id:'grammar-select-visible',disabled:!matches().length})
+        + action(t('Выбрать все','Barchasini tanlash'),'select-visible',{id:'grammar-select-visible',disabled:!matches().length})
         + action(t('Снять выбор','Tanlovni bekor qilish'),'clear',{disabled:!pickedMixed.size})+'</div>':'')
       + '<div class="tile-grid grammar-topics" id="grammar-topics">'+tiles()+'</div>'
       + '<div class="selection"><p class="meta" id="grammar-selection" role="status">'+escape(selectionSummary())+'</p>'
+      + (limitEnabled() ? '<label class="grammar-limit">'+tx('Количество заданий','Mashqlar soni')
+        + '<input id="grammar-limit" type="number" inputmode="numeric" min="1" step="1" aria-describedby="grammar-limit-message"'
+        + ' value="'+(mixedLimit ?? '')+'" placeholder="'+tx('Все','Barchasi')+'"'
+        + (countPicked()?'':' disabled')+'></label>'
+        + '<p id="grammar-limit-message" class="meta grammar-limit-message" role="status">'+escape(limitMessage())+'</p>' : '')
       + action(t('Начать задания','Mashqlarni boshlash'),'start',{primary:true,disabled:!countPicked()})+'</div></div>';
   }
 
@@ -116,7 +171,8 @@ export function createGrammarPractice({
     const final=run.results[task.id];
     const titleText=task.kind==='choice'?t('Выбери ответ','Javobni tanla'):t('Впиши ответ','Javobni yoz');
     const prompt=task.prompt.replace('___',blank);
-    const sample=task.prompt.includes('‹') || task.prompt==='___' ? task.answers[0] : task.prompt.replace('___',task.answers[0]);
+    const sample=task.prompt.includes('___') && !task.prompt.includes('‹')
+      ? task.prompt.replace('___',task.answers[0]) : task.answers[0];
     const resultClass=final?.status==='correct'?'good':'not-yet';
     const keyboardLabels = {space:t('Пробел','Bo‘sh joy'),delete:t('Стереть','O‘chirish')};
     const keyPanel = keyboard && task.kind==='input' && !final ? '<details class="grammar-keyboard" data-grammar-disclosure="keyboard"'+
@@ -194,7 +250,7 @@ export function createGrammarPractice({
     persist();
     root.querySelector('#grammar-topics').innerHTML=tiles();
     root.querySelector('#grammar-selection').textContent=selectionSummary();
-    root.querySelector('[data-grammar="start"]').disabled=!countPicked();
+    updateLimit();
     const clear=root.querySelector('[data-grammar="clear"]');
     if(clear) clear.disabled=!pickedMixed.size;
     const all=root.querySelector('#grammar-select-visible');
@@ -260,7 +316,7 @@ export function createGrammarPractice({
         replaceSelection();
         break;
       case 'clear': pickedMixed.clear(); replaceSelection(); break;
-      case 'start': launch(grammarQueue(picked(),mode==='mixed')); break;
+      case 'start': launch(grammarQueue(picked(),mode==='mixed',sessionSize())); break;
       case 'resume': showRun=true; refresh('grammar-question',true); break;
       case 'topics': showRun=false; refresh('grammar-unit',true); break;
       case 'option':
@@ -293,6 +349,12 @@ export function createGrammarPractice({
     if(event.target.id==='grammar-search') {
       query=event.target.value;
       replaceSelection();
+    } else if(event.target.id==='grammar-limit') {
+      const value=event.target.valueAsNumber;
+      mixedLimit=Number.isSafeInteger(value) && value>0 ? value : null;
+      root.querySelector('#grammar-selection').textContent=selectionSummary();
+      updateLimit();
+      persist();
     } else if(event.target.id==='grammar-answer' && run) {
       run.draft=event.target.value;
       draftError=false;

@@ -1,0 +1,36 @@
+#chineseGrammar .tile { text-align: start; }
+#chineseGrammar .tile > span:nth-child(2) { display: grid; gap: 3px; }
+#chineseGrammar .grammar-term { color: var(--red); }
+#chineseGrammar .bar,
+#chineseGrammar .wrap,
+#chineseGrammar .options,
+#chineseGrammar .choices { display: flex; flex-wrap: wrap; gap: 8px; }
+#chineseGrammar .bar,
+#chineseGrammar .grammar-filters,
+#chineseGrammar .grammar-topics { margin-bottom: 14px; }
+#chineseGrammar .grammar-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+}
+#chineseGrammar .grammar-filters label { display: grid; gap: 5px; }
+#chineseGrammar :is(select, input) { padding: 8px 12px; border: 1px solid var(--line); }
+#chineseGrammar .grammar-filters :is(select, input) { width: 100%; }
+#chineseGrammar .surface {
+  padding: 16px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+#chineseGrammar .btn {
+  background: var(--soft);
+  color: var(--green);
+  border: 1px solid var(--line);
+}
+#chineseGrammar .grammar-hanzi { font-size: clamp(1rem, 4vw, 1.6rem); overflow-wrap: anywhere; }
+#chineseGrammar .progress { width: 100%; accent-color: var(--green); }
+#chineseGrammar .meta { color: var(--muted); }
+
+#chineseGrammar .choices .btn[aria-pressed="true"] {
+  background: var(--green);
+  color: #fff;
+}

@@ -1,4 +1,4 @@
-import { createGrammarPractice, grammarQueue } from '../grammar-practice.js';
+import { balancedGrammarQueue, createGrammarPractice, grammarQueue } from '../grammar-practice.js';
 import { units as courseUnits } from './data.js?v=2';
 import { forSearch } from './answers.js?v=3';
 import { grammarTopics, grammarTopicById, grammarTasks } from './grammar-bank.js';
@@ -27,7 +27,9 @@ export function checkGrammarAnswer(task, answer) {
 export function createGrammar(options) {
   return createGrammarPractice({
     ...options, escape, units, grammarTopicById, grammarTasks, findGrammarTopics, checkGrammarAnswer,
-    grammarQueue: (ids, mixed) => grammarQueue(grammarTopics, ids, mixed),
+    grammarQueue: (ids, mixed, limit) => mixed
+      ? balancedGrammarQueue(grammarTopics, ids, limit)
+      : grammarQueue(grammarTopics, ids, false),
     formatTerm: value => '<bdi class="ko-term" lang="ko" dir="ltr">'+escape(value)+'</bdi>',
     topicTerm: topic => topic.term, lang: 'ko', dir: 'ltr', blank: '＿＿',
     wordPattern: /[\p{Script=Hangul}]+(?:\s+[\p{Script=Hangul}]+)*/gu,
@@ -38,6 +40,7 @@ export function createGrammar(options) {
     searchExample: ['Например, 5 или прошедшее время','Masalan, 5 yoki o‘tgan zamon'],
     answerLabel: ['Ответ на корейском','Koreyscha javob'],
     answerHint: ['Для ввода включи корейскую раскладку.','Javob yozish uchun koreys klaviaturasini yoq.'],
-    keepFeedback: true
+    keepFeedback: true,
+    allowMixedLimit: true
   });
 }

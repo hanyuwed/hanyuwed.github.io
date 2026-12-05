@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import {readFileSync, statSync} from 'node:fs';
 import vm from 'node:vm';
 import {words as chinese} from '../data.js';
+import {grammarTopics as zhTopics, grammarTasks as zhTasks} from '../chinese-grammar-bank.js';
+import {checkGrammarAnswer as checkChineseGrammar} from '../chinese-grammar.js';
+import {balancedGrammarQueue} from '../grammar-practice.js';
 import {entries as arabic} from '../ar/data.js';
 import {recordings as arAudio} from '../ar/speech-data.js';
 import {grammarTasks, grammarTopics, vocabularyIssues} from '../ar/grammar-bank.js';
@@ -106,6 +109,33 @@ for (const [id,full] of [['present-polite-7','보아요'],['past-tense-7','보�
   assert(!choice.options.includes(full),id);
 }
 console.log('Korean grammar: '+koTopics.length+' topics, '+koTasks.size+' checked exercises');
+
+assert.deepEqual([...new Set(zhTopics.map(topic=>topic.unit))],Array.from({length:12},(_,i)=>i+1));
+for (const topic of zhTopics) {
+  assert(topic.tasks.length>=20 && populated(topic.title) && populated(topic.rule),topic.id);
+  assert.equal(new Set(topic.tasks.map(q=>JSON.stringify([q.prompt,q.cue]))).size,topic.tasks.length,topic.id);
+  for (const q of topic.tasks) {
+    assert(zhTasks.get(q.id)===q && q.unit===topic.unit && q.topic===topic.id,q.id);
+    assert(populated(q.cue) && populated(q.why) && populated(q.answers),q.id);
+    assert(q.answers.every(answer=>checkChineseGrammar(q,answer)),q.id);
+    if(q.kind==='choice') assert.equal(q.options.filter(answer=>checkChineseGrammar(q,answer)).length,1,q.id);
+  }
+}
+console.log('Chinese grammar: '+zhTopics.length+' topics, '+zhTasks.size+' checked exercises');
+
+function verifyDistribution(topics,tasks,ids,total,key,expected) {
+  const queue=balancedGrammarQueue(topics,ids,total,()=>0.25);
+  assert.equal(queue.length,total);
+  assert.equal(new Set(queue).size,total);
+  assert(queue.every(id=>ids.includes(tasks.get(id).topic)));
+  const sizes=Object.values(Object.groupBy(queue,id=>tasks.get(id)[key])).map(group=>group.length);
+  assert.deepEqual(sizes.sort((a,b)=>a-b),expected);
+}
+verifyDistribution(zhTopics,zhTasks,['shi','ma','de','dates'],30,'unit',[10,10,10]);
+verifyDistribution(zhTopics,zhTasks,['shi','ma'],23,'topic',[11,12]);
+verifyDistribution(grammarTopics,grammarTasks,['housing-location','want'],23,'unit',[11,12]);
+verifyDistribution(koTopics,koTasks,['past-tense','greetings'],23,'unit',[11,12]);
+
 
 assert(chinese.every(word => populated(word.note) && populated(word.noteUz)), 'Missing Chinese example');
 assert(arabic.every(entry => arAudio[entry.id]), 'Missing Arabic recording');

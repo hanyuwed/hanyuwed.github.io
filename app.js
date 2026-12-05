@@ -1,5 +1,6 @@
 import {words,selectWords,shuffled,restoreUnits} from './data.js';
 import {createPronunciationPlayer} from './audio-player.js?v=4';
+import {createChineseGrammar} from './chinese-grammar.js';
 import {createPinyinPractice} from './pinyin-practice.js?v=5';
 const $=id=>document.getElementById(id), key='hanyu-progress-v1';
 const {languageKey, readLanguage, readText, readStored, writeText, writeStored, rankedDictionary, normalizeSearch} = HanyuCourse;
@@ -71,6 +72,13 @@ let draftUnits=[...units];
 let mode='all',reverse=false,showPy=false,revealed=false,queue=[],index=0,done=false,view='units',graded=new Set();
 let unitDestination = 'study';
 const renderPinyin = createPinyinPractice($('pinyinPractice'), t);
+const chineseGrammar = createChineseGrammar({
+  root: $('chineseGrammar'), unitInfo, t, rerender: renderGrammar,
+  storageKey: 'hanyu-grammar-v1',
+});
+function renderGrammar() {
+  $('chineseGrammar').innerHTML = chineseGrammar.render();
+}
 const unitAudio = HanyuCourse.initOfflineAudio($('unitAudioDownload'),[],new URL('./',location.href));
 const basicsButton = document.createElement('button');
 basicsButton.type = 'button';
@@ -125,7 +133,7 @@ function navigate(nextView, writeHistory = true) {
   pronunciation.stop();
   if (nextView === 'units' && view !== 'units') {
     draftUnits = [...units];
-    unitDestination = view === 'basics' ? 'study' : view;
+    unitDestination = ['basics','grammar'].includes(view) ? 'study' : view;
   }
   view = nextView;
   if (writeHistory && location.hash !== `#${view}`) history.pushState(null, '', `#${view}`);
@@ -134,6 +142,7 @@ function navigate(nextView, writeHistory = true) {
     ['units','unitPicker','unitsTab',labels.units],
     ['study','study','studyTab',labels.cards],
     ['pinyin','pinyinPractice','pinyinTab',['Пиньинь','Pinyin']],
+    ['grammar','chineseGrammar','grammarTab',['Грамматика','Grammatika']],
     ['dictionary','dictionary','dictTab',labels.dictionary]
   ];
   for (const [target, section, tab, label] of sections) {
@@ -148,7 +157,7 @@ function navigate(nextView, writeHistory = true) {
   $('chineseBasics').hidden = view !== 'basics';
   basicsButton.textContent = t('Начать с иероглифов и тонов','Iyeroglif va ohanglardan boshlash');
   $('wordCount').textContent = view === 'units' ? words.length : total;
-  $('pageSubtitle').hidden = view === 'pinyin';
+  $('pageSubtitle').hidden = view === 'pinyin' || view === 'grammar';
   $('pageSubtitle').textContent = view === 'units' ?
     t('Выбери один или несколько уроков.', 'Bitta yoki bir nechta darsni tanla.') :
     `${selectionTitle()} · ${cardCount(total)}`;
@@ -164,6 +173,7 @@ function navigate(nextView, writeHistory = true) {
   }
   else if (view === 'dictionary') renderDict();
   else if (view === 'pinyin') renderPinyin(selectedWords(), selectionTitle());
+  else if (view === 'grammar') renderGrammar();
   else render();
 }
 
@@ -252,6 +262,7 @@ $('flashcard').onclick=()=>{revealed=!revealed;render();};$('again').onclick=()=
 $('changeUnit').onclick=$('dictionaryUnit').onclick=()=>navigate('units');$('direction').onclick=()=>{pronunciation.stop();reverse=!reverse;revealed=false;render();};$('pinyinToggle').onclick=()=>{showPy=!showPy;render();};$('shuffle').onclick=()=>{start(true);toast(t('Карточки перемешаны', 'Kartochkalar aralashtirildi'));};$('allMode').onclick=$('backAll').onclick=()=>{mode='all';start();};$('hardMode').onclick=$('repeatHard').onclick=()=>{mode='hard';start(true);};$('restart').onclick=()=>start(true);
 $('unitsTab').onclick=()=>navigate('units');$('studyTab').onclick=()=>navigate('study');$('dictTab').onclick=()=>navigate('dictionary');
 $('pinyinTab').onclick=()=>navigate('pinyin');
+$('grammarTab').onclick=()=>navigate('grammar');
 $('pinyinUnit').onclick=()=>navigate('units');
 function normalizeDictionary(value) {
   const normalized = normalizeSearch(value);
@@ -318,7 +329,7 @@ const pronunciation=createPronunciationPlayer({audio:$('wordAudio'),panel:$('aud
 $('speak').onclick=()=>{if(reverse&&!revealed){toast(t('Сначала открой ответ, чтобы услышать слово.', 'So‘zni tinglash uchun avval javobni och.'));return;}if(queue[index])pronunciation.play(queue[index]);};
 $('help').onclick=()=>$('helpDialog').showModal();$('closeHelp').onclick=()=>$('helpDialog').close();$('helpDialog').onclick=e=>{if(e.target===$('helpDialog')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close();}};
 document.addEventListener('keydown',e=>{if($('helpDialog').open||$('study').hidden||/INPUT|SELECT|BUTTON/.test(document.activeElement.tagName))return;if(e.code==='Space'&&!done&&queue.length){e.preventDefault();revealed=!revealed;render();}if(e.key==='ArrowRight'&&!done&&queue.length)advance();if(e.key==='ArrowLeft'&&index>0){pronunciation.stop();index--;revealed=false;render();}});
-const availableViews = ['units','study','pinyin','dictionary','basics'];
+const availableViews = ['units','study','pinyin','grammar','dictionary','basics'];
 function routeFromHash() {
   const destination = location.hash.slice(1);
   navigate(availableViews.includes(destination) ? destination : (restoredUnit ? 'study' : 'units'), false);

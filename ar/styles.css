@@ -37,36 +37,6 @@ footer a { color:var(--green); }
 .lesson-box h2 { margin:0 0 8px; }
 .lesson-box p { margin:6px 0; }
 #study-alphabet > div[dir=rtl] { margin:10px 0; }
-.grammar-modes { max-width:100%; flex-wrap:wrap; }
-.grammar-filters label { flex:1 1 14rem; }
-.grammar-filters #grammar-search { min-height:44px; width:100%; }
-.grammar .grammar-unit-label { margin:0 0 5px; font-weight:650; }
-.grammar-topics > .section-note { grid-column:1/-1; }
-.grammar-quiz .bar { align-items:flex-start; }
-.grammar-quiz-unit { color:var(--green); font-weight:700; }
-.grammar-quiz .bar p,.grammar-score { margin:6px 0 0; }
-.grammar-quiz h2 { margin:0 0 10px; }
-.grammar-cue,.grammar-rule p { margin:8px 0; }
-.grammar-prompt { padding:6px 0; min-height:58px; }
-.grammar :is(.grammar-prompt,.grammar-options,.grammar-feedback) .ar { font-size:clamp(1.45rem,5vw,2rem); line-height:1.65; }
-.grammar-options button { max-width:100%; }
-.grammar-options button[disabled] { opacity:1; }
-.grammar-options button[data-graded=right] { border-color:var(--green); background:var(--soft); }
-.grammar-options button[data-graded=wrong] { border-color:var(--red); background:#f9eee7; }
-.grammar-input-label { display:block; margin:8px 0 4px; font-weight:650; }
-.grammar .grammar-answer { width:100%; min-height:48px; font-size:1.4rem; }
-.grammar-keys { display:grid; grid-template-columns:repeat(auto-fit,minmax(38px,1fr)); gap:5px; margin:8px 0; }
-.grammar-keys button { min-width:0; padding:4px; font-size:1.25rem; }
-.grammar-keyboard { margin:10px 0; }
-.grammar-rule { margin-top:12px; }
-.grammar-rule summary,.grammar-keyboard summary { cursor:pointer; color:var(--green); font-weight:650; }
-.grammar-feedback { border-inline-start:3px solid var(--green); background:var(--soft); border-radius:8px; margin:12px 0; padding:10px 14px; }
-.grammar-feedback.not-yet { border-inline-start-color:var(--red); background:#f9eee7; }
-.grammar-feedback p { margin:6px 0 0; }
-.grammar-error { color:var(--red); }
-.grammar-error:empty { display:none; }
-.grammar-summary { padding-inline-start:1.25em; }
-.grammar-summary li { padding-block:4px; }
 @media(max-width:430px) {
   .nav { gap:7px 13px; }
   .tile { grid-template-columns:25px minmax(0,1fr) 22px; }
