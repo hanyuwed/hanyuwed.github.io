@@ -1,24 +1,26 @@
 const BASE=new URL(self.registration.scope);
 const CACHE_PREFIX=`hanyuwed:${BASE.pathname}:`;
-const CACHE=CACHE_PREFIX+'v42';
+const CACHE=CACHE_PREFIX+'v43';
 const MEDIA_CACHE='hanyuwed-media:'+BASE.pathname;
 const assetUrl=path=>new URL(path,BASE).href;
 const PAGES=new Map([
   ['./','./'],['index.html','./'],['chinese.html','chinese.html'],
   ['fr','fr/'],['fr/','fr/'],['fr/index.html','fr/'],
   ['ko','ko/'],['ko/','ko/'],['ko/index.html','ko/'],
+  ['ja','ja/'],['ja/','ja/'],['ja/index.html','ja/'],
   ['ar','ar/'],['ar/','ar/'],['ar/index.html','ar/'],
   ['it','it/'],['it/','it/'],['it/index.html','it/'],
   ['es','es/'],['es/','es/'],['es/index.html','es/'],
 ].map(([path,canonical])=>[new URL(path,BASE).pathname,assetUrl(canonical)]));
 const ASSETS=[
-  './','index.html','chinese.html','courses.css','courses.js?v=4','course-common.js?v=4','ui.css?v=7','guided-learning.js?v=1',
+  './','index.html','chinese.html','courses.css','courses.js?v=5','course-common.js?v=4','ui.css?v=7','guided-learning.js?v=1',
   'style.css','style.css?v=6','dictionary.css?v=2','course-audio.css','course-audio.js?v=2','data.js','uz-words.js','app.js?v=12','audio-player.js?v=4','pinyin-practice.js?v=5',
   'manifest.webmanifest','icon.svg?v=2','icon-192.png?v=2','icon-512.png?v=2','apple-touch-icon.png?v=2',
   'grammar-practice.js','grammar-practice.css',
   'chinese-grammar.js','chinese-grammar-bank.js','chinese-grammar.css',
   'fr/','fr/index.html','fr/styles.css?v=4','fr/course-data.js','fr/grammar.js?v=3','fr/answers.js?v=3','fr/app.js?v=10','fr/audio-index.js',
-  'ko/','ko/index.html','ko/styles.css','ko/styles.css?v=4','ko/data.js?v=2','ko/answers.js?v=3','ko/app.js?v=12','ko/audio-index.js?v=2','ko/grammar.js','ko/grammar-bank.js',
+  'ko/','ko/index.html','ko/styles.css','ko/styles.css?v=4','ko/data.js?v=2','ko/answers.js?v=3','ko/app.js?v=13','ko/audio-index.js?v=2','ko/grammar.js','ko/grammar-bank.js',
+  'vocabulary-course.js','ja/','ja/index.html','ja/app.js','ja/styles.css','ja/kana.js','ja/data.js','ja/answers.js','ja/grammar.js','ja/grammar-bank.js','ja/audio-index.js',
   'ar/','ar/index.html','ar/styles.css?v=6','ar/data.js','ar/answers.js?v=2','ar/app.js?v=14','ar/speech-data.js',
   'ar/grammar.js','ar/grammar-bank.js',
   'it/','it/index.html','it/styles.css?v=2','it/course-data.js?v=2','it/grammar.js?v=2','it/answers.js','it/audio-index.js','it/app.js?v=13',
@@ -118,7 +120,7 @@ self.addEventListener('fetch',event=>{
   const request=event.request,url=new URL(request.url);
   if(request.method!=='GET'||url.origin!==BASE.origin||!url.pathname.startsWith(BASE.pathname))return;
   const relativePath=url.pathname.slice(BASE.pathname.length);
-  if(/^(?:audio\/\d+|(?:ar|it|fr|ko)\/audio\/[\w-]+)\.mp3$/.test(relativePath)){
+  if(/^(?:audio\/\d+|(?:ar|it|fr|ko|ja)\/audio\/[\w-]+)\.mp3$/.test(relativePath)){
     event.respondWith(audioResponse(request,url.href,MEDIA_CACHE,true));return;
   }
   if(/^es\/audio\/[a-f0-9]{20}\.mp3$/.test(relativePath)){

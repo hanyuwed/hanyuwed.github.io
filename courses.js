@@ -32,7 +32,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').ca
 
 const backupStatus = document.getElementById('backup-status');
 const backupText = (ru,uz) => document.documentElement.lang === 'uz' ? uz : ru;
-const backupKey = key => /^(?:hanyu-(?:language-v1|playback-rate:v1|selected-units?-v1|deck-v1|progress-v[12](?::\d+)?|pinyin-v1|pinyin-(?:options|session)-v2:[0-9,]+(?::[a-z]+:(?:10|20|all))?)|hanyuwed-ko-snu1a-v1|hanyuwed:(?:ko:snu1a|ar:manhaj-a1|fr|it|es):[\p{L}\p{N}:,%. '_-]+)$/u.test(key);
+const backupKey = key => /^(?:hanyu-(?:language-v1|playback-rate:v1|selected-units?-v1|deck-v1|progress-v[12](?::\d+)?|pinyin-v1|pinyin-(?:options|session)-v2:[0-9,]+(?::[a-z]+:(?:10|20|all))?)|hanyuwed-ko-snu1a-v1|hanyuwed:(?:ko:snu1a|ja:minna1|ar:manhaj-a1|fr|it|es):[\p{L}\p{N}:,%. '_-]+)$/u.test(key);
 function supportedBackupValue(key,value) {
   if (key===languageKey) return ['ru','uz'].includes(value);
   if (key==='hanyu-playback-rate:v1') return Number(value)>=.25 && Number(value)<=4;

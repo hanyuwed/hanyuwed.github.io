@@ -47,6 +47,77 @@ async function korean(context,base) {
   assert.equal(await page.locator('#check').isDisabled(),true);
 }
 
+async function japanese(context,base) {
+  const page=await context.newPage();
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(base);
+  await page.locator('.course-link[href="./ja/"]').click();
+  await page.locator('#unit-10').waitFor();
+  assert.equal(await page.locator('#unit-grid .tile').count(),10);
+  const reading=page.locator('#reading-guide');
+  await reading.locator('summary').click();
+  assert.equal(await reading.locator('#kana-chart button').count(),46);
+  await reading.locator('#kana-script').selectOption('katakana');
+  assert.match(await reading.locator('#kana-prompt').textContent(),/^\p{Script=Katakana}$/u);
+  await reading.locator('#kana-answers button').first().click();
+  assert.match(await reading.locator('#kana-status').textContent(),/\d+ \/ 1$/u);
+  await reading.locator('#kana-next').click();
+  await page.locator('#clear-units').click();
+  await page.locator('#unit-10').click();
+  await page.locator('#start').click();
+  await page.locator('#flash').click();
+  assert.equal(await page.locator('#card-word').getAttribute('lang'),'ja');
+  await page.locator('#again').click();
+  await page.locator('#hard-mode').click();
+  assert.equal(await page.locator('#card-position').textContent(),'1 / 1');
+  await page.reload();
+  assert.equal(await page.locator('#card-position').textContent(),'1 / 1');
+  await page.locator('[data-view=dictionary]').click();
+  await page.locator('#search').fill('ネコ');
+  assert.equal(await page.locator('#word-list .word').count(),1);
+  assert.match(await page.locator('#word-list').textContent(),/猫.*кошка/u);
+  await page.locator('[data-language=uz]').click();
+  assert.match(await page.locator('#word-list').textContent(),/mushuk/u);
+  await page.locator('[data-view=practice]').click();
+  await page.locator('#practice-direction').selectOption('translation');
+  await page.locator('#start-practice').click();
+  await page.locator('#answer').fill('qoralama');
+  await page.reload();
+  assert.equal(await page.locator('#answer').inputValue(),'qoralama');
+  assert.equal(await page.locator('#answer').getAttribute('lang'),'uz');
+  await page.locator('[data-practice-mode=dictation]').click();
+  await page.locator('#start-practice').click();
+  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  const audioResponse=page.waitForResponse(response=>/\/ja\/audio\/[^/]+\.mp3$/u.test(response.url()) && response.ok());
+  await page.locator('#listen-question').click();
+  const audioUrl=(await audioResponse).url();
+  await page.waitForFunction(()=>!document.getElementById('check').disabled);
+  await page.locator('[data-language=ru]').click();
+  await page.locator('[data-view=grammar]').click();
+  await page.locator('#grammar-search').fill('урок 10');
+  assert.equal(await page.locator('[data-grammar=topic]').count(),3);
+  await page.locator('[data-grammar=topic][data-value=existence]').click();
+  await page.locator('[data-grammar=start]').click();
+  await page.locator('[data-grammar=option]').getByText('います',{exact:true}).click();
+  assert.match(await page.locator('#grammar-feedback strong').textContent(),/Верно/u);
+  await page.locator('[data-grammar=next]').click();
+  await page.locator('.grammar-keyboard summary').click();
+  for (const key of 'あります') await page.locator('[data-grammar=key][data-value="'+key+'"]').click();
+  await page.locator('[data-grammar=check]').click();
+  assert.match(await page.locator('#grammar-feedback strong').textContent(),/Верно/u);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await context.setOffline(true);
+  await page.reload();
+  await page.locator('#grammar-feedback').waitFor();
+  const cached=await page.evaluate(async url=>{
+    const response=await fetch(url,{headers:{Range:'bytes=0-99'}});
+    return [response.status,(await response.arrayBuffer()).byteLength];
+  },audioUrl);
+  assert.deepEqual(cached,[206,100]);
+  assert.deepEqual(errors,[]);
+}
+
 async function koreanGrammar(context,base) {
   const page=await context.newPage();
   const action=name=>page.locator('[data-grammar="'+name+'"]');
@@ -88,6 +159,7 @@ async function offlineAudit(context,base){
       ['', '', '.course-list'],['chinese.html','#pinyin','#pinyinPractice button'],['ar','#dictionary','#word-list .dictionary-item'],
       ['chinese.html','#grammar','#chineseGrammar .tile'],['ar/','#grammar','#grammar-topics .tile'],
       ['ko/','#practice','#practice-limit-number'],['ko/','#grammar','#grammar-topics .tile'],
+      ['ja/','#dictionary','#word-list .word'],['ja/','#grammar','#grammar-topics .tile'],
       ['fr/','#practice/context','#practice-amount-number'],
       ['it/','#practice','.practice-setup'],['es/','#practice','.practice-setup']
     ]){
@@ -112,7 +184,7 @@ async function offlineAudit(context,base){
     failedPath='';
     const missing=await page.goto(base+'no-such-course/');
     assert.equal(missing.status(),404);
-    assert.equal(offlineRoutes.length,10);
+    assert.equal(offlineRoutes.length,12);
   } finally {failedPath='';}
 }
 
@@ -582,6 +654,7 @@ async function backup(context,base) {
   await page.evaluate(()=>{
     localStorage.setItem('hanyu-progress-v2:1',JSON.stringify('known'));
     localStorage.setItem('hanyuwed:ko:snu1a:marks:v1:ko-snu1a-001','hard');
+    localStorage.setItem('hanyuwed:ja:minna1:marks:v1:ja-10-1','known');
     localStorage.setItem('unused-site-key','separate');
   });
   // Exercise the retained backup workflow with the temporary visibility change lifted.
@@ -592,11 +665,12 @@ async function backup(context,base) {
   const file=await (await pending).path();
   const copy=fs.readFileSync(file);
   const records=JSON.parse(copy).records;
-  assert.deepEqual(new Set(records.map(record=>record[0])),new Set(['hanyu-progress-v2:1','hanyuwed:ko:snu1a:marks:v1:ko-snu1a-001']));
+  assert.deepEqual(new Set(records.map(record=>record[0])),new Set(['hanyu-progress-v2:1','hanyuwed:ko:snu1a:marks:v1:ko-snu1a-001','hanyuwed:ja:minna1:marks:v1:ja-10-1']));
   await page.evaluate(()=>localStorage.clear());
   await page.locator('#import-progress').setInputFiles({name:'progress.json',mimeType:'application/json',buffer:copy});
   await page.getByText('Прогресс восстановлен.',{exact:false}).waitFor();
   assert.equal(await page.evaluate(()=>localStorage.getItem('hanyu-progress-v2:1')),'"known"');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('hanyuwed:ja:minna1:marks:v1:ja-10-1')),'known');
 }
 
 async function presentationNavigation(context,base) {
@@ -607,7 +681,7 @@ async function presentationNavigation(context,base) {
     await page.goto(base);
     await page.locator(`[data-language=${locale}]`).click();
     assert.equal(await page.locator('details.course-feedback').isVisible(),false);
-    assert.equal(await page.locator('.course-link').count(),6);
+    assert.equal(await page.locator('.course-link').count(),7);
     for (const course of ['chinese.html','fr/']) {
       await page.goto(base+course);
       assert.equal(await page.locator('#help').isVisible(),false);
@@ -750,7 +824,7 @@ async function mixedUnits(context,base) {
       catch(error) {throw new Error(test.name+': '+error.message,{cause:error});}
       finally {await context.close();}
     };
-    const results=await Promise.allSettled([arabic,italian,spanish,chinese,chineseGrammar,french,korean,koreanGrammar,italianOffline,backup,presentationNavigation,keyboardAudit,
+    const results=await Promise.allSettled([arabic,italian,spanish,chinese,chineseGrammar,french,korean,japanese,koreanGrammar,italianOffline,backup,presentationNavigation,keyboardAudit,
       chineseBasics,guidedGrammar,practiceCleanup,guidedLayout,practiceModeDrafts,offlineIndicators,
       storageUnavailable,pinyinKeyboard,practiceAmounts,mixedUnits,frenchErrorLocation].map(run));
     for(const result of results) if(result.status==='rejected'){console.error(result.reason);process.exitCode=1;}

@@ -177,7 +177,7 @@ export function createGrammarPractice({
     const keyboardLabels = {space:t('Пробел','Bo‘sh joy'),delete:t('Стереть','O‘chirish')};
     const keyPanel = keyboard && task.kind==='input' && !final ? '<details class="grammar-keyboard" data-grammar-disclosure="keyboard"'+
       (keyboardOpen?' open':'')+'><summary>'+tx(...keyboardLabel)+'</summary>'
-      + '<div class="grammar-keys" dir="rtl">'+keyboard.map(key=>action(key,'key',{value:key,attrs:' lang="ar"'})).join('')+'</div>'
+      + '<div class="grammar-keys" dir="'+dir+'">'+keyboard.map(key=>action(key,'key',{value:key,attrs:' lang="'+lang+'"'})).join('')+'</div>'
       + '<div class="wrap">'+action(keyboardLabels.space,'key',{value:'space'})+action(keyboardLabels.delete,'key',{value:'delete'})+'</div></details>':'';
     const options = task.kind==='choice' ? '<div class="options grammar-options" role="group" aria-label="'+escape(titleText)+'">'
       + mixOptions(task).map((choice,idx)=>{

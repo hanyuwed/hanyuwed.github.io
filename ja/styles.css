@@ -1,0 +1,26 @@
+#reading-guide {
+  margin-block: 16px;
+}
+#reading-guide summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.kana-row {
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-block: 4px;
+}
+.kana-row button {
+  min-inline-size: 48px;
+  padding-inline: 4px;
+}
+#kana-answers {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#kana-prompt {
+  margin-block: 10px;
+}
+.grammar .ja-term {
+  overflow-wrap: anywhere;
+}

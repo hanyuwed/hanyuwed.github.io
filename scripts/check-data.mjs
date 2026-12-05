@@ -14,6 +14,13 @@ import {KO_AUDIO as koAudio} from '../ko/audio-index.js';
 import {grammarTasks as koTasks, grammarTopics as koTopics} from '../ko/grammar-bank.js';
 import {checkGrammarAnswer as checkKoreanGrammar} from '../ko/grammar.js';
 
+import {entries as japanese, units as jaUnits} from '../ja/data.js';
+import {JA_AUDIO as jaAudio} from '../ja/audio-index.js';
+import {kanaAudio} from '../ja/kana.js';
+import {grammarTasks as jaTasks, grammarTopics as jaTopics} from '../ja/grammar-bank.js';
+import {checkGrammarAnswer as checkJapaneseGrammar, findGrammarTopics as findJapaneseGrammar} from '../ja/grammar.js';
+import {spellingTask as japaneseTask, evaluate as evaluateJapanese} from '../ja/answers.js';
+
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const readData = (path, variable) => vm.runInNewContext(`${read(path)}\n${variable}`, {}, {filename:path});
 const french = readData('fr/course-data.js', 'COURSE').entries;
@@ -54,6 +61,33 @@ translations('Chinese', chinese, 'hanzi');
 translations('French', french.map(entry => ({...entry,
   ru:entry.meanings.map(item => item.ru), uz:entry.meanings.map(item => item.uz)})), 'fr');
 translations('Korean', korean, 'hangul');
+translations('Japanese', japanese, 'forms');
+const japaneseUnitIds = Array.from({length:10},(_,i)=>i+1);
+assert.equal(jaUnits.length,10);
+assert.deepEqual([...new Set(japanese.map(word=>word.unit))],japaneseUnitIds);
+assert.deepEqual([...new Set(jaTopics.map(topic=>topic.unit))],japaneseUnitIds);
+assert.equal(new Set(japanese.map(entry=>entry.unit + '/' + entry.forms[0])).size,japanese.length);
+for (const word of japanese) {
+  assert(jaAudio[word.spoken] && populated(word.reading),word.id);
+  for (const [locale,mode] of [['ru','translation'],['uz','translation'],['ru','meaning'],['uz','dictation']]) {
+    const task = japaneseTask(word,locale,mode);
+    assert(task.accepted.every(answer=>evaluateJapanese(task,answer)==='correct'),word.id);
+  }
+}
+assert(kanaAudio.every(symbol=>jaAudio[symbol]));
+assert(findJapaneseGrammar('урок 10').every(topic=>topic.unit===10));
+assert.equal(findJapaneseGrammar('dars 11').length,0);
+for (const topic of jaTopics) {
+  assert(populated(topic.title) && populated(topic.rule),topic.id);
+  assert(topic.tasks.some(task=>task.kind==='choice') && topic.tasks.some(task=>task.kind==='input'),topic.id);
+  for (const task of topic.tasks) {
+    assert(jaTasks.get(task.id)===task && task.unit===topic.unit && task.topic===topic.id,task.id);
+    assert(task.prompt.split('___').length===2 && populated(task.cue) && populated(task.why),task.id);
+    assert(populated(task.answers) && task.answers.every(answer=>checkJapaneseGrammar(task,answer)),task.id);
+    if (task.kind==='choice') assert.equal(task.options.filter(answer=>checkJapaneseGrammar(task,answer)).length,1,task.id);
+  }
+}
+console.log('Japanese grammar: '+jaTopics.length+' topics, '+jaTasks.size+' checked exercises');
 translations('Arabic', arabic, 'ar');
 translations('Italian', italian, 'it');
 translations('Spanish', spanish, 'es');
@@ -144,6 +178,7 @@ assert(french.every(entry => frAudio[entry.fr.split(' / ')[0].replace('(e)', '')
 verifyAudio('',chinese.map(word => `audio/${word.id}.mp3`));
 verifyAudio('fr',Object.values(frAudio));
 verifyAudio('ko',Object.values(koAudio));
+verifyAudio('ja',Object.values(jaAudio));
 verifyAudio('ar',Object.values(arAudio));
 verifyAudio('it',Object.values(itAudio).map(id => `audio/${id}.mp3`));
 verifyAudio('es',Object.values(esAudio).map(id => `audio/${id}.mp3`));
