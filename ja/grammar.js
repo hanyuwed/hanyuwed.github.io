@@ -1,26 +1,26 @@
 import { balancedGrammarQueue, createGrammarPractice, grammarQueue } from '../grammar-practice.js';
 import { units } from './data.js';
 import { kanaAudio } from './kana.js';
-import { forSearch, normalizeGrammar } from './answers.js';
+import { forSearch, grammarReading, normalizeGrammar } from './answers.js';
 import { grammarTopics, grammarTopicById, grammarTasks } from './grammar-bank.js';
 
 const escape = text => String(text).replace(/[&<>"']/gu, char =>
   ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[char]);
 
 export function findGrammarTopics(query, unit = 0) {
-  const text = forSearch(query.replace(/[№#]/gu, '').normalize('NFKC'));
+  const text = forSearch(query.replace(/[№#・]/gu, '').normalize('NFKC'));
   const exactUnit = text.match(/^(?:(?:юнит|урок|unit|yunit|dars|bob|第))?0*(\d+)(?:юнит|урок|unit|yunit|dars|bob|課)?$/u);
   return grammarTopics.filter(topic => {
     if (unit && topic.unit !== unit) return false;
     if (exactUnit) return topic.unit === Number(exactUnit[1]);
     const labels = [...units[topic.unit - 1].slice(1), ...topic.title, topic.term];
-    return !text || labels.some(label => forSearch(label).includes(text));
+    return !text || labels.some(label => forSearch(label.replaceAll('・','')).includes(text));
   });
 }
 
 export function checkGrammarAnswer(task, answer) {
   const value = normalizeGrammar(answer);
-  return Boolean(value) && task.answers.some(expected => normalizeGrammar(expected) === value);
+  return Boolean(value) && task.answers.some(expected => normalizeGrammar(expected) === value || (task.kind === 'input' && grammarReading(expected) === value));
 }
 
 export function createGrammar(options) {

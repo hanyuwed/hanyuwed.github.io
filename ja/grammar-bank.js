@@ -8,16 +8,16 @@ export const grammarTasks = new Map();
 
 const fill = ['Восстанови пропуск.', 'Bo‘sh joyni to‘ldir.'];
 
-function topic(unit, id, term, title, rule, rows) {
-  const exercises = [...rows, ...(additionalRows.get(id) || [])];
-  const tasks = exercises.map(([prompt, correct, cueRu, cueUz, distractors = [], tokens], index) => {
+function topic(unit, id, term, title, rule, rows, newRows = []) {
+  const exercises = [...rows, ...(additionalRows.get(id) || []), ...newRows];
+  const tasks = exercises.map(([prompt, correct, cueRu, cueUz, distractors = [], tokens, explanation], index) => {
     const answers = Array.isArray(correct) ? correct : [correct];
     const task = {
       id: `${id}-${index + 1}`, topic: id, unit,
       kind: distractors.length ? 'choice' : 'input',
       prompt, cue: cueRu ? [cueRu, cueUz] : fill, answers,
       options: distractors.length ? [answers[0], ...distractors] : [],
-      why: rule, tokens
+      why: explanation ?? rule, tokens
     };
     grammarTasks.set(task.id, task);
     return task;
@@ -126,7 +126,7 @@ topic(6,'object-and-action','を・で・何',['Дополнение и мест
 topic(6,'invitations','ませんか・ましょう',['Приглашение и совместное действие','Taklif va birgalikdagi harakat'],
   ['Форма на ませんか предлагает собеседнику сделать что-то вместе. ましょう выражает «давай» и может быть ответом на приглашение. В коротком ответе вопросительное か может выражать удивление или уточнение.',
     'ませんか suhbatdoshga birga biror ish qilishni taklif etadi. ましょう «keling» ma’nosini bildiradi va taklifga javob bo‘lishi mumkin. Qisqa javobdagi か ajablanish yoki aniqlashtirishni bildirishi mumkin.'],[
-  ['一緒にお茶を飲み___。','ませんか','Не выпьешь со мной чаю?','Birga choy ichmaymizmi?',['ましたか','ましょうか']],
+  ['一緒にお茶を飲み___。','ませんか','Не выпьешь со мной чаю?','Birga choy ichmaymizmi?',['ましたか','ません']],
   ['ええ、飲み___。','ましょう','Да, давай выпьем.','Ha, ichaylik.']
 ]);
 
@@ -149,13 +149,20 @@ topic(7,'already','もう・まだ',['Уже и ещё нет','Allaqachon va ha
     'もう ました bilan ish allaqachon bitganini bildiradi. いいえ、まだです qisqa javobi «yo‘q, hali» degani. Suhbatda kontekstdan tushunarli yuklama ba’zan tushiriladi.'],[
   ['___宿題をしました。','もう','Я уже сделал домашнее задание.','Uy vazifasini allaqachon bajardim.',['まだ','いつ']],
   ['いいえ、___です。','まだ','Нет, пока ещё нет.','Yo‘q, hali yo‘q.']
+],[
+  ['もう手紙を送りましたか。— ___。','手紙送りました','Повтори ответ без частицы を, как в разговоре.','Suhbatdagidek, を yuklamasini tushirib javob ber.',
+    ['手紙に送りました','手紙で送りました'],undefined,
+    ['Дополнение 手紙 понятно из вопроса, поэтому を можно опустить.','手紙 to‘ldiruvchisi savoldan tushunarli, shuning uchun を tushirilishi mumkin.']],
+  ['もう紙を切りましたか。— ___。','紙切りました','Повтори ответ без частицы を, как в разговоре.','Suhbatdagidek, を yuklamasini tushirib javob ber.',
+    ['紙に切りました','紙で切りました'],undefined,
+    ['を опущена после 紙. В нейтральной письменной фразе частицу обычно сохраняют.','紙 dan keyingi を tushirilgan. Neytral yozma gapda yuklama odatda saqlanadi.']]
 ]);
 
 topic(8,'adjective-predicate','な・い・です',['Прилагательное в сказуемом','Kesim vazifasidagi sifat'],
   ['Перед です у な-прилагательного нет な. い-прилагательное сохраняет い. В отрицании 静か становится 静かじゃありません, а 大きい — 大きくないです.',
     'です oldidan な turidagi sifatda な kelmaydi. い turidagi sifat い ni saqlaydi. Inkor shaklida 静かじゃありません va 大きくないです ishlatiladi.'],[
   ['この町は静か___。','です','Этот город тихий.','Bu shahar tinch.',['なです','くないです']],
-  ['この部屋は大き___。','くないです','Эта комната небольшая.','Bu xona katta emas.'],
+  ['この部屋は大き___。',['くないです','くありません'],'Эта комната небольшая.','Bu xona katta emas.'],
   ['ここは便利___。',['じゃありません','ではありません'],'Здесь неудобно.','Bu yer qulay emas.']
 ]);
 topic(8,'adjective-modifier','な・い・どう・どんな',['Определение и вопросы о свойствах','Aniqlovchi va xususiyat haqida savollar'],

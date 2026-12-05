@@ -12,7 +12,35 @@ export const kanaRows = [
 ];
 const symbols = kanaRows.flatMap(([letters, readings]) =>
   [...letters].map((letter, index) => ({letter, reading: readings.split(' ')[index]})));
+const roman = new Map(symbols.map(({letter,reading})=>[letter,reading]));
+for (const [letters, sounds] of [
+  ['がぎぐげご','ga gi gu ge go'], ['ざじずぜぞ','za ji zu ze zo'], ['だぢづでど','da ji zu de do'],
+  ['ばびぶべぼ','ba bi bu be bo'], ['ぱぴぷぺぽ','pa pi pu pe po'], ['ゔ','vu']
+]) [...letters].forEach((letter,index)=>roman.set(letter,sounds.split(' ')[index]));
+export function romaji(reading) {
+  return reading.replace(/[ぁ-ゖー]+/gu, run => {
+    let output = '';
+    for (let i=0; i<run.length; i++) {
+      const letter=run[i], next=run[i+1];
+      if (letter==='っ') { output += (roman.get(next)||'').replace(/^ch/u,'t').charAt(0); continue; }
+      if (letter==='ー') { output += output.match(/[aeiou]$/u)?.[0] || ''; continue; }
+      const syllable=roman.get(letter)||letter;
+      if (['ゃ','ゅ','ょ'].includes(next)) {
+        output += syllable.replace(/i$/u,'') +
+          (/^(shi|chi|ji)$/u.test(syllable)?'':'y') + ({ゃ:'a',ゅ:'u',ょ:'o'})[next];
+        i++;
+      } else if ('ぁぃぅぇぉ'.includes(next || ' ') && next) {
+        output += syllable.replace(/[aeiou]$/u,'') + 'aiueo'['ぁぃぅぇぉ'.indexOf(next)];
+        i++;
+      } else output += syllable;
+    }
+    return output;
+  });
+}
 const katakana = letter => String.fromCodePoint(letter.codePointAt(0) + 0x60);
+const extraKana = [...'がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽ',
+  ...'きゃ きゅ きょ しゃ しゅ しょ ちゃ ちゅ ちょ にゃ にゅ にょ ひゃ ひゅ ひょ みゃ みゅ みょ りゃ りゅ りょ ぎゃ ぎゅ ぎょ じゃ じゅ じょ びゃ びゅ びょ ぴゃ ぴゅ ぴょ'.split(' ')]
+  .map(letter=>({letter,reading:romaji(letter)}));
 const storage = 'hanyuwed:ja:minna1:kana:v1';
 export const kanaAudio = symbols.map(({letter}) => letter);
 
@@ -32,6 +60,10 @@ export function initKana() {
     }
     grid.append(row);
   }
+  const extension = document.createElement('p');
+  extension.className = 'meta';
+  extension.textContent = extraKana.map(({letter,reading})=>letter+' / '+[...letter].map(katakana).join('')+' '+reading).join(' · ');
+  grid.append(extension);
 
   const script = document.getElementById('kana-script');
   const prompt = document.getElementById('kana-prompt');
@@ -45,12 +77,17 @@ export function initKana() {
     return list[Math.floor(Math.random() * list.length)];
   }
   function question() {
+    const pool = [...symbols,...extraKana];
     const previous = choice;
-    choice = sample(symbols.filter(symbol => symbol !== previous));
+    choice = sample(pool.filter(symbol => symbol !== previous));
     const options = [choice];
-    while (options.length < 4) options.push(sample(symbols.filter(symbol => !options.includes(symbol))));
-    const ordered = symbols.filter(symbol => options.includes(symbol));
-    prompt.textContent = script.value === 'katakana' ? katakana(choice.letter) : choice.letter;
+    while (options.length < 4) options.push(sample(pool.filter(symbol => !options.includes(symbol))));
+    const ordered = [...options];
+    for (let i=ordered.length-1;i>0;i--) {
+      const j=Math.floor(Math.random()*(i+1));
+      [ordered[i],ordered[j]]=[ordered[j],ordered[i]];
+    }
+    prompt.textContent = script.value === 'katakana' ? [...choice.letter].map(katakana).join('') : choice.letter;
     picked = false;
     next.hidden = true;
     status.textContent = '';

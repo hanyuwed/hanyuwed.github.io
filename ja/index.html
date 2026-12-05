@@ -69,8 +69,27 @@
         <p id="kana-status" class="meta" role="status"></p>
         <button type="button" id="kana-next" class="btn" data-uz="Keyingi" hidden>Дальше</button>
       </details>
+      <details id="lesson-materials">
+        <summary data-uz="Dars materiallari">Материалы уроков</summary>
+        <div id="lesson-models"></div>
+      </details>
+      <details id="reading-practice">
+        <summary data-uz="So‘zlarni o‘qish">Чтение слов</summary>
+        <p id="reading-word" class="hangul" lang="ja"></p>
+        <label for="reading-answer" data-uz="Kana yoki romajida yozing">Введи чтение каной или ромадзи</label>
+        <input id="reading-answer" autocomplete="off" spellcheck="false">
+        <div class="bar">
+          <button type="button" id="check-reading" class="btn" data-uz="Tekshirish">Проверить</button>
+          <button type="button" id="next-reading" class="btn" data-uz="Keyingi">Дальше</button>
+        </div>
+        <p id="reading-feedback" role="status" class="meta"></p>
+        <button type="button" id="retry-reading" class="btn" data-uz="Xatolarni takrorlash" hidden>Повторить ошибки</button>
+      </details>
       <div class="selection">
         <p id="selection-count" class="meta" role="status"></p>
+        <label><span data-uz="Kartochka turi">Тип карточек</span>
+          <select id="deck-kind"><option value="" data-uz="Hammasi">Все</option><option value="word" data-uz="So‘zlar">Слова</option><option value="expression" data-uz="Iboralar">Выражения</option></select>
+        </label>
         <button type="button" id="start" class="primary" data-uz="Kartochkalarni boshlash">Начать карточки</button>
       </div>
     </section>
@@ -90,6 +109,7 @@
           <span id="card-word" class="hangul"></span>
           <span id="card-reading" class="reading"></span>
           <span id="card-translation" class="meaning"></span>
+          <span id="card-example" class="meta" lang="ja" hidden></span>
           <small id="flip-hint" class="meta"></small>
         </button>
         <div class="row below">
@@ -172,8 +192,13 @@
     </section>
     <section id="grammar" aria-labelledby="heading" hidden></section>
     <section id="dictionary" hidden>
+      <div class="bar" id="dictionary-filters">
+        <label><span data-uz="Dars">Урок</span> <select id="dictionary-unit"><option value="" data-uz="Barcha darslar">Все уроки</option></select></label>
+        <label><span data-uz="Material">Материал</span> <select id="dictionary-kind"><option value="" data-uz="Hammasi">Всё</option><option value="word" data-uz="So‘zlar">Слова</option><option value="expression" data-uz="Iboralar">Выражения</option></select></label>
+        <label><input type="checkbox" id="dictionary-hard"> <span data-uz="Faqat qiyinlari">Только трудные</span></label>
+      </div>
       <label for="search" data-uz="So‘z qidirish">Поиск слов</label>
-      <input id="search" type="search" autocomplete="off" placeholder="Японское слово, чтение или перевод" data-uz-placeholder="Yaponcha so‘z, o‘qilishi yoki tarjima">
+      <input id="search" type="search" autocomplete="off" placeholder="Слово, кана, ромадзи или перевод" data-uz-placeholder="So‘z, kana, romaji yoki tarjima">
       <p id="search-count" class="meta" role="status"></p>
       <div id="word-list"></div>
     </section>

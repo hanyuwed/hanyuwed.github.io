@@ -1,3 +1,5 @@
+import { romaji } from './kana.js';
+
 // Vocabulary aligned to units 1–10 of Minna no Nihongo Shokyu I (2nd ed.).
 export const units = [
   ['私','Знакомство и профессии','Tanishuv va kasblar'],
@@ -283,9 +285,9 @@ CD|しーでぃー|компакт-диск|kompakt disk
 `食べます|たべます|есть|yemoq
 飲みます|のみます|пить|ichmoq
 読みます|よみます|читать|o‘qimoq
-書きます|かきます|писать|yozmoq
-聞きます|ききます|слушать|tinglamoq
-見ます|みます|смотреть|ko‘rmoq / tomosha qilmoq
+書きます|かきます|писать / рисовать|yozmoq / rasm chizmoq
+聞きます|ききます|слушать / слышать|tinglamoq / eshitmoq
+見ます|みます|смотреть / видеть|ko‘rmoq / tomosha qilmoq
 買います|かいます|покупать|sotib olmoq
 撮ります|とります|фотографировать|suratga olmoq
 会います|あいます|встречаться|uchrashmoq
@@ -506,7 +508,7 @@ CD|しーでぃー|компакт-диск|kompakt disk
 女の人|おんなのひと|женщина|ayol
 子供|こども|ребёнок|bola
 犬|いぬ|собака|it
-猫|ねこ|кошка|mushuk
+猫|ねこ|кот / кошка|mushuk
 木|き|дерево|daraxt
 箱|はこ|коробка|quti
 冷蔵庫|れいぞうこ|холодильник|muzlatkich
@@ -552,11 +554,34 @@ ATM|えーてぃーえむ|банкомат|bankomat
 アジアストア|あじあすとあ|Asia Store, название магазина|Asia Store do‘koni`
 ];
 
+const expressions = new Set([
+  '初めまして','おいくつ','から来ました','どうぞよろしくお願いします','失礼ですが','お名前は','こちらは～さんです',
+  'どうもありがとうございます','そうですか','違います','これからお世話になります','こちらこそよろしくお願いします',
+  'すみません','いらっしゃいませ','見せてください','ください','大変ですね','そうですね','どうもありがとうございました',
+  'どういたしまして','いいですね','分かりました','何ですか','じゃ、また明日','電話をかけます','すてきですね','いらっしゃい',
+  'どうぞお上がりください','失礼します','いかがですか','いただきます','ごちそうさまでした','お元気ですか',
+  'もう一杯いかがですか','けっこうです','もう～ですね','そろそろ失礼します','またいらっしゃってください',
+  '貸してください','いいですよ','残念ですが','一緒にいかがですか','ちょっと…','だめですか','また今度お願いします',
+  '～や～など','どうもすみません'
+]);
+
+const examples = {
+  学生: '私は学生です。', 辞書: 'これは日本語の辞書です。', 靴: '靴の売り場はどちらですか。',
+  図書館: '図書館は午前九時からです。', 地下鉄: '地下鉄で学校へ行きます。',
+  お茶: '一緒にお茶を飲みませんか。', 年賀状: 'もう年賀状を書きましたか。',
+  静か: 'この町は静かです。', 音楽: 'どんな音楽が好きですか。', 電池: '電池は箱の中にあります。'
+};
+
 const spellingAliases = {
+  'どうぞよろしくお願いします': ['よろしくお願いします'],
+  'どうもありがとうございます': ['ありがとうございます'],
+  '階': ['がい'],
+  '分': ['ぷん'],
+  '～や～など': ['や'],
   '二十日': ['20日'],
   'お土産': ['土産'],
   'お国': ['国'],
-  'お酒': ['酒'],
+  'お酒': ['酒','さけ'],
   '電話をかけます': ['かけます'],
   'お花見': ['花見'],
   'じゃ、また明日': ['じゃ、また'],
@@ -572,5 +597,5 @@ export const entries = vocabulary.flatMap((list, index) => list.split('\n').map(
   const [word, reading, ru, uz] = row.split('|');
   const unit = index + 1;
   return {id: `ja-${unit}-${offset + 1}`, unit, forms: [word, ...(spellingAliases[word] || [])],
-    reading, spoken: word.includes('～') || /[0-9]/u.test(word) || readingAudio.has(word) ? reading : word, ru, uz};
+    reading, expression: expressions.has(word), example: examples[word], romanized: romaji(reading), spoken: word.includes('～') || /[0-9]/u.test(word) || readingAudio.has(word) ? reading : word, ru, uz};
 }));

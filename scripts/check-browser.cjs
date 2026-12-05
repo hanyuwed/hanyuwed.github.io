@@ -59,7 +59,7 @@ async function japanese(context,base) {
   await reading.locator('summary').click();
   assert.equal(await reading.locator('#kana-chart button').count(),46);
   await reading.locator('#kana-script').selectOption('katakana');
-  assert.match(await reading.locator('#kana-prompt').textContent(),/^\p{Script=Katakana}$/u);
+  assert.match(await reading.locator('#kana-prompt').textContent(),/^\p{Script=Katakana}{1,2}$/u);
   await reading.locator('#kana-answers button').first().click();
   assert.match(await reading.locator('#kana-status').textContent(),/\d+ \/ 1$/u);
   await reading.locator('#kana-next').click();

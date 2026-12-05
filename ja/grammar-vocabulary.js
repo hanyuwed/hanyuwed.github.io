@@ -8,7 +8,7 @@ const grammarForms = [
   'へ で よ',
   'を ましょう なん なに',
   '',
-  'な くない',
+  'な くない くありません',
   '',
   'や など'
 ];
@@ -16,7 +16,7 @@ const grammarForms = [
 const particlesAndEndings = grammarForms.map(forms => forms.split(' ').filter(Boolean));
 const number = /^[〇零一二三四五六七八九十百千万\d]+$/u;
 const normalize = text => String(text).normalize('NFKC')
-  .replace(/[\s、。！？!?「」『』…＿_~〜・.]/gu, '');
+  .replace(/[\s、。！？!?「」『』…＿_~〜・.—]/gu, '');
 const inflect = entry => {
   const output = [];
   for (const form of [...entry.forms,entry.reading]) {

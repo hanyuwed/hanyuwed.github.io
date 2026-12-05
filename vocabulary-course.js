@@ -121,6 +121,7 @@ export function startVocabularyCourse({
     for (const [element, attribute, ru] of attributes) element.setAttribute(attribute, t(ru, element.getAttribute(`data-uz-${attribute}`)));
     for (const button of $('languages').querySelectorAll('button')) pressed(button, language === button.dataset.language);
   }
+  let offlineSelection;
   function updateSelection(ids, focusId) {
     selected = new Set(ids);
     localize();
@@ -130,6 +131,7 @@ export function startVocabularyCourse({
     persistCards();
     loadPracticeSetup();
     navigate('units', false);
+    offlineSelection?.setPaths(chosen().map(word=>audioIndex[word.spoken]).filter(Boolean));
     if (focusId) $(`unit-${focusId}`).focus({preventScroll:true});
   }
   function renderUnits() {
@@ -200,7 +202,8 @@ export function startVocabularyCourse({
     return Number.isInteger(index) && index >= 0 && index <= length;
   }
   function newCards() {
-    const list = chosen().filter(word => cardMode === 'all' || marks.get(word.id) === 'hard');
+    const list = chosen().filter(word => (cardMode === 'all' || marks.get(word.id) === 'hard') &&
+      (!deckKind?.value || isExpression(word)===(deckKind.value==='expression')));
     cards = {queue:randomOrder(list), index:0, revealed:false};
     persistCards();
   }
@@ -234,10 +237,14 @@ export function startVocabularyCourse({
     $('card-word').lang = targetLanguage;
     text('card-reading', word.reading);
     text('card-translation', word[language]);
+    if ($('card-example')) {
+      text('card-example', word.example || '');
+      show('card-example', cards.revealed && Boolean(word.example));
+    }
     $('flash').setAttribute('aria-expanded', String(cards.revealed));
     text('flip-hint', cards.revealed ? t('Скрыть ответ', 'Javobni yashirish') : t('Открыть ответ', 'Javobni ochish'));
     show('grades', cards.revealed);
-    show('card-audio', wordVisible);
+    show('card-audio', wordVisible && (targetLanguage!=='ja' || !word.forms[0].includes('～')));
     if (alternateAudio) show('other-audio', wordVisible && word.forms[0] === alternateAudio[0]);
     show('toggle-reading', !cardReverse);
     text('toggle-reading', showReading ? t('Скрыть чтение', 'O‘qilishini yashirish') : t('Показать чтение', 'O‘qilishini ko‘rsatish'));
@@ -293,7 +300,8 @@ export function startVocabularyCourse({
     const words = chosen();
     const type = mode === 'meaning' ? practiceDirection === 'translation' ? 'translation' :
       $('practice-strict').checked ? 'spelling' : 'meaning' : mode;
-    return words.map(word => spellingTask(word, locale, type));
+    return words.filter(word=>targetLanguage!=='ja' || type!=='dictation' || !word.forms[0].includes('～'))
+      .map(word => spellingTask(word, locale, type));
   }
   function taskKey(task) {
     return `${task.word.id}:${task.type}`;
@@ -368,7 +376,16 @@ export function startVocabularyCourse({
   }
   function newPractice(queue, locale = language) {
     if (!queue) {
-      queue = randomOrder(practiceTasks());
+      const tasks = practiceTasks();
+      if (targetLanguage === 'ja') {
+        const groups = randomOrder(Object.values(Object.groupBy(tasks, task=>task.word.unit)).map(randomOrder));
+        queue = [];
+        for (let index=0; groups.some(group=>index<group.length); index++) {
+          for (const group of groups) if (group[index]) queue.push(group[index]);
+        }
+      } else {
+        queue = randomOrder(tasks);
+      }
       queue = queue.slice(0,HanyuCourse.practiceCount($('practice-limit').value,queue.length));
     }
     practice = {queue,locale,index:0,report:[],result:'',hadMistake:false,completed:false,heard:false};
@@ -484,10 +501,36 @@ export function startVocabularyCourse({
     renderPractice();
   }
 
+  const dictionaryUnit = $('dictionary-unit');
+  const dictionaryKind = $('dictionary-kind');
+  const dictionaryHard = $('dictionary-hard');
+  const isExpression = word=>word.expression === true;
+  const deckKind = $('deck-kind');
+  if (deckKind) deckKind.value = json(prefix+'deck-kind:v1') || '';
+  if (deckKind) deckKind.onchange = () => {
+    save(prefix+'deck-kind:v1',JSON.stringify(deckKind.value));
+    cards = null;
+    persistCards();
+    renderUnits();
+  };
+  if (dictionaryUnit) {
+    for (const id of allUnitIds) {
+      const option = node('option','',''+id);
+      option.value = id;
+      dictionaryUnit.append(option);
+    }
+    for (const control of [dictionaryUnit,dictionaryKind,dictionaryHard]) control.onchange = renderDictionary;
+  }
+
   function renderDictionary() {
-    const list = HanyuCourse.rankedDictionary(chosen(), $('search').value,
-      word => [word.hangul ?? word.forms[0],word.reading,word.ru,word.uz,...word.forms], forSearch);
-    text('search-count', t(`Найдено ${list.length} из ${chosen().length}`, `${chosen().length} tadan ${list.length} ta topildi`));
+    const pool = !dictionaryUnit ? chosen() : entries.filter(word=>
+      (!dictionaryUnit.value || word.unit===Number(dictionaryUnit.value)) &&
+      (!dictionaryKind.value || isExpression(word)===(dictionaryKind.value==='expression')) &&
+      (!dictionaryHard.checked || marks.get(word.id)==='hard'));
+
+    const list = HanyuCourse.rankedDictionary(pool, $('search').value,
+      word => [word.hangul ?? word.forms[0],word.reading,word.ru,word.uz,...word.forms,...(word.romanized ? [word.romanized] : [])], forSearch);
+    text('search-count', t(`Найдено ${list.length} из ${pool.length}`, `${pool.length} tadan ${list.length} ta topildi`));
     const fragment = document.createDocumentFragment();
     for (const word of list) {
       const row = node('div', 'word', '');
@@ -502,7 +545,24 @@ export function startVocabularyCourse({
       audio.setAttribute('aria-label', t(`Прослушать ${word.hangul ?? word.forms[0]}`, `${word.hangul ?? word.forms[0]} talaffuzini tinglash`));
       audio.onclick = () => speak(word.spoken,audio);
       const soundGroup = node('div', '', '');
-      soundGroup.append(audio);
+      if (targetLanguage!=='ja' || !word.forms[0].includes('～')) soundGroup.append(audio);
+      if (dictionaryUnit) {
+        parts.append(node('div','meta',t(`Урок ${word.unit}`,`${word.unit}-dars`)));
+        const flag=node('button','btn',t('Трудное','Qiyin'));
+        flag.type='button';
+        flag.setAttribute('aria-pressed',String(mark==='hard'));
+        flag.onclick=()=>{
+          if (marks.get(word.id)==='hard') {
+            marks.delete(word.id);
+            save(markKey(word.id),null);
+          } else {
+            marks.set(word.id,'hard');
+            save(markKey(word.id),'hard');
+          }
+          renderDictionary();
+        };
+        soundGroup.append(flag);
+      }
       if (word.forms[0] === alternateAudio?.[0]) {
         audio.textContent = '♪ ' + alternateAudio[0];
         const other = node('button', 'btn', '♪ ' + alternateAudio[1]);
@@ -529,7 +589,7 @@ export function startVocabularyCourse({
     for (const button of navigation) {
       const isCurrent = button.dataset.view === view;
       show(button.dataset.view, isCurrent);
-      button.disabled = !['units','grammar'].includes(button.dataset.view) && !selected.size;
+      button.disabled = !['units','grammar',...(dictionaryUnit?['dictionary']:[])].includes(button.dataset.view) && !selected.size;
       if (isCurrent) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     }
@@ -744,7 +804,11 @@ export function startVocabularyCourse({
     const paths=[...new Set([...groups.flatMap(group=>group.paths),
       ...[alternateAudio?.[1],...extraReadings].map(value=>audioIndex[value])])].filter(Boolean);
     const base=new URL('../',location.href);
-    HanyuCourse.initOfflineAudio($('offline-audio'),paths,base);
+    if (targetLanguage==='ja') {
+      offlineSelection = HanyuCourse.initOfflineAudio($('offline-audio'),chosen().map(word=>audioIndex[word.spoken]).filter(Boolean),base);
+    } else {
+      HanyuCourse.initOfflineAudio($('offline-audio'),paths,base);
+    }
     HanyuCourse.initOfflineStatus({base,paths,groups});
   }
 }

@@ -24,3 +24,6 @@
 .grammar .ja-term {
   overflow-wrap: anywhere;
 }
+
+#dictionary-filters input[type=checkbox] { width: auto; min-height: auto; }
+#dictionary-filters select { max-width: 100%; }

@@ -83,6 +83,13 @@ for (const word of japanese) {
     assert(task.accepted.every(answer=>evaluateJapanese(task,answer)==='correct'),word.id);
   }
 }
+const milk = japanese.find(word=>word.forms[0]==='牛乳');
+assert.equal(evaluateJapanese(japaneseTask(milk,'ru','meaning'),'ミルク'),'correct');
+const cat = japanese.find(word=>word.forms[0]==='猫');
+assert.equal(cat.romanized,'neko');
+assert.equal(evaluateJapanese(japaneseTask(cat,'ru','translation'),'кот'),'correct');
+const possession = jaTopics.find(topic=>topic.id==='possession').tasks.find(task=>task.kind==='input' && task.answers.includes('誰の'));
+assert(checkJapaneseGrammar(possession,'だれの'));
 assert(kanaAudio.every(symbol=>jaAudio[symbol]));
 assert(findJapaneseGrammar('урок 10').every(topic=>topic.unit===10));
 assert.equal(findJapaneseGrammar('dars 11').length,0);
