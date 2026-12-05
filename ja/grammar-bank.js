@@ -1,3 +1,5 @@
+import { additionalRows } from './grammar-exercises.js';
+
 // Grammar sequence from Minna no Nihongo Shokyu I (2nd ed.), units 1–10.
 // Explanations, practice sentences and feedback are written for LingUWED.
 export const grammarTopics = [];
@@ -7,14 +9,15 @@ export const grammarTasks = new Map();
 const fill = ['Восстанови пропуск.', 'Bo‘sh joyni to‘ldir.'];
 
 function topic(unit, id, term, title, rule, rows) {
-  const tasks = rows.map(([prompt, correct, cueRu, cueUz, distractors = []], index) => {
+  const exercises = [...rows, ...(additionalRows.get(id) || [])];
+  const tasks = exercises.map(([prompt, correct, cueRu, cueUz, distractors = [], tokens], index) => {
     const answers = Array.isArray(correct) ? correct : [correct];
     const task = {
       id: `${id}-${index + 1}`, topic: id, unit,
       kind: distractors.length ? 'choice' : 'input',
       prompt, cue: cueRu ? [cueRu, cueUz] : fill, answers,
       options: distractors.length ? [answers[0], ...distractors] : [],
-      why: rule
+      why: rule, tokens
     };
     grammarTasks.set(task.id, task);
     return task;
@@ -29,14 +32,14 @@ topic(1,'copula','は・です・か',['Именное предложение','
     'は gap mavzusini bildiradi va bu yerda わ deb o‘qiladi. です tasdiqni odobli qiladi. Inkor shakli じゃありません yoki rasmiyroq ではありません. Oxirgi か gapni so‘roqqa aylantiradi.'],[
   ['私は学生___。','です','Я студент.','Men talabaman.',['ですか','じゃありません']],
   ['私は研究者___。',['じゃありません','ではありません'],'Я не исследователь.','Men tadqiqotchi emasman.'],
-  ['田中さんは医者です___。','か','Танака — врач?','Tanaka shifokormi?',['も','の']]
+  ['あの方は医者です___。','か','Тот человек — врач?','Anavi kishi shifokormi?',['も','の']]
 ]);
 topic(1,'also-affiliation','も・の・さん',['Тоже, принадлежность и обращение','Ham, mansublik va murojaat'],
   ['も значит «тоже». В сочетании 大学の先生 частица の связывает преподавателя с университетом. さん добавляют к имени собеседника или другого человека.',
     'も «ham» degani. 大学の先生 birikmasida の o‘qituvchini universitet bilan bog‘laydi. さん suhbatdosh yoki boshqa odamning ismiga qo‘shiladi.'],[
   ['私___会社員です。','も','Я тоже работаю в компании.','Men ham kompaniya xodimiman.',['か','の']],
   ['私は大学___教師です。','の','Я преподаватель университета.','Men universitet o‘qituvchisiman.'],
-  ['佐藤___は学生です。','さん','Господин Сато — студент.','Janob Sato talaba.']
+  ['B___は学生です。','さん','Добавь вежливое обращение после имени B.','B ismidan keyin odobli murojaat qo‘sh.']
 ]);
 
 topic(2,'objects','これ・それ・あれ',['Указание на предмет','Buyumni ko‘rsatish'],
@@ -109,7 +112,7 @@ topic(5,'travel-questions','どこへも・いつ・よ・そうですね',['В�
     'どこへも inkor bilan «hech qayerga» degani. いつ «qachon» deb so‘raydi. よ aytilayotgan ma’lumotni ta’kidlaydi. そうですね rozilikni yoki o‘ylash uchun tanaffusni bildirishi mumkin.'],[
   ['昨日、どこへ___行きませんでした。','も','Вчера я никуда не ходил.','Kecha hech qayerga bormadim.'],
   ['___日本へ行きますか。','いつ','Когда вы поедете в Японию?','Yaponiyaga qachon borasiz?',['どこ','いくら']],
-  ['この電車は東京へ行きます___。','よ','Сообщи собеседнику, что поезд идёт в Токио.','Suhbatdoshga poyezd Tokyoga borishini ayting.']
+  ['この電車は新大阪へ行きます___。','よ','Сообщи собеседнику, что поезд идёт до Син-Осаки.','Suhbatdoshga poyezd Shin-Osakaga borishini ayt.']
 ]);
 
 topic(6,'object-and-action','を・で・何',['Дополнение и место действия','To‘ldiruvchi va harakat joyi'],
@@ -152,7 +155,7 @@ topic(8,'adjective-predicate','な・い・です',['Прилагательно�
   ['Перед です у な-прилагательного нет な. い-прилагательное сохраняет い. В отрицании 静か становится 静かじゃありません, а 大きい — 大きくないです.',
     'です oldidan な turidagi sifatda な kelmaydi. い turidagi sifat い ni saqlaydi. Inkor shaklida 静かじゃありません va 大きくないです ishlatiladi.'],[
   ['この町は静か___。','です','Этот город тихий.','Bu shahar tinch.',['なです','くないです']],
-  ['この箱は大き___。','くないです','Эта коробка небольшая.','Bu quti katta emas.'],
+  ['この部屋は大き___。','くないです','Эта комната небольшая.','Bu xona katta emas.'],
   ['ここは便利___。',['じゃありません','ではありません'],'Здесь неудобно.','Bu yer qulay emas.']
 ]);
 topic(8,'adjective-modifier','な・い・どう・どんな',['Определение и вопросы о свойствах','Aniqlovchi va xususiyat haqida savollar'],
@@ -188,7 +191,7 @@ topic(9,'extent','よく・だいたい・たくさん・少し・あまり・�
 topic(9,'reason','どうして・から',['Причина и следствие','Sabab va natija'],
   ['どうして спрашивает о причине. から после первой части предложения значит «поскольку» и вводит причину.',
     'どうして sababni so‘raydi. Birinchi gapdan keyin から «chunki» ma’nosida sababni ko‘rsatadi.'],[
-  ['___映画を見ませんか。','どうして','Почему не смотришь фильм?','Nega film ko‘rmaysan?',['どんな','いつ']],
+  ['___映画を見ませんでしたか。','どうして','Почему вы не посмотрели фильм?','Nega filmni ko‘rmadingiz?',['どんな','いつ']],
   ['時間がありません___、行きません。','から','Не пойду, потому что нет времени.','Vaqtim yo‘qligi uchun bormayman.']
 ]);
 
@@ -198,7 +201,7 @@ topic(10,'existence','あります・います・に・が・は',['Что ес�
   ['公園に猫が___。','います','В парке есть кошка.','Parkda mushuk bor.',['あります','いきます']],
   ['机の上に本が___。','あります','На столе есть книга.','Stol ustida kitob bor.'],
   ['その本___机の上にあります。','は','Эта книга лежит на столе.','O‘sha kitob stol ustida.'],
-  ['犬は箱のそば___います。','に','Собака находится у коробки.','It qutining yonida.',['で','を']]
+  ['犬は箱の隣___います。','に','Собака находится у коробки.','It qutining yonida.',['で','を']]
 ]);
 topic(10,'position','の・上・下・中・隣・間',['Положение относительно ориентира','Mo‘ljalga nisbatan joylashuv'],
   ['Ориентир соединяется со словом положения через の. Например, 箱の中 — внутри коробки. В сочетании AとBの間 названы оба ориентира.',

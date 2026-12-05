@@ -64,6 +64,13 @@ async function japanese(context,base) {
   assert.match(await reading.locator('#kana-status').textContent(),/\d+ \/ 1$/u);
   await reading.locator('#kana-next').click();
   await page.locator('#clear-units').click();
+  await page.locator('#unit-6').click();
+  await page.locator('[data-view=dictionary]').click();
+  await page.locator('#search').fill('こうちゃ');
+  assert.equal(await page.locator('#word-list .word').count(),1);
+  assert.match(await page.locator('#word-list').textContent(),/紅茶.*чёрный чай/u);
+  await page.locator('[data-view=units]').click();
+  await page.locator('#unit-6').click();
   await page.locator('#unit-10').click();
   await page.locator('#start').click();
   await page.locator('#flash').click();
@@ -99,6 +106,7 @@ async function japanese(context,base) {
   assert.equal(await page.locator('[data-grammar=topic]').count(),3);
   await page.locator('[data-grammar=topic][data-value=existence]').click();
   await page.locator('[data-grammar=start]').click();
+  assert.ok(Number(await page.locator('.grammar progress').getAttribute('max'))>=20);
   await page.locator('[data-grammar=option]').getByText('います',{exact:true}).click();
   assert.match(await page.locator('#grammar-feedback strong').textContent(),/Верно/u);
   await page.locator('[data-grammar=next]').click();

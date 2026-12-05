@@ -19,6 +19,7 @@ import {JA_AUDIO as jaAudio} from '../ja/audio-index.js';
 import {kanaAudio} from '../ja/kana.js';
 import {grammarTasks as jaTasks, grammarTopics as jaTopics} from '../ja/grammar-bank.js';
 import {checkGrammarAnswer as checkJapaneseGrammar, findGrammarTopics as findJapaneseGrammar} from '../ja/grammar.js';
+import {usesLearnedJapanese} from '../ja/grammar-vocabulary.js';
 import {spellingTask as japaneseTask, evaluate as evaluateJapanese} from '../ja/answers.js';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
@@ -64,6 +65,14 @@ translations('Korean', korean, 'hangul');
 translations('Japanese', japanese, 'forms');
 const japaneseUnitIds = Array.from({length:10},(_,i)=>i+1);
 assert.equal(jaUnits.length,10);
+assert.deepEqual(japaneseUnitIds.map(unit=>japanese.filter(word=>word.unit===unit).length),
+  [47,46,50,61,62,56,46,62,56,50]);
+for (const [word,unit] of [['学校',5],['新聞',2],['紅茶',6],['箱',10]]) {
+  assert.equal(usesLearnedJapanese(unit-1,word),false,word);
+  assert.equal(usesLearnedJapanese(unit,word),true,word);
+}
+assert.equal(usesLearnedJapanese(6,'紅茶を飲みませんか。'),true);
+assert.equal(usesLearnedJapanese(6,'紅茶を借ります。'),false);
 assert.deepEqual([...new Set(japanese.map(word=>word.unit))],japaneseUnitIds);
 assert.deepEqual([...new Set(jaTopics.map(topic=>topic.unit))],japaneseUnitIds);
 assert.equal(new Set(japanese.map(entry=>entry.unit + '/' + entry.forms[0])).size,japanese.length);
@@ -78,12 +87,17 @@ assert(kanaAudio.every(symbol=>jaAudio[symbol]));
 assert(findJapaneseGrammar('урок 10').every(topic=>topic.unit===10));
 assert.equal(findJapaneseGrammar('dars 11').length,0);
 for (const topic of jaTopics) {
-  assert(populated(topic.title) && populated(topic.rule),topic.id);
+  assert(topic.tasks.length >= 20 && populated(topic.title) && populated(topic.rule),topic.id);
+  assert.equal(new Set(topic.tasks.map(task=>JSON.stringify([task.prompt,task.cue]))).size,topic.tasks.length,topic.id);
   assert(topic.tasks.some(task=>task.kind==='choice') && topic.tasks.some(task=>task.kind==='input'),topic.id);
   for (const task of topic.tasks) {
     assert(jaTasks.get(task.id)===task && task.unit===topic.unit && task.topic===topic.id,task.id);
     assert(task.prompt.split('___').length===2 && populated(task.cue) && populated(task.why),task.id);
     assert(populated(task.answers) && task.answers.every(answer=>checkJapaneseGrammar(task,answer)),task.id);
+    if (task.tokens) assert.equal(task.tokens.join(''),task.prompt,task.id);
+    for (const japanese of [task.prompt,...(task.tokens || []),...task.answers,...task.options]) {
+      assert(usesLearnedJapanese(task.unit,japanese),`${task.id}: ${japanese} contains vocabulary after unit ${task.unit}`);
+    }
     if (task.kind==='choice') assert.equal(task.options.filter(answer=>checkJapaneseGrammar(task,answer)).length,1,task.id);
   }
 }
