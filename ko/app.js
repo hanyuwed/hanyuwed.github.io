@@ -4,9 +4,13 @@ import {KO_AUDIO} from './audio-index.js?v=2';
 import {createGrammar} from './grammar.js';
 
 import { cardExamples } from './card-examples.js';
-import { startVocabularyCourse } from '../vocabulary-course.js?v=2';
+import { cardExampleNote } from './card-example-note.js';
+import { startVocabularyCourse } from '../vocabulary-course.js?v=3';
 
-const entries = vocabulary.map(word => ({...word, example: cardExamples[word.id]}));
+const entries = vocabulary.map(word => {
+  const example = cardExamples[word.id];
+  return {...word, example, exampleNote: cardExampleNote(word.id, example)};
+});
 
 startVocabularyCourse({
   entries, units, evaluate, forSearch, spellingTask, audioIndex: KO_AUDIO, createGrammar,

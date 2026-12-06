@@ -35,6 +35,10 @@ async function korean(context,base) {
   await page.locator('#flash').click();
   assert.match(await page.locator('#card-example').textContent(),/\p{Script=Hangul}/u);
   assert.equal(await page.locator('#card-example').isVisible(),true);
+  assert.match(await page.locator('#card-example-note').textContent(), /\p{Script=Cyrillic}/u);
+  await page.locator('[data-language=uz]').click();
+  assert.match(await page.locator('#card-example-note').textContent(), /\p{Script=Latin}/u);
+  await page.locator('[data-language=ru]').click();
   await page.locator('#flash').click();
   assert.equal(await page.locator('#card-example').isVisible(),false);
   await page.goto(base+'ko/#practice');

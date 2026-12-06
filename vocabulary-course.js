@@ -323,7 +323,12 @@ export function startVocabularyCourse({
       $('card-word').after($('card-reading'));
     }
     if ($('card-example')) {
-      text('card-example', word.example || '');
+      if (word.exampleNote) {
+        text('card-example-note', word.exampleNote[language]);
+        text('card-example-text', word.example);
+      } else {
+        text('card-example', word.example || '');
+      }
       show('card-example', cards.revealed && Boolean(word.example));
     }
     $('flash').setAttribute('aria-expanded', String(cards.revealed));
