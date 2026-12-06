@@ -78,6 +78,9 @@ assert.deepEqual([...new Set(jaTopics.map(topic=>topic.unit))],japaneseUnitIds);
 assert.equal(new Set(japanese.map(entry=>entry.unit + '/' + entry.forms[0])).size,japanese.length);
 for (const word of japanese) {
   assert(jaAudio[word.spoken] && populated(word.reading) && populated(word.example),word.id);
+  const checkedExample = word.example.replace(/\d+(?=歳)/gu, '')
+    .replace('こちらはAさんです','こちらは～さんです');
+  assert(usesLearnedJapanese(word.unit,checkedExample), `${word.id}: example exceeds lesson ${word.unit}`);
   let offset = 0;
   for (const segment of word.forms[0].split('～').filter(Boolean)) {
     const index = word.example.indexOf(segment,offset);

@@ -21,6 +21,7 @@ const inflect = entry => {
   const output = [];
   for (const form of [...entry.forms,entry.reading]) {
     output.push(form);
+    if (entry.forms[0] === '歩いて') output.push('歩き', 'あるき');
     if (form.endsWith('ます')) output.push(form.slice(0,-2));
     if (entry.unit === 8 && form.endsWith('い') && form.length > 1) output.push(form.slice(0,-1));
   }

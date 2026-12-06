@@ -1,4 +1,4 @@
-import { cardExamples } from './card-examples.js';
+import { cardExamples } from './card-examples.js?v=2';
 import { romaji } from './kana.js';
 
 // Vocabulary aligned to units 1–10 of Minna no Nihongo Shokyu I (2nd ed.).
