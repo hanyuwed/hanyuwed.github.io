@@ -7,6 +7,14 @@ import {checkGrammarAnswer as checkChineseGrammar} from '../chinese-grammar.js';
 import {balancedGrammarQueue} from '../grammar-practice.js';
 import {cardExamples as arExamples} from '../ar/card-examples.js';
 import {cardExamples as koExamples} from '../ko/card-examples.js';
+import {cardExampleTranslations} from '../ko/card-example-translations.js';
+
+assert.deepEqual(Object.keys(cardExampleTranslations).sort(), Object.keys(koExamples).sort());
+for (const [id, translation] of Object.entries(cardExampleTranslations)) {
+  assert.equal(translation.length, 2, id);
+  assert.match(translation[0], /\p{Script=Cyrillic}/u, id);
+  assert.match(translation[1], /\p{Script=Latin}/u, id);
+}
 import {entries as arabic} from '../ar/data.js';
 import {recordings as arAudio} from '../ar/speech-data.js';
 import {grammarTasks, grammarTopics, vocabularyIssues} from '../ar/grammar-bank.js';

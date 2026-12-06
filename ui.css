@@ -194,11 +194,11 @@ input:is([type=search], [type=text]), select { min-height: 46px; max-width: 100%
 .dictionary-item summary { min-height: 44px; }
 .dictionary-item summary > * { min-width: 0; overflow-wrap: anywhere; }
 
-#wordList .word { grid-template-columns: minmax(105px, .9fr) minmax(0, 1.3fr) auto; gap: 11px; }
-#wordList .word-hanzi { line-height: 1.25; }
-#wordList .word-py { margin: 0; line-height: inherit; }
-#wordList .word-ru { font-size: 1rem; line-height: inherit; }
-#wordList .word button {
+:is(#wordList, #word-list:where(.ko-dictionary)) .word { grid-template-columns: minmax(105px, .9fr) minmax(0, 1.3fr) auto; gap: 11px; }
+:is(#wordList, #word-list:where(.ko-dictionary)) .word-hanzi { line-height: 1.25; }
+:is(#wordList, #word-list:where(.ko-dictionary)) .word-py { margin: 0; line-height: inherit; }
+:is(#wordList, #word-list:where(.ko-dictionary)) .word-ru { font-size: 1rem; line-height: inherit; }
+:is(#wordList, #word-list:where(.ko-dictionary)) .word button {
   width: 44px;
   height: 44px;
   padding: 0;
@@ -234,5 +234,5 @@ footer { color: var(--muted); }
 }
 
 @media (max-width: 360px) {
-  #wordList .word { grid-template-columns: minmax(80px, .8fr) minmax(0, 1.25fr) auto; gap: 6px; }
+  :is(#wordList, #word-list:where(.ko-dictionary)) .word { grid-template-columns: minmax(80px, .8fr) minmax(0, 1.25fr) auto; gap: 6px; }
 }

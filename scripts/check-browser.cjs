@@ -35,22 +35,28 @@ async function korean(context,base) {
   await page.locator('#flash').click();
   assert.match(await page.locator('#card-example').textContent(),/\p{Script=Hangul}/u);
   assert.equal(await page.locator('#card-example').isVisible(),true);
+  assert.match(await page.locator('#card-example-note').textContent(), /\p{Script=Cyrillic}/u);
+  await page.locator('[data-language=uz]').click();
+  assert.match(await page.locator('#card-example-note').textContent(), /\p{Script=Latin}/u);
+  await page.locator('[data-language=ru]').click();
   await page.locator('#flash').click();
   assert.equal(await page.locator('#card-example').isVisible(),false);
   await page.goto(base+'ko/#practice');
-  await page.locator('#practice-direction').selectOption('translation');
-  await page.locator('#start-practice').click();
-  await page.locator('#answer').fill('мой черновик');
+  await page.locator('#answer').fill('hangul');
+  await page.locator('#check').click();
+  assert.match(await page.locator('#feedback').textContent(), /раскладкой/u);
+  await page.locator('#answer').fill('초안');
   await page.locator('[data-language=uz]').click();
   await page.reload();
-  assert.equal(await page.locator('#answer').inputValue(),'мой черновик');
-  assert.equal(await page.locator('#answer').getAttribute('lang'),'ru');
+  assert.equal(await page.locator('#answer').inputValue(),'초안');
+  assert.equal(await page.locator('#answer').getAttribute('lang'),'ko');
   await page.locator('[data-practice-mode=dictation]').click();
-  await page.locator('#start-practice').click();
   assert.equal(await page.locator('#check').isDisabled(),true);
   await page.locator('#listen-question').click();
   await page.waitForFunction(()=>!document.getElementById('check').disabled);
-  await page.locator('#skip-question').click();
+  await page.locator('[data-close-player]').click();
+  await page.locator('#show').click();
+  await page.locator('#solution').waitFor();
   await page.locator('#next-question').click();
   assert.equal(await page.locator('#check').isDisabled(),true);
 }
@@ -242,7 +248,6 @@ async function storageUnavailable(context,base) {
   await page.locator('[data-pinyin-kind=all]').click();
   assert.equal(await page.locator('#pinyinAnswer').inputValue(),'ni3');
   await page.goto(base+'ko/#practice');
-  await page.locator('#start-practice').click();
   await page.locator('#answer').fill('черновик');
   assert.match(await warning.textContent(),/Браузер не сохраняет прогресс/u);
   await page.locator('[data-language=uz]').click();
@@ -391,7 +396,6 @@ async function practiceCleanup(context,base) {
       assert.deepEqual(await modes.locator('[data-practice-mode]').evaluateAll(buttons=>buttons.map(button=>button.dataset.practiceMode)),['meaning','dictation']);
       assert.equal(await page.locator('[data-practice-mode=meaning]').getAttribute('aria-pressed'),'true');
       assert.equal(await page.locator('#reading-guide').count(),0);
-      await page.locator('#start-practice').click();
       await page.locator('#answer').waitFor();
     } else {
       await modes.locator('[data-value=grammar]').click();
@@ -443,7 +447,7 @@ async function guidedLayout(context,base) {
     ['es/#topics','Darslar'],
     ['es/#practice','Mashqlar'],
     ['ar/#grammar','Grammatika'],
-    ['ko/#practice','Mashqlar']
+    ['ko/#practice','Hangul']
   ];
   for(const width of [320,1280]){
     await page.setViewportSize({width,height:800});
@@ -471,10 +475,10 @@ async function practiceModeDrafts(context,base) {
   for(const [course,start,normal,other] of [
     ['it','[data-action=start]','[data-action=practice-mode][data-value=translation]','[data-action=practice-mode][data-value=dictation]'],
     ['es','[data-action=start]','[data-action=practice-mode][data-value=translation]','[data-action=practice-mode][data-value=dictation]'],
-    ['ko','#start-practice','[data-practice-mode=meaning]','[data-practice-mode=dictation]']
+    ['ko',null,'[data-practice-mode=meaning]','[data-practice-mode=dictation]']
   ]){
     await page.goto(base+course+'/#practice');
-    await page.locator(start).click();
+    if (start) await page.locator(start).click();
     await page.locator('#answer').fill('draft-'+course);
     await page.locator(other).click();
     await page.reload();
@@ -734,7 +738,7 @@ async function practiceAmounts(context,base) {
   const page=await context.newPage();
   for (const [route,id,start,position] of [
     ['chinese.html#pinyin','pinyinAmount',null,'#pinyinPosition'],
-    ['ko/#practice','practice-limit','#start-practice','#question-count'],
+    ['ko/#practice','practice-limit',null,'#question-count'],
     ['fr/#practice','practice-amount','[data-action=start-practice]','progress'],
     ['it/#practice','amount','[data-action=start]','progress'],
     ['es/#practice','practice-limit','[data-action=start]','progress']
@@ -762,7 +766,7 @@ async function practiceAmounts(context,base) {
     assert.equal(await all.getAttribute('aria-pressed'),'true',route);
     assert.equal(await number.inputValue(),'',route);
     if (route.startsWith('chinese')) assert.match(await page.locator(position).textContent(),new RegExp('/ '+available+'$'));
-    else if (route.startsWith('ko')) assert.match(await count.textContent(),new RegExp(available+' / '+available+'$'));
+    else if (route.startsWith('ko')) assert.match(await count.textContent(),new RegExp(available+' из '+available+'$'));
     else assert.equal(Number(await count.textContent()),available,route);
     await number.fill('0');
     await number.press('Enter');

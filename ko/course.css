@@ -1,0 +1,26 @@
+#card-progress {
+  display: block;
+  width: 100%;
+  margin-bottom: 15px;
+  border: 0;
+  border-radius: 3px;
+  overflow: hidden;
+  appearance: none;
+  background: #e0e3d8;
+  accent-color: var(--green);
+}
+
+#card-progress::-webkit-progress-bar { background: #e0e3d8; }
+#card-progress::-webkit-progress-value { background: var(--green); }
+#card-progress::-moz-progress-bar { background: var(--green); }
+#flash .hanzi, #word-list .word-hanzi, #unit-grid .unit-symbol { font-family: inherit; }
+#card-example { margin-inline: auto; }
+#card-direction { font-weight: inherit; }
+#card-end-symbol { font-family: inherit; }
+#card-sounds { display: flex; flex-wrap: wrap; gap: 4px; }
+#prompt { font: clamp(1.9rem, 3vw + .9rem, 3rem)/1.2 var(--serif); }
+#listen-question { width: auto; margin: 0 auto 18px; }
+#reading-hint { overflow-wrap: anywhere; }
+#word-list .word > div:last-child button { width: auto; }
+#koGrammar .btn { padding: 8px 12px; }
+#koGrammar .grammar-term { font-family: inherit; }
