@@ -11,10 +11,12 @@
 <meta name="description" content="Тренажёр слов SNU Korean 1A с карточками, словарём и проверкой ответов на русском и узбекском.">
 <link rel="canonical" href="https://hanyuwed.github.io/ko/">
 <title>LingUWED · Корейский</title>
-<link rel="stylesheet" href="./styles.css?v=4">
-<link rel="stylesheet" href="../grammar-practice.css">
+<link rel="stylesheet" href="../style.css?v=6">
 <link rel="stylesheet" href="../ui.css?v=7">
 <link rel="stylesheet" href="../course-audio.css">
+<link rel="stylesheet" href="../grammar-practice.css">
+<link rel="stylesheet" href="../chinese-grammar.css?v=2">
+<link rel="stylesheet" href="./course.css">
 
   <meta property="og:type" content="website">
   <meta property="og:title" content="LingUWED · Корейский">
@@ -26,87 +28,81 @@
 <div class="app">
   <header>
     <a class="brand" href="../" title="Выбрать язык" data-uz-title="Tilni tanlash"><img class="brand-mark" src="../icon.svg?v=2" width="44" height="44" alt=""><div><span class="brand-name">Ling<span>UWED</span></span><small data-uz="Koreys tili · SNU 1A">Корейский · SNU 1A</small></div></a>
-    <div id="languages" class="languages" role="group" aria-label="Язык" data-uz-aria-label="Til">
+    <div class="header-tools"><div id="languages" class="language-switch" role="group" aria-label="Язык обучения" data-uz-aria-label="O‘rganish tili">
       <button type="button" data-language="ru" aria-label="RU — Русский" lang="ru">RU</button>
       <button type="button" data-language="uz" aria-label="UZ — O‘zbekcha" lang="uz">UZ</button>
-    </div>
+    </div></div>
   </header>
   <main>
-    <a class="course-back meta" href="../" data-uz="Tilni tanlash">Выбрать язык</a>
-    <h1 id="heading" tabindex="-1">Уроки</h1>
-    <p class="intro" id="intro"></p>
-    <nav class="nav" aria-label="Разделы" data-uz-aria-label="Bo‘limlar">
+    <a class="text-button" href="../" data-uz="Tilni tanlash">Выбрать язык</a>
+    <div class="intro"><h1 id="heading" tabindex="-1">Уроки</h1><p id="intro"></p></div>
+    <nav class="tabs" aria-label="Разделы" data-uz-aria-label="Bo‘limlar">
       <button type="button" data-view="units" data-uz="Darslar">Уроки</button>
       <button type="button" data-view="cards" data-uz="Kartochkalar">Карточки</button>
-      <button type="button" data-view="practice" data-uz="Mashqlar">Практика</button>
+      <button type="button" data-view="practice" data-uz="Hangul">Хангыль</button>
       <button type="button" data-view="grammar" data-uz="Grammatika">Грамматика</button>
-      <button type="button" data-view="dictionary" data-uz="Lug‘at">Словарь</button>
+      <button type="button" data-view="dictionary"><span class="tab-label" data-uz="Lug‘at">Словарь</span> <span id="wordCount"></span></button>
     </nav>
     <section id="units">
-      <div class="bar">
-        <button type="button" id="select-all" class="quiet" data-uz="Hammasini tanlash">Выбрать все</button>
-        <button type="button" id="clear-units" class="quiet" data-uz="Tanlovni bekor qilish">Снять выбор</button>
+      <p class="unit-intro" data-uz="Bir yoki bir nechta darsni belgila. Tanlangan darslarning kartochkalari aralash holda chiqadi.">Отметь один или несколько юнитов. Их карточки перемешаются в общем повторении.</p>
+      <div class="selection-tools">
+        <button type="button" id="select-all" class="text-button" data-uz="Barchasini tanlash">Выбрать все</button>
+        <button type="button" id="clear-units" class="text-button" data-uz="Tanlovni bekor qilish">Снять выбор</button>
       </div>
-      <div id="unit-grid" class="tile-grid"></div>
-      <details id="extras">
-        <summary data-uz="Qo‘shimcha materiallar">Дополнительные материалы</summary>
-        <div id="extra-grid" class="tile-grid"></div>
-      </details>
-      <div class="selection">
+      <div id="unit-grid" class="unit-grid"></div>
+      <div class="selection-action">
         <p id="selection-count" class="meta" role="status"></p>
         <button type="button" id="start" class="primary" data-uz="Kartochkalarni boshlash">Начать карточки</button>
       </div>
+      <div id="offline-audio" class="selection" hidden><button type="button" class="secondary"></button><p class="muted" role="status"></p></div>
     </section>
     <section id="cards" hidden>
-      <div class="controls">
-        <button type="button" id="card-direction" class="btn"></button>
-        <div id="card-modes" class="choices" role="group" aria-label="Режим карточек" data-uz-aria-label="Kartochkalar rejimi">
+      <div class="filters"><button type="button" id="changeUnit" class="unit-change"><span id="selectedUnit"></span><span aria-hidden="true">⌄</span></button>
+        <button type="button" id="direction" class="text-button" title="Изменить направление" data-uz-title="Mashq yo‘nalishini almashtirish"><b id="card-direction"></b><span aria-hidden="true">⇄</span></button></div>
+      <div class="session-tools">
+        <div id="card-modes" class="segments" role="group" aria-label="Режим карточек" data-uz-aria-label="Kartochkalar rejimi">
           <button type="button" data-mode="all" data-uz="Barchasi">Все</button>
-          <button type="button" data-mode="hard" id="hard-mode">Трудные</button>
+          <button type="button" data-mode="hard" id="hard-mode"><span class="segment-label" data-uz="Qiyin so‘zlar">Трудные</span> <span id="hardCount">0</span></button>
         </div>
-        <button type="button" id="shuffle" class="quiet" data-uz="Aralashtirish">Перемешать</button>
+        <button type="button" id="shuffle" class="text-button" data-uz="↝ Aralashtirish">↝ Перемешать</button>
       </div>
       <div id="deck">
-        <div class="row meta"><span id="card-unit"></span><span id="card-position"></span></div>
+        <div class="card-top"><span id="card-unit"></span><span id="card-position"></span></div>
         <progress id="card-progress" class="progress" aria-label="Прогресс карточек" data-uz-aria-label="Kartochkalar jarayoni"></progress>
-        <button type="button" class="surface flash" id="flash" aria-expanded="false">
-          <span id="card-word" class="hangul"></span>
-          <span id="card-reading" class="reading"></span>
-          <span id="card-translation" class="meaning"></span>
-          <span id="card-example" class="note" lang="ko" hidden></span>
-          <small id="flip-hint" class="meta"></small>
+        <button type="button" class="flashcard" id="flash" aria-expanded="false">
+          <span class="corner" aria-hidden="true" lang="ko">한</span><span id="cardContent"><span id="card-word" class="hanzi"></span>
+          <span id="card-reading" class="pinyin"></span>
+          <span id="card-translation" class="translation"></span>
+          <span id="card-example" class="note" lang="ko" hidden></span></span>
+          <span id="flip-hint" class="flip-hint"></span>
         </button>
-        <div class="row below">
-          <div id="card-sounds"><button type="button" id="card-audio" class="quiet" data-uz="Tinglash">Прослушать</button>
-          <button type="button" id="other-audio" class="quiet" lang="ko" hidden>♪ 공</button></div>
-          <button type="button" id="toggle-reading" class="quiet"></button>
+        <div class="under-card">
+          <div id="card-sounds"><button id="card-audio" type="button" class="text-button"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15 8c3 2 3 6 0 8m3-11c5 4 5 10 0 14"/></svg> <span class="speak-label" data-uz="Talaffuz">Произношение</span></button>
+          <button type="button" id="other-audio" class="text-button" lang="ko" hidden>♪ 공</button></div>
+          <button type="button" id="toggle-reading" class="text-button"></button>
         </div>
-        <div id="grades" class="actions" hidden>
-          <button type="button" id="again" class="btn" data-uz="Hali o‘rganyapman">Ещё учу</button>
-          <button type="button" id="remember" class="primary" data-uz="Esimda">Помню</button>
+        <div id="grades" class="assess" hidden>
+          <button type="button" id="again" data-uz="↺ Hali o‘rganyapman">↺ Ещё учу</button>
+          <button id="remember"><span class="remember-label" data-uz="Esimda">Помню</span> <span aria-hidden="true">✓</span></button>
         </div>
-        <div class="row deck-footer">
-          <button type="button" id="previous-card" class="btn" data-uz="Oldingi">Назад</button>
-          <button type="button" id="next-card" class="btn" data-uz="Keyingi">Дальше</button>
-        </div>
+        <div id="beforeAnswer" class="before-answer" data-uz="Ma’nosini esla, keyin javobni och.">Вспомни значение, затем открой ответ.</div>
+        <div class="deck-nav"><button id="previous-card" class="round" aria-label="Предыдущая карточка" data-uz-aria-label="Oldingi kartochka">←</button><span data-uz="Shoshilmay, o‘zingga qulay tezlikda">Без спешки — в своём темпе</span><button id="next-card" class="round" aria-label="Следующая карточка" data-uz-aria-label="Keyingi kartochka">→</button></div>
       </div>
-      <div id="card-end" class="surface empty" hidden>
+      <div id="card-end" class="empty" hidden><span id="card-end-symbol" lang="ko">좋아요</span>
         <h2 id="card-end-title"></h2>
         <p id="card-end-summary" class="meta"></p>
-        <div class="actions">
-          <button type="button" id="repeat-all" class="primary" data-uz="Barcha kartochkalar">Все карточки</button>
-          <button type="button" id="repeat-hard" class="btn" data-uz="Qiyinlarini takrorlash">Повторить трудные</button>
-        </div>
+        <button type="button" id="repeat-hard" class="primary" data-uz="Qiyin so‘zlarni takrorlash">Повторить трудные</button>
+        <button type="button" id="repeat-all" class="secondary"></button>
       </div>
-      <p id="card-summary" class="meta"></p>
+      <div class="summary"><span class="dot"></span><span id="card-summary"></span></div>
     </section>
     <section id="practice" hidden>
       <div id="practice-modes" class="practice-modes" role="group" aria-label="Тип практики" data-uz-aria-label="Mashq turi">
-        <button type="button" data-practice-mode="meaning" aria-pressed="true" data-uz="Tarjima">Перевод</button>
+        <button type="button" data-practice-mode="meaning" aria-pressed="true" data-uz="O‘qish">Чтение</button>
         <button type="button" data-practice-mode="dictation" aria-pressed="false" data-uz="Diktant">Диктант</button>
       </div>
-      <div id="practice-setup" class="surface practice-setup">
-        <p class="meta practice-scope"><span id="practice-scope"></span> · <a href="#units" data-uz="Darslarni tanlash">Выбрать уроки</a></p>
+      <div id="practice-setup" class="pinyin-card practice-setup">
+        <p class="meta practice-scope"><span id="practice-scope"></span> · <button type="button" id="practice-unit" data-uz="Darslarni o‘zgartirish">Изменить уроки</button></p>
         <div class="practice-fields">
           <label id="practice-directions" for="practice-direction"><span data-uz="Yo‘nalish">Направление</span>
             <select id="practice-direction">
@@ -119,54 +115,53 @@
         <label id="practice-strict-option" class="meta" hidden><input type="checkbox" id="practice-strict">
           <span data-uz="Bo‘sh joylarni qat’iy tekshirish">Строго проверять пробелы</span>
         </label>
-        <p id="practice-count" class="meta" role="status"></p>
+        <p id="practice-count" class="practice-count" role="status"></p>
         <button type="button" id="start-practice" class="primary" data-uz="Boshlash">Начать</button>
         <button type="button" id="continue-practice" class="primary" data-uz="Davom etish" hidden>Продолжить</button>
       </div>
       <div id="practice-tools" class="practice-tools" hidden>
         <button type="button" id="practice-settings" class="btn" data-uz="Mashqni sozlash">Настроить практику</button>
       </div>
-      <p id="practice-notice" class="meta" role="status" hidden></p>
+      <p id="practice-notice" class="pinyin-empty" role="status" hidden></p>
       <div id="question">
-        <div class="row meta"><span id="question-unit"></span><span id="question-count"></span></div>
-        <progress id="question-progress" class="progress" aria-label="Прогресс проверки" data-uz-aria-label="Mashq jarayoni"></progress>
-        <form id="answer-form" class="surface practice">
-          <div class="prompt" id="prompt"></div>
-          <button type="button" id="listen-question" class="btn" data-uz="Tinglash" hidden>Прослушать</button>
-          <label id="answer-label" for="answer"></label>
-          <p id="practice-keyboard" class="meta" data-uz="Javob uchun koreys klaviaturasini yoqing.">Для ответа включи корейскую раскладку.</p>
-          <input id="answer" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" aria-describedby="feedback">
-          <div role="status"><p id="feedback"></p><p id="solution" class="reading" hidden></p></div>
-          <div class="actions">
+        <div class="pinyin-position"><span id="question-unit"></span><span id="question-count"></span></div>
+
+        <form id="answer-form" class="pinyin-card">
+          <p class="hanzi pinyin-prompt" id="prompt"></p>
+          <button type="button" id="listen-question" class="secondary" data-uz="Yozuvni tinglash" hidden>Слушать запись</button>
+          <div class="pinyin-form"><label id="answer-label" for="answer"></label>
+
+          <input id="answer" type="text" autocorrect="off" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" aria-describedby="practice-keyboard reading-hint feedback">
+          <p id="practice-keyboard" class="pinyin-tip" data-uz="Javob uchun koreys klaviaturasini yoqing.">Для ответа включи корейскую раскладку.</p>
+          <p id="reading-hint" class="pinyin-tip" hidden></p>
+          <div role="status"><p id="feedback" class="pinyin-feedback"></p><p id="solution" class="pinyin" hidden></p></div>
+          <div class="pinyin-actions">
             <button type="submit" id="check" class="primary" data-uz="Tekshirish">Проверить</button>
-            <button type="button" id="show" class="btn" data-uz="Javobni ko‘rsatish">Показать ответ</button>
+            <button type="button" id="show" class="secondary" data-uz="Javobni ko‘rsatish">Показать ответ</button>
             <button type="button" id="skip-question" class="btn" data-uz="O‘tkazish" hidden>Пропустить</button>
             <button type="button" id="next-question" class="primary" data-uz="Keyingi" hidden>Дальше</button>
           </div>
-        </form>
+        </div></form>
       </div>
-      <div id="practice-end" class="surface empty" hidden>
-        <h2 data-uz="Mashq tugadi">Проверка завершена</h2>
+      <div id="practice-end" class="empty pinyin-card" hidden>
+        <h2 data-uz="Mashq yakunlandi">Тренировка завершена</h2>
         <p id="practice-score"></p>
-        <details id="practice-review"><summary data-uz="Xatolar tahlili">Разбор заданий</summary><ol id="practice-review-list"></ol></details>
-        <div class="actions">
-          <button type="button" id="restart-practice" class="primary" data-uz="Qaytadan boshlash">Начать заново</button>
-          <button type="button" id="retry-practice" class="btn" data-uz="Xatolarni takrorlash">Повторить ошибки</button>
-        </div>
+        <ul id="practice-review-list"></ul>
+        <button type="button" id="restart-practice" class="primary" data-uz="Yangi mashqni boshlash">Начать заново</button>
       </div>
     </section>
-    <section id="grammar" aria-labelledby="heading" hidden></section>
+    <div id="koGrammar"><section id="grammar" aria-labelledby="heading" hidden></section></div>
     <section id="dictionary" hidden>
-      <label for="search" data-uz="So‘z qidirish">Поиск слов</label>
-      <input id="search" type="search" autocomplete="off" placeholder="Хангыль, чтение или перевод" data-uz-placeholder="Hangul, o‘qilishi yoki tarjima">
-      <p id="search-count" class="meta" role="status"></p>
-      <div id="word-list"></div>
+      <label class="search"><span>⌕</span><input id="search" type="search" placeholder="Хангыль, чтение или перевод" data-uz-placeholder="Hangul, o‘qilishi yoki tarjima" autocomplete="off" aria-label="Поиск слова" data-uz-aria-label="So‘z qidirish"></label><button id="dictionaryScope" class="dictionary-unit"></button><p id="search-count" class="muted" role="status"></p>
+      <div id="word-list" class="ko-dictionary"></div>
     </section>
-    <div id="offline-audio" class="below" hidden><button type="button" class="btn"></button><p class="meta" role="status"></p></div>
+
+    <footer><span lang="ko">배우고 때때로 익히다</span><p data-uz="O‘rganish va o‘rganganlarini takrorlash.">Учиться и возвращаться к изученному.</p></footer>
   </main>
 </div>
+<div id="toast" role="status" aria-live="polite"></div>
 <script defer src="../course-common.js?v=4"></script>
 <script defer src="../course-audio.js?v=2"></script>
-<script type="module" src="./app.js?v=14"></script>
+<script type="module" src="./app.js?v=15"></script>
 </body>
 </html>

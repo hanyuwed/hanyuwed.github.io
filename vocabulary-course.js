@@ -1,7 +1,7 @@
 export function startVocabularyCourse({
   entries, units, mainUnits = units.length, evaluate, forSearch, spellingTask, audioIndex, createGrammar,
   targetLanguage, coursePrefix, previewPrefix, legacyKey, alternateAudio, title, intro, writingSide,
-  answerInstructions, keyboardFeedback, voiceNotice
+  answerInstructions, keyboardFeedback, voiceNotice, referenceLayout = false
 }) {
   const $ = id => document.getElementById(id);
   const allUnitIds = units.map((_, index) => index + 1);
@@ -48,6 +48,8 @@ export function startVocabularyCourse({
   const marks = new Map(entries.map(word => [word.id, load(markKey(word.id))])
     .filter(([, mark]) => ['known','hard'].includes(mark)));
   let view = 'units';
+  let draftUnits = new Set(selected);
+  let unitDestination = 'cards';
   let cardMode = 'all';
   let cardReverse = false;
   let showReading = false;
@@ -61,6 +63,11 @@ export function startVocabularyCourse({
   const t = (ru, uz) => language === 'uz' ? uz : ru;
   const nameFor = id => t(units[id - 1][1], units[id - 1][2]);
   const chosen = () => entries.filter(word => selected.has(word.unit));
+  const selectionTitle = () => selected.size === units.length
+    ? t('Все уроки', 'Barcha darslar')
+    : selected.size === 1
+      ? labelFor([...selected][0]) || nameFor([...selected][0])
+      : t('Уроки: ', 'Darslar: ') + [...selected].sort((a, b) => a - b).join(', ');
   const text = (id, value) => { $(id).textContent = value; };
   const show = (id, yes) => { $(id).hidden = !yes; };
   const pressed = (element, yes) => element.setAttribute('aria-pressed', String(yes));
@@ -123,6 +130,12 @@ export function startVocabularyCourse({
   }
   let offlineSelection;
   function updateSelection(ids, focusId) {
+    if (referenceLayout) {
+      draftUnits = new Set(ids);
+      renderUnits();
+      if (focusId) $(`unit-${focusId}`).focus({preventScroll:true});
+      return;
+    }
     selected = new Set(ids);
     localize();
     cards = practice = null;
@@ -135,22 +148,38 @@ export function startVocabularyCourse({
     if (focusId) $(`unit-${focusId}`).focus({preventScroll:true});
   }
   function renderUnits() {
+    const selection = referenceLayout ? draftUnits : selected;
     $('unit-grid').replaceChildren();
     $('extra-grid')?.replaceChildren();
     units.forEach(([symbol], index) => {
       const id = index + 1;
-      const checked = selected.has(id);
+      const checked = selection.has(id);
       const list = entries.filter(word => word.unit === id);
       const known = list.filter(word => marks.get(word.id) === 'known').length;
-      const button = node('button', 'tile', '');
+      const button = node('button', referenceLayout ? 'unit-tile' : 'tile', '');
+      if (referenceLayout) button.classList.toggle('is-current', checked);
       button.type = 'button';
       button.id = `unit-${id}`;
       pressed(button, checked);
-      const mark = node('span', 'tick', checked ? '✓' : '');
+      const mark = node('span', referenceLayout ? 'unit-check' : 'tick', checked ? '✓' : '');
       mark.setAttribute('aria-hidden', 'true');
-      const emblem = node('span', 'tile-symbol', symbol);
+      const emblem = node('span', referenceLayout ? 'unit-symbol' : 'tile-symbol', symbol);
       emblem.setAttribute('aria-hidden', 'true');
-      const details = node('span', '', '');
+      const details = node('span', referenceLayout ? 'unit-body' : '', '');
+      if (referenceLayout) {
+        const hard = list.filter(word => marks.get(word.id) === 'hard').length;
+        const track = node('span', 'unit-track', '');
+        const bar = node('span', '', '');
+        bar.style.width = `${known / list.length * 100}%`;
+        track.append(bar);
+        details.append(node('span', 'unit-number', (labelFor(id) || t('Дополнительно', 'Qo‘shimcha')).toUpperCase()),
+          node('span', 'unit-title', nameFor(id)), node('span', 'unit-count', countFor(list.length)), track,
+          node('span', 'unit-stats', t(`Помню: ${known} · Ещё учу: ${hard}`, `Esimda: ${known} · Hali o‘rganyapman: ${hard}`)));
+        button.append(emblem, details, mark);
+        button.onclick = () => updateSelection(checked ? [...selection].filter(item => item !== id) : [...selection, id], id);
+        $('unit-grid').append(button);
+        return;
+      }
       if (labelFor(id)) details.append(node('span', 'meta', labelFor(id)));
       details.append(node('span', 'tile-title', nameFor(id)),
         node('span', 'meta', `${countFor(list.length)} · ${t('Помню', 'Esimda')} ${known}`));
@@ -158,6 +187,18 @@ export function startVocabularyCourse({
       button.onclick = () => updateSelection(checked ? [...selected].filter(item => item !== id) : [...selected, id], id);
       $(id <= mainUnits ? 'unit-grid' : 'extra-grid').append(button);
     });
+    if (referenceLayout) {
+      const words = entries.filter(word => selection.has(word.unit));
+      text('selection-count', selection.size
+        ? t(`Выбрано уроков: ${selection.size}`, `Tanlangan darslar: ${selection.size}`) + ' · ' + countFor(words.length)
+        : t('Выбери хотя бы один урок', 'Kamida bitta darsni tanla'));
+      $('select-all').disabled = selection.size === units.length;
+      $('clear-units').disabled = $('start').disabled = !selection.size;
+      text('start', unitDestination === 'cards' ? t('Начать карточки','Kartochkalarni boshlash')
+        : t('Применить выбор','Tanlovni qo‘llash'));
+      offlineSelection?.setPaths(words.map(word => audioIndex[word.spoken]).filter(Boolean));
+      return;
+    }
     text('selection-count', selected.size
       ? t(`Выбрано ${selected.size} из ${units.length} · ${countFor(chosen().length)}`, `${units.length} tadan ${selected.size} ta tanlandi · ${countFor(chosen().length)}`)
       : t('Выбери хотя бы один раздел', 'Kamida bitta bo‘limni tanla'));
@@ -174,6 +215,15 @@ export function startVocabularyCourse({
   function clearSession(key) {
     HanyuCourse.writeText(key,null);
   }
+  let toastTimer;
+  function announce(message) {
+    const toast = $('toast');
+    toast.textContent = message;
+    toast.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.style.display = 'none'; }, 3300);
+  }
+
   function persistCards() {
     if (!cards) return clearSession(cardsKey);
     save(cardsKey, JSON.stringify({
@@ -183,7 +233,8 @@ export function startVocabularyCourse({
       reading:showReading,
       revealed:cards.revealed,
       queue:cards.queue.map(word => word.id),
-      index:cards.index
+      index:cards.index,
+      ...(referenceLayout && {graded: [...cards.graded]})
     }));
   }
   function restoreCards() {
@@ -197,14 +248,17 @@ export function startVocabularyCourse({
     cardReverse = session.reverse === true;
     showReading = session.reading === true;
     cards = {queue,index:session.index,revealed:session.revealed === true};
+    if (referenceLayout) cards.graded = new Set(Array.isArray(session.graded)
+      ? session.graded.filter(id => session.queue.includes(id)) : []);
   }
   function validPosition(index, length) {
     return Number.isInteger(index) && index >= 0 && index <= length;
   }
-  function newCards() {
+  function newCards(random = true) {
     const list = chosen().filter(word => (cardMode === 'all' || marks.get(word.id) === 'hard') &&
       (!deckKind?.value || isExpression(word)===(deckKind.value==='expression')));
-    cards = {queue:randomOrder(list), index:0, revealed:false};
+    cards = {queue:random ? randomOrder(list) : list, index:0, revealed:false};
+    if (referenceLayout) cards.graded = new Set();
     persistCards();
   }
   function renderCards() {
@@ -212,21 +266,47 @@ export function startVocabularyCourse({
     const hard = chosen().filter(word => marks.get(word.id) === 'hard').length;
     const known = chosen().filter(word => marks.get(word.id) === 'known').length;
     const word = cards.queue[cards.index];
-    text('card-direction', cardReverse ? t('На карточке · перевод', 'Kartochkada · tarjima') : t(...writingSide));
-    pressed($('card-direction'), cardReverse);
-    text('hard-mode', `${t('Трудные', 'Qiyinlar')} ${hard}`);
+    if (referenceLayout) {
+      const locale = language === 'ru' ? 'РУ' : 'UZ';
+      text('card-direction', cardReverse ? locale + ' → 한' : '한 → ' + locale);
+      pressed($('direction'), cardReverse);
+      text('selectedUnit', selectionTitle());
+      text('hardCount', hard);
+      show('beforeAnswer', !cards.revealed);
+    } else {
+      text('hard-mode', `${t('Трудные', 'Qiyinlar')} ${hard}`);
+      pressed($('card-direction'), cardReverse);
+      text('card-direction', cardReverse ? t('На карточке · перевод', 'Kartochkada · tarjima') : t(...writingSide));
+    }
     for (const button of $('card-modes').querySelectorAll('button')) pressed(button, button.dataset.mode === cardMode);
     text('card-summary', t(`Помню ${known} из ${chosen().length} · Ещё учу ${hard}`, `${chosen().length} tadan ${known} ta esimda · ${hard} tasini hali o‘rganyapman`));
+    if (referenceLayout) text('card-summary', t(
+      `Отмечено «Помню»: ${known} из ${chosen().length} · Ещё учу: ${hard}`,
+      `Esimda: ${chosen().length} tadan ${known} ta · Hali o‘rganyapman: ${hard}`));
     show('deck', Boolean(word));
     show('card-end', !word);
-    $('shuffle').disabled = cards.queue.length < 2;
+    $('shuffle').disabled = !referenceLayout && cards.queue.length < 2;
     if (!word) {
       text('card-end-title', cards.queue.length ? t('Круг завершён', 'Kartochkalar tugadi') : t('Трудных слов пока нет', 'Hozircha qiyin so‘zlar yo‘q'));
       text('card-end-summary', cards.queue.length ? '' : t('Отметь слово кнопкой «Ещё учу», чтобы повторить его здесь.', 'So‘zni bu yerda takrorlash uchun «Hali o‘rganyapman»ni bos.'));
+      if (referenceLayout) {
+        const finished = cards.queue.length > 0;
+        text('card-end-symbol', finished ? '좋아요!' : '좋아요');
+        text('card-end-title', finished ? t('Круг завершён', 'Takrorlash yakunlandi') : t('Трудных слов пока нет', 'Hozircha qiyin so‘zlar yo‘q'));
+        text('card-end-summary', finished
+          ? t(`В этом круге оценено ${cards.graded.size} из ${cards.queue.length} карточек. Трудных слов в выбранных уроках: ${hard}.`,
+            `Bu safar ${cards.queue.length} ta kartochkadan ${cards.graded.size} tasini belgilading. Tanlangan darslarda ${hard} ta qiyin so‘z bor.`)
+          : t('После открытия ответа нажми «Ещё учу». Слово появится здесь для повторения.',
+            'Javobni ochgach, «Hali o‘rganyapman» tugmasini bos. So‘z shu ro‘yxatga qo‘shiladi.'));
+        text('repeat-all', finished ? t('Начать новый круг', 'Yana bir bor takrorlash')
+          : t('Ко всем карточкам', 'Barcha kartochkalarga qaytish'));
+        $('repeat-all').className = finished ? 'secondary' : 'primary';
+      }
       show('repeat-hard', hard > 0);
       return;
     }
-    text('card-unit', nameFor(word.unit));
+    text('card-unit', referenceLayout && labelFor(word.unit)
+      ? labelFor(word.unit) + ' · ' + nameFor(word.unit) : nameFor(word.unit));
     text('card-position', positionFor(cards.index, cards.queue.length));
     setProgress('card-progress', cards.index + 1, cards.queue.length);
     const wordVisible = !cardReverse || cards.revealed;
@@ -237,22 +317,35 @@ export function startVocabularyCourse({
     $('card-word').lang = targetLanguage;
     text('card-reading', word.reading);
     text('card-translation', word[language]);
+    if (referenceLayout) {
+      $('card-translation').className = cardReverse && !cards.revealed ? 'front-ru' : 'translation';
+      $('cardContent').prepend($('card-word'));
+      $('card-word').after($('card-reading'));
+    }
     if ($('card-example')) {
       text('card-example', word.example || '');
       show('card-example', cards.revealed && Boolean(word.example));
     }
     $('flash').setAttribute('aria-expanded', String(cards.revealed));
     text('flip-hint', cards.revealed ? t('Скрыть ответ', 'Javobni yashirish') : t('Открыть ответ', 'Javobni ochish'));
+    if (referenceLayout) {
+      $('flash').classList.toggle('revealed', cards.revealed);
+      text('flip-hint', cards.revealed ? t('Нажми, чтобы скрыть ответ', 'Javobni yashirish uchun bos') :
+        t('Нажми, чтобы проверить себя ↗', 'Javobni ko‘rish uchun bos ↗'));
+    }
     show('grades', cards.revealed);
-    show('card-audio', wordVisible && (targetLanguage!=='ja' || !word.forms[0].includes('～')));
+    show('card-audio', (referenceLayout || wordVisible) && (targetLanguage!=='ja' || !word.forms[0].includes('～')));
     if (alternateAudio) show('other-audio', wordVisible && word.forms[0] === alternateAudio[0]);
     show('toggle-reading', !cardReverse);
     text('toggle-reading', showReading ? t('Скрыть чтение', 'O‘qilishini yashirish') : t('Показать чтение', 'O‘qilishini ko‘rsatish'));
+    if (referenceLayout) text('toggle-reading', showReading ? t('Чтение: видно', 'O‘qilishi ko‘rinadi')
+      : t('Чтение: скрыто', 'O‘qilishi yashirilgan'));
     $('previous-card').disabled = cards.index === 0;
   }
   function moveCard(offset, grade) {
     const word = cards.queue[cards.index];
     if (grade) {
+      if (referenceLayout) cards.graded.add(word.id);
       marks.set(word.id, grade);
       save(markKey(word.id), grade);
     }
@@ -263,10 +356,10 @@ export function startVocabularyCourse({
     renderCards();
     (cards.queue[cards.index] ? $('flash') : $('repeat-all')).focus({preventScroll:true});
   }
-  function changeCardMode(mode) {
+  function changeCardMode(mode, random = true) {
     cardMode = mode;
     stopAudio();
-    newCards();
+    newCards(random);
     renderCards();
   }
 
@@ -297,7 +390,8 @@ export function startVocabularyCourse({
   }
   function practiceTasks(locale = language) {
     const mode = practiceMode;
-    const words = chosen();
+    const maxMainUnit = referenceLayout ? Math.max(0, ...[...selected].filter(id => id <= mainUnits)) : 0;
+    const words = referenceLayout ? entries.filter(word => word.unit <= maxMainUnit || selected.has(word.unit)) : chosen();
     const type = mode === 'meaning' ? practiceDirection === 'translation' ? 'translation' :
       $('practice-strict').checked ? 'spelling' : 'meaning' : mode;
     return words.filter(word=>targetLanguage!=='ja' || type!=='dictation' || !word.forms[0].includes('～'))
@@ -396,23 +490,26 @@ export function startVocabularyCourse({
 
   function renderPractice() {
     const mode = practiceMode;
+    if (referenceLayout && !practice && practiceTasks().length) newPractice();
     for (const button of practiceModes) pressed(button,button.dataset.practiceMode===mode);
-    show('practice-setup',!practice || practiceSettingsOpen);
-    show('practice-tools',Boolean(practice) && !practiceSettingsOpen);
+    show('practice-setup',referenceLayout || !practice || practiceSettingsOpen);
+    show('practice-tools',!referenceLayout && Boolean(practice) && !practiceSettingsOpen);
     const task = currentTask();
     const available = practiceTasks().length;
     const count = HanyuCourse.practiceCount($('practice-limit').value,available);
     text('practice-scope',selected.size ? t(`Выбрано уроков: ${selected.size}`,`Tanlangan darslar: ${selected.size}`) :
       t('Уроки не выбраны','Darslar tanlanmagan'));
-    text('practice-count',t('Заданий: ','Mashqlar: ')+count+' / '+available);
-    show('start-practice',!practice && count>0);
-    show('continue-practice',Boolean(practice));
+    text('practice-count', referenceLayout ? t(`Заданий: ${count} из ${available}`, `Mashqlar: ${available} tadan ${count} ta`)
+      : t('Заданий: ','Mashqlar: ')+count+' / '+available);
+    if (referenceLayout) text('practice-scope', selectionTitle());
+    show('start-practice',!referenceLayout && !practice && count>0);
+    show('continue-practice',!referenceLayout && Boolean(practice));
     const voiceAvailable = mode !== 'dictation' || !task || Object.hasOwn(audioIndex,task.audio.trim()) || Boolean(courseVoice());
     text('to-hangul', language.toUpperCase()+' → '+targetLanguage.toUpperCase());
     text('to-translation', targetLanguage.toUpperCase()+' → '+language.toUpperCase());
     $('practice-direction').value = practiceDirection;
-    show('practice-directions', mode === 'meaning');
-    show('practice-strict-option', mode === 'meaning' && practiceDirection === 'hangul');
+    show('practice-directions', !referenceLayout && mode === 'meaning');
+    show('practice-strict-option', !referenceLayout && mode === 'meaning' && practiceDirection === 'hangul');
     show('question', Boolean(task) && !practiceSettingsOpen);
     show('practice-end', !task && !practiceSettingsOpen && (practice?.queue.length ?? 0) > 0 && voiceAvailable);
     const notice = !voiceAvailable
@@ -425,6 +522,13 @@ export function startVocabularyCourse({
     if (!practice) return;
     if (!task) {
       const n = outcome => practice.report.filter(item => item.outcome === outcome).length;
+      if (referenceLayout) {
+        text('practice-score', t(`С первого раза ${n('first')} из ${practice.queue.length}`,
+          `Birinchi urinishda ${practice.queue.length} tadan ${n('first')} ta`));
+        $('practice-review-list').replaceChildren(...practice.report.filter(item => item.outcome !== 'first')
+          .map(({task}) => node('li', '', [task.prompt, ...task.accepted].filter(Boolean).join(' · '))));
+        return;
+      }
       text('practice-score', t(
         `С первой попытки ${n('first')} · Исправлено ${n('fixed')} · Ответ показан ${n('shown')} · Пропущено ${n('skipped')}`,
         `Birinchi urinishda ${n('first')} · Tuzatildi ${n('fixed')} · Javob ko‘rsatildi ${n('shown')} · O‘tkazildi ${n('skipped')}`));
@@ -447,7 +551,13 @@ export function startVocabularyCourse({
       : instructions[task.type];
     text('question-unit', nameFor(task.word.unit));
     text('question-count', positionFor(practice.index, practice.queue.length));
-    setProgress('question-progress', practice.index + 1, practice.queue.length);
+    if (referenceLayout) {
+      const reading = mode !== 'dictation' && !task.reverse;
+      text('reading-hint', reading ? t('Подсказка: ', 'Yordam: ') + task.word.reading : '');
+      show('reading-hint', reading);
+      text('question-unit', '');
+      text('question-count', positionFor(practice.index, practice.queue.length));
+    } else setProgress('question-progress', practice.index + 1, practice.queue.length);
     $('prompt').lang = task.reverse ? targetLanguage : language;
     text('prompt', task.prompt);
     show('prompt', Boolean(task.prompt));
@@ -455,10 +565,16 @@ export function startVocabularyCourse({
     $('answer').lang = task.reverse ? practice.locale : targetLanguage;
     show('practice-keyboard',!task.reverse);
     text('answer-label', task.instruction?.[language] ?? t(ru,uz));
-    $('answer').readOnly = practice.completed;
+    $('answer').readOnly = !referenceLayout && practice.completed;
+    if (referenceLayout) {
+      $('answer').setAttribute('aria-readonly', String(practice.completed));
+      $('answer').setAttribute('aria-invalid', String(Boolean(practice.result && practice.result !== 'empty' && !practice.completed)));
+    }
     const result = practice.result;
     const translated = feedbackMessages[result];
     text('feedback', translated ? t(...translated) : '');
+    if (referenceLayout) $('feedback').dataset.result = result === 'shown' ? 'revealed'
+      : practice.completed ? 'correct' : result && result !== 'empty' ? 'incorrect' : result;
     $('feedback').dataset.tone = result === 'shown' ? 'shown' : practice.completed ? 'good' : result ? 'bad' : '';
     const showSolution = ['shown','meaning-spacing'].includes(result);
     text('solution', showSolution ? task.accepted.slice(0, 4).join(' · ') : '');
@@ -466,7 +582,7 @@ export function startVocabularyCourse({
     show('solution', showSolution);
     show('check', !practice.completed);
     $('check').disabled = mode === 'dictation' && !practice.heard;
-    show('skip-question',mode === 'dictation' && !practice.completed);
+    show('skip-question',!referenceLayout && mode === 'dictation' && !practice.completed);
     show('show', !practice.completed);
     show('next-question', practice.completed);
   }
@@ -497,6 +613,7 @@ export function startVocabularyCourse({
 
   function restartPractice() {
     stopAudio();
+    if (referenceLayout) practiceDirection = 'hangul';
     newPractice();
     renderPractice();
   }
@@ -530,16 +647,19 @@ export function startVocabularyCourse({
 
     const list = HanyuCourse.rankedDictionary(pool, $('search').value,
       word => [word.hangul ?? word.forms[0],word.reading,word.ru,word.uz,...word.forms,...(word.romanized ? [word.romanized] : [])], forSearch);
-    text('search-count', t(`Найдено ${list.length} из ${pool.length}`, `${pool.length} tadan ${list.length} ta topildi`));
+    text('search-count', referenceLayout ? t(`Найдено: ${list.length}`, `Topildi: ${list.length}`) : t(`Найдено ${list.length} из ${pool.length}`, `${pool.length} tadan ${list.length} ta topildi`));
     const fragment = document.createDocumentFragment();
     for (const word of list) {
       const row = node('div', 'word', '');
-      const hangul = node('div', 'hangul', displayWord(word));
+      const hangul = node('div', referenceLayout ? 'word-hanzi' : 'hangul', displayWord(word));
       hangul.lang = targetLanguage;
       const parts = node('div', 'word-parts', '');
       const mark = marks.get(word.id);
-      parts.append(node('div', 'reading meta', word.reading), node('div', '', word[language]));
-      if (mark) parts.append(node('div', 'meta', mark === 'known' ? t('Помню', 'Esimda') : t('Ещё учу', 'Hali o‘rganyapman')));
+      parts.append(node('div', referenceLayout ? 'word-py' : 'reading meta', word.reading),
+        node('div', referenceLayout ? 'word-ru' : '', word[language]));
+      if (mark) parts.append(node('div', referenceLayout ? 'word-mark' : 'meta', mark === 'known'
+        ? (referenceLayout ? '✓ ' : '') + t('Помню', 'Esimda')
+        : (referenceLayout ? '↺ ' : '') + t('Ещё учу', 'Hali o‘rganyapman')));
       const audio = node('button', 'btn', '♪');
       audio.type = 'button';
       audio.setAttribute('aria-label', t(`Прослушать ${word.hangul ?? word.forms[0]}`, `${word.hangul ?? word.forms[0]} talaffuzini tinglash`));
@@ -571,7 +691,7 @@ export function startVocabularyCourse({
         other.onclick = () => speak(alternateAudio[1],other);
         soundGroup.append(other);
       }
-      row.append(hangul, parts, soundGroup);
+      row.append(hangul, parts, referenceLayout && soundGroup.childElementCount === 1 ? audio : soundGroup);
       fragment.append(row);
     }
     $('word-list').replaceChildren(fragment);
@@ -583,26 +703,35 @@ export function startVocabularyCourse({
     $('grammar').innerHTML = grammar.render();
   }
   function navigate(nextView, scroll = true, writeHistory = true) {
+    if (referenceLayout && nextView === 'units' && view !== 'units') {
+      draftUnits = new Set(selected);
+      unitDestination = ['practice','dictionary'].includes(view) ? view : 'cards';
+    }
     view = nextView;
     if (writeHistory && location.hash !== `#${view}`) history.pushState(null, '', `#${view}`);
     stopAudio();
     for (const button of navigation) {
       const isCurrent = button.dataset.view === view;
       show(button.dataset.view, isCurrent);
-      button.disabled = !['units','grammar',...(dictionaryUnit?['dictionary']:[])].includes(button.dataset.view) && !selected.size;
+      button.disabled = !referenceLayout && !['units','grammar',...(dictionaryUnit?['dictionary']:[])].includes(button.dataset.view) && !selected.size;
       if (isCurrent) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     }
     const headings = {
       units:t(...HanyuCourse.labels.units),
       cards:t('Карточки', 'Kartochkalar'),
-      practice:t(...HanyuCourse.labels.practice),
+      practice:referenceLayout ? t('Хангыль', 'Hangul') : t(...HanyuCourse.labels.practice),
       grammar:t('Грамматика', 'Grammatika'),
       dictionary:t('Словарь', 'Lug‘at')
     };
     text('heading', headings[view]);
-    text('intro', view === 'units' ? t(...intro)
+    text('intro', view === 'units' ? t(...intro) : referenceLayout
+      ? selectionTitle() + ' · ' + countFor(chosen().length)
       : t(`В выбранных разделах ${chosen().length} карточек`, `Tanlangan bo‘limlarda ${chosen().length} ta kartochka`));
+    if (referenceLayout) {
+      text('wordCount', view === 'units' ? entries.length : chosen().length);
+      text('dictionaryScope', selectionTitle() + t(' · Сменить', ' · O‘zgartirish'));
+    }
     show('intro',view !== 'practice' && view !== 'grammar');
     views[view]();
     if (scroll) window.scrollTo(0, 0);
@@ -649,7 +778,23 @@ export function startVocabularyCourse({
 
   $('select-all').onclick = () => updateSelection(allUnitIds);
   $('clear-units').onclick = () => updateSelection([]);
+  if (referenceLayout) {
+    for (const id of ['changeUnit','practice-unit','dictionaryScope']) $(id).onclick = () => navigate('units');
+  }
   $('start').onclick = () => {
+    if (referenceLayout) {
+      if (!draftUnits.size) return;
+      if (draftUnits.size !== selected.size || [...draftUnits].some(id => !selected.has(id))) {
+        selected = new Set(draftUnits);
+        save(settingsKey, JSON.stringify([...selected]));
+        cardMode = 'all';
+        newCards();
+        loadPracticeSetup();
+      }
+      navigate(unitDestination);
+      $('heading').focus({preventScroll:true});
+      return;
+    }
     if (cardMode !== 'all' || !cards?.queue[cards.index]) {
       cardMode = 'all';
       newCards();
@@ -657,7 +802,7 @@ export function startVocabularyCourse({
     navigate('cards');
     $('heading').focus({preventScroll:true});
   };
-  $('card-direction').onclick = () => {
+  $(referenceLayout ? 'direction' : 'card-direction').onclick = () => {
     cardReverse = !cardReverse;
     cards.revealed = false;
     stopAudio();
@@ -669,29 +814,49 @@ export function startVocabularyCourse({
     persistCards();
     renderCards();
   };
-  $('shuffle').onclick = () => changeCardMode(cardMode);
-  for (const button of $('card-modes').querySelectorAll('button')) button.onclick = () => changeCardMode(button.dataset.mode);
+  $('shuffle').onclick = () => {
+    changeCardMode(cardMode);
+    if (referenceLayout) announce(t('Карточки перемешаны', 'Kartochkalar aralashtirildi'));
+  };
+  for (const button of $('card-modes').querySelectorAll('button')) button.onclick = () => changeCardMode(button.dataset.mode, !referenceLayout || button.dataset.mode === 'hard');
   $('flash').onclick = () => {
     cards.revealed = !cards.revealed;
     persistCards();
     renderCards();
   };
-  $('card-audio').onclick = event => speak(cards.queue[cards.index].spoken,event.currentTarget);
+  $('card-audio').onclick = event => {
+    if (referenceLayout && cardReverse && !cards.revealed) {
+      announce(t('Сначала открой ответ, чтобы услышать слово.', 'So‘zni tinglash uchun avval javobni och.'));
+      return;
+    }
+    speak(cards.queue[cards.index].spoken,event.currentTarget);
+  };
   if (alternateAudio) $('other-audio').onclick = event => speak(alternateAudio[1],event.currentTarget);
   for (const button of document.querySelectorAll('[data-read]')) {
     button.onclick = () => speak(button.dataset.read,button);
   }
   $('previous-card').onclick = () => moveCard(-1);
   $('next-card').onclick = () => moveCard(1);
+  if (referenceLayout) document.addEventListener('keydown', event => {
+    if (view !== 'cards' || !cards.queue[cards.index] ||
+        document.activeElement.matches('input, select, button, audio')) return;
+    if (event.code === 'Space') {
+      event.preventDefault();
+      $('flash').click();
+    }
+    if (event.key === 'ArrowRight') moveCard(1);
+    if (event.key === 'ArrowLeft' && cards.index > 0) moveCard(-1);
+  });
   $('again').onclick = () => moveCard(1, 'hard');
   $('remember').onclick = () => moveCard(1, 'known');
-  $('repeat-all').onclick = () => changeCardMode('all');
+  $('repeat-all').onclick = () => changeCardMode(referenceLayout && cards.queue.length ? cardMode : 'all');
   $('repeat-hard').onclick = () => changeCardMode('hard');
   for (const button of practiceModes) {
     button.onclick = () => {
       const next = button.dataset.practiceMode;
       if (next === practiceMode) return;
       practiceMode = next;
+      if (referenceLayout) practiceDirection = 'hangul';
       loadPracticeSetup();
       practiceSettingsOpen = false;
       renderPractice();
@@ -737,7 +902,11 @@ export function startVocabularyCourse({
     }
   });
   $('answer').addEventListener('input', () => {
-    if (composing || !practice || practice.completed) return;
+    if (composing || !practice) return;
+    if (practice.completed) {
+      if (referenceLayout) $('answer').value = practice.report.at(-1)?.answer ?? '';
+      return;
+    }
     practice.result = '';
     persistPractice();
     renderPractice();
@@ -774,7 +943,7 @@ export function startVocabularyCourse({
     (currentTask() ? $('answer') : $('restart-practice')).focus();
   };
   $('restart-practice').onclick = restartPractice;
-  $('retry-practice').onclick = () => {
+  if (!referenceLayout) $('retry-practice').onclick = () => {
     const queue = practice.report.filter(item => item.outcome !== 'first').map(item => item.task);
     newPractice(queue,practice.locale);
     renderPractice();
@@ -785,12 +954,16 @@ export function startVocabularyCourse({
   restoreCards();
   restorePractice();
   function routeFromHash() {
-    const destination = location.hash.slice(1);
+    const destination = route();
     navigate(Object.hasOwn(views,destination) ? destination : 'units', false, false);
     $('heading').focus({preventScroll:true});
   }
   window.addEventListener('hashchange', routeFromHash);
-  const initialView = Object.hasOwn(views,location.hash.slice(1)) ? location.hash.slice(1) : 'units';
+  function route() {
+    const hash = location.hash.slice(1);
+    return referenceLayout ? ({study:'cards',hangul:'practice'})[hash] ?? hash : hash;
+  }
+  const initialView = Object.hasOwn(views,route()) ? route() : 'units';
   if (!location.hash) history.replaceState(null, '', `#${initialView}`);
   HanyuCourse.keepHeaderOnEntry();
   navigate(initialView, false, false);
@@ -804,7 +977,7 @@ export function startVocabularyCourse({
     const paths=[...new Set([...groups.flatMap(group=>group.paths),
       ...[alternateAudio?.[1],...extraReadings].map(value=>audioIndex[value])])].filter(Boolean);
     const base=new URL('../',location.href);
-    if (targetLanguage==='ja') {
+    if (targetLanguage==='ja' || referenceLayout) {
       offlineSelection = HanyuCourse.initOfflineAudio($('offline-audio'),chosen().map(word=>audioIndex[word.spoken]).filter(Boolean),base);
     } else {
       HanyuCourse.initOfflineAudio($('offline-audio'),paths,base);
