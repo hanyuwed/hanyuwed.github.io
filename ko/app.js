@@ -1,9 +1,12 @@
-import {entries, units} from './data.js?v=2';
+import {entries as vocabulary, units} from './data.js?v=2';
 import {evaluate, forSearch, spellingTask} from './answers.js?v=3';
 import {KO_AUDIO} from './audio-index.js?v=2';
 import {createGrammar} from './grammar.js';
 
+import { cardExamples } from './card-examples.js';
 import { startVocabularyCourse } from '../vocabulary-course.js';
+
+const entries = vocabulary.map(word => ({...word, example: cardExamples[word.id]}));
 
 startVocabularyCourse({
   entries, units, evaluate, forSearch, spellingTask, audioIndex: KO_AUDIO, createGrammar,

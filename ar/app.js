@@ -1,3 +1,4 @@
+import { cardExamples } from './card-examples.js';
 import { entries, units } from './data.js';
 import { searchArabic } from './answers.js?v=2';
 import { recordings } from './speech-data.js';
@@ -91,7 +92,8 @@ function arabic(text, classes = 'small') {
   return '<bdi class="ar ' + classes + '" lang="ar" dir="rtl">' + escape(text) + '</bdi>';
 }
 const translation = entry => entry[lang][0];
-const shown = entry => decorated ? entry.ar : entry.ar.replace(/[\u064B-\u0652]/gu, '');
+const withMarks = text => decorated ? text : text.replace(/[\u064B-\u0652]/gu, '');
+const shown = entry => withMarks(entry.ar);
 const count = (index, total) => t(index + ' из ' + total, index + ' / ' + total);
 const activePool = () => entries.filter(entry => entry.units.some(id => selected.has(id)) &&
   (kind === 'all' || entry.kind === kind));
@@ -281,11 +283,12 @@ function renderCards() {
   const revealed = deck.revealed.has(deck.index);
   const ar = arabic(shown(entry), 'main-text');
   const gloss = '<span class="meaning">' + escape(translation(entry)) + '</span>';
+  const example = '<div class="below" id="card-example">' + arabic(withMarks(cardExamples[entry.id]),'note') + '</div>';
   return controls + progress(deck.index + 1, deck.queue.length) + '<div class="surface">' +
     '<button type="button" class="flash btn" data-action="flip" aria-expanded="' + revealed + '" aria-controls="card-detail">' +
     (reverse ? gloss : ar) + '<small class="meta">' + (revealed ? t('Скрыть ответ','Javobni yashirish') :
       t('Открыть ответ','Javobni ochish')) + '</small></button><div class="card-detail">' +
-    '<div id="card-detail"' + (revealed ? '' : ' hidden') + '>' + (reverse ? ar : gloss) + '</div>' +
+    '<div id="card-detail"' + (revealed ? '' : ' hidden') + '>' + (reverse ? ar : gloss) + (revealed ? example : '') + '</div>' +
     (!reverse || revealed ? '<div class="wrap below">' + soundButton(entry) + '</div>' : '') +
     '</div></div><div class="actions">' +
     button(t('Ещё учу','Hali o‘rganyapman'),'grade-hard',{pressed:marks.get(entry.id)==='hard'}) +

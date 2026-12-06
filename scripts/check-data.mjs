@@ -5,6 +5,8 @@ import {words as chinese} from '../data.js';
 import {grammarTopics as zhTopics, grammarTasks as zhTasks} from '../chinese-grammar-bank.js';
 import {checkGrammarAnswer as checkChineseGrammar} from '../chinese-grammar.js';
 import {balancedGrammarQueue} from '../grammar-practice.js';
+import {cardExamples as arExamples} from '../ar/card-examples.js';
+import {cardExamples as koExamples} from '../ko/card-examples.js';
 import {entries as arabic} from '../ar/data.js';
 import {recordings as arAudio} from '../ar/speech-data.js';
 import {grammarTasks, grammarTopics, vocabularyIssues} from '../ar/grammar-bank.js';
@@ -62,6 +64,10 @@ translations('Chinese', chinese, 'hanzi');
 translations('French', french.map(entry => ({...entry,
   ru:entry.meanings.map(item => item.ru), uz:entry.meanings.map(item => item.uz)})), 'fr');
 translations('Korean', korean, 'hangul');
+for (const [course, words, examples] of [['Korean',korean,koExamples],['Arabic',arabic,arExamples]]) {
+  assert.equal(Object.keys(examples).length,words.length,course);
+  assert(words.every(word=>populated(examples[word.id])),course+' flashcard examples');
+}
 translations('Japanese', japanese, 'forms');
 const japaneseUnitIds = Array.from({length:10},(_,i)=>i+1);
 assert.equal(jaUnits.length,10);

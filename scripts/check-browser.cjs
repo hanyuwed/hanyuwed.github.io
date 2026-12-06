@@ -29,6 +29,14 @@ const server = http.createServer((req,res)=>{
 
 async function korean(context,base) {
   const page=await context.newPage();
+  await page.goto(base+'ko/#cards');
+  await page.locator('#flash').waitFor();
+  assert.equal(await page.locator('#card-example').isVisible(),false);
+  await page.locator('#flash').click();
+  assert.match(await page.locator('#card-example').textContent(),/\p{Script=Hangul}/u);
+  assert.equal(await page.locator('#card-example').isVisible(),true);
+  await page.locator('#flash').click();
+  assert.equal(await page.locator('#card-example').isVisible(),false);
   await page.goto(base+'ko/#practice');
   await page.locator('#practice-direction').selectOption('translation');
   await page.locator('#start-practice').click();
@@ -477,6 +485,21 @@ async function practiceModeDrafts(context,base) {
 
 async function arabic(context,base) {
   const page=await context.newPage();
+  await page.goto(base+'ar/#cards');
+  const flash=page.locator('[data-action=flip]');
+  await flash.waitFor();
+  assert.equal(await page.locator('#card-example').count(),0);
+  await flash.click();
+  assert.equal(await page.locator('#card-example').isVisible(),true);
+  assert.equal(await page.locator('#card-example bdi').getAttribute('dir'),'rtl');
+  const vocalized = await page.locator('#card-example').textContent();
+  await page.locator('[data-action=toggle-marks]').click();
+  const plain = await page.locator('#card-example').textContent();
+  assert.notEqual(plain,vocalized);
+  await page.locator('[data-action=card-to-arabic]').click();
+  assert.equal(await page.locator('#card-example').count(),0);
+  await flash.click();
+  assert.match(await page.locator('#card-example').textContent(),/\p{Script=Arabic}/u);
   const action=name=>page.locator('[data-grammar="'+name+'"]');
   const topic=id=>page.locator('[data-grammar=topic][data-value="'+id+'"]');
   await page.goto(base+'ar/#practice');
