@@ -1,3 +1,4 @@
+import { cardExamples } from './card-examples.js';
 import { romaji } from './kana.js';
 
 // Vocabulary aligned to units 1–10 of Minna no Nihongo Shokyu I (2nd ed.).
@@ -565,13 +566,6 @@ const expressions = new Set([
   '～や～など','どうもすみません'
 ]);
 
-const examples = {
-  学生: '私は学生です。', 辞書: 'これは日本語の辞書です。', 靴: '靴の売り場はどちらですか。',
-  図書館: '図書館は午前九時からです。', 地下鉄: '地下鉄で学校へ行きます。',
-  お茶: '一緒にお茶を飲みませんか。', 年賀状: 'もう年賀状を書きましたか。',
-  静か: 'この町は静かです。', 音楽: 'どんな音楽が好きですか。', 電池: '電池は箱の中にあります。'
-};
-
 const spellingAliases = {
   'どうぞよろしくお願いします': ['よろしくお願いします'],
   'どうもありがとうございます': ['ありがとうございます'],
@@ -597,5 +591,5 @@ export const entries = vocabulary.flatMap((list, index) => list.split('\n').map(
   const [word, reading, ru, uz] = row.split('|');
   const unit = index + 1;
   return {id: `ja-${unit}-${offset + 1}`, unit, forms: [word, ...(spellingAliases[word] || [])],
-    reading, expression: expressions.has(word), example: examples[word], romanized: romaji(reading), spoken: word.includes('～') || /[0-9]/u.test(word) || readingAudio.has(word) ? reading : word, ru, uz};
+    reading, expression: expressions.has(word), example: cardExamples[index][offset], romanized: romaji(reading), spoken: word.includes('～') || /[0-9]/u.test(word) || readingAudio.has(word) ? reading : word, ru, uz};
 }));

@@ -77,7 +77,13 @@ assert.deepEqual([...new Set(japanese.map(word=>word.unit))],japaneseUnitIds);
 assert.deepEqual([...new Set(jaTopics.map(topic=>topic.unit))],japaneseUnitIds);
 assert.equal(new Set(japanese.map(entry=>entry.unit + '/' + entry.forms[0])).size,japanese.length);
 for (const word of japanese) {
-  assert(jaAudio[word.spoken] && populated(word.reading),word.id);
+  assert(jaAudio[word.spoken] && populated(word.reading) && populated(word.example),word.id);
+  let offset = 0;
+  for (const segment of word.forms[0].split('～').filter(Boolean)) {
+    const index = word.example.indexOf(segment,offset);
+    assert(index >= 0,`${word.id}: example is missing ${segment}`);
+    offset = index + segment.length;
+  }
   for (const [locale,mode] of [['ru','translation'],['uz','translation'],['ru','meaning'],['uz','dictation']]) {
     const task = japaneseTask(word,locale,mode);
     assert(task.accepted.every(answer=>evaluateJapanese(task,answer)==='correct'),word.id);

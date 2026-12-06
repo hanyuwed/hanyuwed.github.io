@@ -1,6 +1,6 @@
 const BASE=new URL(self.registration.scope);
 const CACHE_PREFIX=`hanyuwed:${BASE.pathname}:`;
-const CACHE=CACHE_PREFIX+'v45';
+const CACHE=CACHE_PREFIX+'v46';
 const MEDIA_CACHE='hanyuwed-media:'+BASE.pathname;
 const assetUrl=path=>new URL(path,BASE).href;
 const PAGES=new Map([
@@ -20,7 +20,7 @@ const ASSETS=[
   'chinese-grammar.js','chinese-grammar-bank.js','chinese-grammar.css',
   'fr/','fr/index.html','fr/styles.css?v=4','fr/course-data.js','fr/grammar.js?v=3','fr/answers.js?v=3','fr/app.js?v=10','fr/audio-index.js',
   'ko/','ko/index.html','ko/styles.css','ko/styles.css?v=4','ko/data.js?v=2','ko/answers.js?v=3','ko/app.js?v=13','ko/audio-index.js?v=2','ko/grammar.js','ko/grammar-bank.js',
-  'vocabulary-course.js','ja/','ja/index.html','ja/app.js','ja/styles.css','ja/kana.js','ja/study-materials.js','ja/data.js','ja/answers.js','ja/grammar.js','ja/grammar-bank.js','ja/grammar-exercises.js','ja/audio-index.js',
+  'vocabulary-course.js','ja/','ja/index.html','ja/app.js','ja/styles.css','ja/kana.js','ja/card-examples.js','ja/data.js','ja/answers.js','ja/grammar.js','ja/grammar-bank.js','ja/grammar-exercises.js','ja/audio-index.js',
   'ar/','ar/index.html','ar/styles.css?v=6','ar/data.js','ar/answers.js?v=2','ar/app.js?v=14','ar/speech-data.js',
   'ar/grammar.js','ar/grammar-bank.js',
   'it/','it/index.html','it/styles.css?v=2','it/course-data.js?v=2','it/grammar.js?v=2','it/answers.js','it/audio-index.js','it/app.js?v=13',

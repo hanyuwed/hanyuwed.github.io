@@ -3,13 +3,6 @@ import { entries, units } from './data.js';
 import { evaluate, forSearch, spellingTask } from './answers.js';
 import { JA_AUDIO } from './audio-index.js';
 import { createGrammar } from './grammar.js';
-import { initKana } from './kana.js';
-
-import { initStudyMaterials } from './study-materials.js';
-
-initKana();
-initStudyMaterials();
-
 startVocabularyCourse({
   entries, units, evaluate, forSearch, spellingTask, audioIndex: JA_AUDIO, createGrammar,
   targetLanguage: 'ja', coursePrefix: 'hanyuwed:ja:minna1:',

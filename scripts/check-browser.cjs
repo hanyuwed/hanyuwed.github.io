@@ -55,14 +55,7 @@ async function japanese(context,base) {
   await page.locator('.course-link[href="./ja/"]').click();
   await page.locator('#unit-10').waitFor();
   assert.equal(await page.locator('#unit-grid .tile').count(),10);
-  const reading=page.locator('#reading-guide');
-  await reading.locator('summary').click();
-  assert.equal(await reading.locator('#kana-chart button').count(),46);
-  await reading.locator('#kana-script').selectOption('katakana');
-  assert.match(await reading.locator('#kana-prompt').textContent(),/^\p{Script=Katakana}{1,2}$/u);
-  await reading.locator('#kana-answers button').first().click();
-  assert.match(await reading.locator('#kana-status').textContent(),/\d+ \/ 1$/u);
-  await reading.locator('#kana-next').click();
+  assert.equal(await page.locator('#reading-guide, #lesson-materials, #reading-practice').count(),0);
   await page.locator('#clear-units').click();
   await page.locator('#unit-6').click();
   await page.locator('[data-view=dictionary]').click();
@@ -73,8 +66,11 @@ async function japanese(context,base) {
   await page.locator('#unit-6').click();
   await page.locator('#unit-10').click();
   await page.locator('#start').click();
+  assert.equal(await page.locator('#card-example').isVisible(),false);
   await page.locator('#flash').click();
   assert.equal(await page.locator('#card-word').getAttribute('lang'),'ja');
+  assert.equal(await page.locator('#card-example').isVisible(),true);
+  assert.match(await page.locator('#card-example').textContent(),/[。？」]$/u);
   await page.locator('#again').click();
   await page.locator('#hard-mode').click();
   assert.equal(await page.locator('#card-position').textContent(),'1 / 1');

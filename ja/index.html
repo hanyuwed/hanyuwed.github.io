@@ -49,42 +49,6 @@
         <button type="button" id="clear-units" class="quiet" data-uz="Tanlovni bekor qilish">Снять выбор</button>
       </div>
       <div id="unit-grid" class="tile-grid"></div>
-      <details id="reading-guide">
-        <summary data-uz="Hiragana va katakana">Хирагана и катакана</summary>
-        <p class="meta" data-uz="Hiragana bilan grammatik shakllar va ko‘p yaponcha so‘zlar yoziladi. Katakana o‘zlashma so‘zlarda ko‘p ishlatiladi. Bitta tovushning ikki yozilishini solishtir.">Хираганой пишут грамматические окончания и многие японские слова. Катакана часто встречается в заимствованиях. Сравни две записи одного звука.</p>
-        <div id="kana-chart"></div>
-        <p class="meta" data-uz="Kichik っ keyingi undoshni cho‘zadi: きて va きって. Katakanada ー oldingi unlini cho‘zadi: コーヒー.">Маленькое っ удлиняет следующий согласный, как в きて и きって. В катакане знак ー удлиняет предыдущую гласную, как в コーヒー.</p>
-        <div class="bar">
-          <button type="button" class="btn" data-read="きて" lang="ja">♪ きて</button>
-          <button type="button" class="btn" data-read="きって" lang="ja">♪ きって</button>
-        </div>
-        <h3 data-uz="Kana o‘qish mashqi">Чтение каны</h3>
-        <label for="kana-script" data-uz="Yozuv turi">Азбука</label>
-        <select id="kana-script">
-          <option value="hiragana" data-uz="Hiragana">Хирагана</option>
-          <option value="katakana" data-uz="Katakana">Катакана</option>
-        </select>
-        <p class="hangul" id="kana-prompt" lang="ja"></p>
-        <div class="bar" id="kana-answers" role="group" aria-label="Выбери чтение" data-uz-aria-label="O‘qilishini tanla"></div>
-        <p id="kana-status" class="meta" role="status"></p>
-        <button type="button" id="kana-next" class="btn" data-uz="Keyingi" hidden>Дальше</button>
-      </details>
-      <details id="lesson-materials">
-        <summary data-uz="Dars materiallari">Материалы уроков</summary>
-        <div id="lesson-models"></div>
-      </details>
-      <details id="reading-practice">
-        <summary data-uz="So‘zlarni o‘qish">Чтение слов</summary>
-        <p id="reading-word" class="hangul" lang="ja"></p>
-        <label for="reading-answer" data-uz="Kana yoki romajida yozing">Введи чтение каной или ромадзи</label>
-        <input id="reading-answer" autocomplete="off" spellcheck="false">
-        <div class="bar">
-          <button type="button" id="check-reading" class="btn" data-uz="Tekshirish">Проверить</button>
-          <button type="button" id="next-reading" class="btn" data-uz="Keyingi">Дальше</button>
-        </div>
-        <p id="reading-feedback" role="status" class="meta"></p>
-        <button type="button" id="retry-reading" class="btn" data-uz="Xatolarni takrorlash" hidden>Повторить ошибки</button>
-      </details>
       <div class="selection">
         <p id="selection-count" class="meta" role="status"></p>
         <label><span data-uz="Kartochka turi">Тип карточек</span>
