@@ -120,6 +120,28 @@ const FR_LEGACY_NOTES = {
     'Ot oldidan «bor» degani. Vaqt miqdori oldidan «… oldin» ma’nosida ham keladi.']
 };
 
+const FR_BOOK_UZ_REVISIONS = {
+  'un prénom':'ism', 'une lettre':'harf', 'épeler':'harflab aytmoq', 'répéter':'takrorlamoq',
+  'un cours':'dars, mashg‘ulot', 'une adresse mail':'elektron pochta manzili',
+  'un point':'nuqta', 'une arobase':'@ belgisi', 'un tiret':'chiziqcha', 'un tiret bas':'pastki chiziq',
+  'un étudiant':'talaba', 'une étudiante':'talaba qiz', 'le nom de famille':'familiya',
+  'compter':'sanamoq', 'un boulanger':'novvoy', 'une boulangerie':'novvoyxona',
+  'une pâtisserie':'qandolat mahsuloti', 'le goûter':'peshindan keyingi yengil ovqat',
+  'le dîner':'kechki ovqat', 'le déjeuner':'tushlik', 'le petit-déjeuner':'nonushta',
+  'un arrêt':'bekat', 'une gare':'vokzal', 'un quai':'platforma, qirg‘oq bo‘yi',
+  'une location':'ijara', 'un hôte / une hôtesse':'mezbon',
+  'une rentrée':'ta’tildan keyin o‘qish boshlanishi',
+  'la rentrée':'ta’tildan keyin o‘qish boshlanishi', 'les grandes vacances':'yozgi ta’til',
+  'un rendez-vous':'belgilangan uchrashuv', 'une piqûre':'ukol, chaqish',
+  'un enfant':'bola', 'le petit-fils':'nabira o‘g‘il', 'la petite-fille':'nabira qiz',
+  'un fils':'o‘g‘il', 'une fille':'qiz', 'un plat principal':'asosiy taom',
+  'les pâtes':'makaron', 'les légumes secs':'quritilgan dukkaklilar', 'le sel':'tuz',
+  'un coupe-vent':'shamoldan himoyalovchi kurtka', 'une randonnée':'piyoda sayr',
+  'le col':'yoqa yoki tog‘ dovoni', 'une poêle':'tova',
+  'un four':'duxovka, pech', 'une gousse d’ail':'sarimsoq bo‘lagi', 'la farine':'un',
+  'un logement':'turar joy', 'un aménagement':'jihozlash, joylashtirish', 'une entrée':'dahliz yoki gazak'
+};
+
 function frenchCurriculum(entries) {
   const key = value => normalizeSpelling(value).replace(/^(?:le |la |les |l'|un |une |des )/, '');
   const original = new Map(entries.map(entry => [key(entry.fr), entry]));
@@ -140,4 +162,32 @@ function frenchCurriculum(entries) {
         lessons:[lesson], curriculumNote:[noteRu,noteUz], curriculumExample:example});
     }
   }
+}
+
+function mergeFrenchGlossary(entries, rows) {
+  const key = text => normalizeSpelling(text).replace(/[.!]$/, '');
+  const lemma = text => key(text).replace(/^(?:un |une |le |la |les |l')/,'');
+  const originals = new Map();
+  const annotations = new Map();
+  for (const entry of entries) {
+    const fr = key(entry.fr);
+    const choices = originals.get(fr) || [];
+    choices.push(entry);
+    originals.set(fr, choices);
+    if (entry.curriculumNote?.some(Boolean) || entry.curriculumExample) annotations.set(lemma(entry.fr),entry);
+  }
+  return rows.map(([lesson,fr,ru,uz],index) => {
+    const choices = originals.get(key(fr)) || [];
+    const original = choices.find(entry=>!entry.bookLesson && entry.lessons.includes(lesson)) ||
+      choices.find(entry=>!entry.bookLesson);
+    if (original) {
+      original.bookLesson = lesson;
+      return original;
+    }
+    const example = annotations.get(lemma(fr));
+    const entry = {id:'fr-book:'+lesson+':'+(index+1),fr,meanings:[{ru,uz:FR_BOOK_UZ_REVISIONS[fr] || uz}],sources:[],
+      lessons:[lesson],bookLesson:lesson,curriculumNote:example?.curriculumNote,curriculumExample:example?.curriculumExample};
+    entries.push(entry);
+    return entry;
+  });
 }

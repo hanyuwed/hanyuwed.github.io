@@ -30,6 +30,28 @@
 .grammar-units label { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 4px; }
 .french-keys { flex-wrap: wrap; }
 .french-keys button { min-width: 44px; min-height: 44px; padding-inline: 8px; }
+.fr-study .filters { margin: 0 0 8px; }
+.fr-study .unit-change { text-decoration: none; }
+.fr-study .session-tools { margin-bottom: 22px; }
+.fr-study .session-tools .text-button { margin: 0; }
+.fr-study .progress { margin-bottom: 15px; }
+.fr-study .flashcard { gap: 0; }
+.fr-study .card-content { display: block; width: 100%; }
+.fr-study .fr-word {
+  display: block;
+  font: 400 clamp(2.125rem, 6vw, 3.8rem)/1.15 var(--serif);
+  overflow-wrap: anywhere;
+}
+.fr-study .translation { margin: 15px auto 0; }
+.fr-study .note { margin-inline: auto; }
+.fr-study .card-example { display: block; margin-top: 9px; color: var(--muted); font-size: .875rem; }
+.fr-study .under-card:empty { display: none; }
+.fr-study .under-card button { margin: 0; }
+.fr-study .deck-nav .round { background: var(--paper); }
+.fr-dictionary .word { grid-template-columns: minmax(0,1fr) minmax(0,1.4fr) 44px; }
+.fr-dictionary .word-hanzi { font: 400 1.2rem/1.2 var(--serif); overflow-wrap: anywhere; }
+.fr-dictionary .word-list { list-style: none; padding: 0; }
+.fr-dictionary .dictionary-unit { min-height: 44px; }
 body {
   margin: 0;
   background: var(--bg);

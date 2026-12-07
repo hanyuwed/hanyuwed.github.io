@@ -74,6 +74,7 @@ let selected = new Set(Array.isArray(savedSelection) ? savedSelection.filter(s =
 const progress = Object.create(null);
 const entries = COURSE.entries;
 frenchCurriculum(entries);
+const bookEntries = mergeFrenchGlossary(entries, FR_BOOK_LEXICON);
 const keyFor = id => PREFIX + 'progress:v1:' + id;
 for (const entry of entries) {
   const stored = storage.read(keyFor(entry.id), null);
@@ -132,7 +133,8 @@ function variants(fr) {
 }
 
 function selectedEntries() {
-  return entries.filter(entry => entry.lessons.some(id => selected.has(id)) || entry.sources.some(source => selected.has(source.section)));
+  return entries.filter(entry => (entry.bookLesson && selected.has(entry.bookLesson)) ||
+    entry.sources.some(source => selected.has(source.section)));
 }
 
 function topicEntries(id) {
@@ -141,7 +143,7 @@ function topicEntries(id) {
 
 function tagFor(entry) {
   const source = entry.sources.find(s => selected.has(s.section)) || entry.sources[0];
-  const lesson = entry.lessons.find(id => selected.has(id)) || entry.lessons[0];
+  const lesson = entry.bookLesson || entry.lessons.find(id => selected.has(id)) || entry.lessons[0];
   return lesson ? 'Dossier ' + lesson.split('.')[0] + ' · Leçon ' + lesson.split('.')[1] : tr(TOPICS[source.topic].slice(1));
 }
 
@@ -251,7 +253,7 @@ function topicsPage() {
   const tiles = FR_DOSSIERS.map(([fr,ru,uz,lessons],index) => {
     const unit = index + 1;
     const ids = lessons.map((_,lesson) => unit+'.'+(lesson+1));
-    const group = entries.filter(entry => entry.lessons.some(id => ids.includes(id)));
+    const group = bookEntries.filter(entry => ids.includes(entry.bookLesson));
     const all = ids.every(id => selected.has(id));
     const known = group.filter(entry => progress[entry.id] === 'known').length;
     const hard = group.filter(entry => progress[entry.id] === 'hard').length;
@@ -293,7 +295,7 @@ function saveCards() {
 function restoreCards() {
   const saved = storage.read(cardsKey,null);
   if (!saved || saved.selection!==selectionId() || !Array.isArray(saved.ids)) return;
-  const queue = itemsFromIds(selectedEntries(),saved.ids,item => item.id);
+  const queue = itemsFromIds(entries,saved.ids,item => item.id);
   if (!queue || !Number.isInteger(saved.index) || saved.index<0 || saved.index>queue.length) return;
   cardState = {queue,index:saved.index,back:saved.back===true};
   cardDirection = saved.cardDirection==='to-fr' ? 'to-fr' : 'from-fr';
@@ -306,40 +308,50 @@ function cardsPage() {
   const entry = queue[index];
   const hardCount = hardEntries().length;
   const toFrench = cardDirection === 'to-fr';
-  const controls = '<div class="toolbar">' +
-    actionButton(hardOnly ? t('Все карточки','Barcha kartochkalar') : t('Трудные','Qiyinlar') + ' · ' + hardCount,
-      'hard','secondary','aria-pressed="' + hardOnly + '"') +
-    actionButton((toFrench ? lang.toUpperCase() + ' → FR' : 'FR → ' + lang.toUpperCase()),'card-direction','secondary',
-      'title="' + esc(t('Сменить направление','Yo‘nalishni almashtirish')) + '"') +
-    actionButton(t('Перемешать','Aralashtirish'),'shuffle','text-button') + '</div>';
-  const backButton = actionButton(t('Назад','Oldingi'),'previous-card','secondary',index===0 ? 'disabled' : '');
-  if (!entry) return '<section class="study stack">' + controls +
-    '<div class="box stack"><p>' + (queue.length ? t('Повторение завершено.','Takrorlash tugadi.') :
-      hardOnly ? t('В выбранных темах пока нет трудных карточек. Отмечай их кнопкой «Ещё учу».',
-        'Tanlangan mavzularda qiyin kartochkalar yo‘q. Ularni «Hali o‘rganyapman» tugmasi bilan belgila.') :
-      t('Выбери хотя бы одну тему.','Kamida bitta mavzuni tanlang.')) + '</p>' +
-    '<div class="row">' +
-    (queue.length ? backButton + actionButton(t('Начать заново','Qayta boshlash'),'shuffle') : '') +
-    (hardCount ? actionButton(t('Повторить трудные','Qiyinlarini takrorlash') + ' · ' + hardCount,
-      'repeat-hard','primary') : '') +
-    '<a href="#topics">' + t('Выбрать темы','Mavzularni tanlash') + '</a></div></div></section>';
+  const units = [...new Set(selectedEntries().map(item=>item.bookLesson?.split('.')[0]).filter(Boolean))];
+  const unitLabel = units.length===1 ? 'Dossier '+units[0] :
+    units.length===8 ? t('Все юниты','Barcha dossyelar') : units.length ?
+      t('Юниты: ','Dossyelar: ')+units.join(', ') : t('Выбрать уроки','Darslarni tanlash');
+  const direction = toFrench ? lang.toUpperCase()+' → FR' : 'FR → '+lang.toUpperCase();
+  const controls = '<div class="filters"><a href="#topics" class="unit-change">'+esc(unitLabel)+' <span aria-hidden="true">⌄</span></a>'+
+    actionButton(direction+' ⇄','card-direction','text-button','aria-label="'+esc(t('Сменить направление','Yo‘nalishni almashtirish'))+'"')+
+    '</div><div class="session-tools"><div class="segments">'+
+    actionButton(t('Все','Barchasi'),'all-cards',hardOnly?'':'selected','aria-pressed="'+!hardOnly+'"')+
+    actionButton(t('Трудные','Qiyin so‘zlar')+' '+hardCount,'hard',hardOnly?'selected':'','aria-pressed="'+hardOnly+'"')+
+    '</div>'+actionButton(t('↝ Перемешать','↝ Aralashtirish'),'shuffle','text-button')+'</div>';
+  if (!entry) {
+    const heading = queue.length ? t('Круг завершён','Takrorlash yakunlandi') :
+      hardOnly ? t('Трудных слов пока нет','Hozircha qiyin so‘zlar yo‘q') : t('Выбери уроки','Darslarni tanla');
+    const detail = queue.length ? t('Карточек в круге: ','Davradagi kartochkalar: ')+queue.length :
+      hardOnly ? t('После открытия ответа нажми «Ещё учу». Слово появится здесь для повторения.',
+        'Javobni ochgach, «Hali o‘rganyapman» tugmasini bos. So‘z shu ro‘yxatga qo‘shiladi.') : '';
+    return '<section class="fr-study">'+controls+'<div class="empty"><span aria-hidden="true">FR</span><h2>'+esc(heading)+'</h2>'+
+      (detail?'<p>'+esc(detail)+'</p>':'')+
+      (hardCount?actionButton(t('Повторить трудные','Qiyin so‘zlarni takrorlash'),'repeat-hard','primary'):'')+
+      (queue.length?actionButton(t('Начать новый круг','Yana bir bor takrorlash'),'shuffle','secondary'):
+        hardOnly?actionButton(t('Ко всем карточкам','Barcha kartochkalarga qaytish'),'all-cards','primary'):'')+
+      '</div></section>';
+  }
   const example = lexicalExample(entry);
-  const text = back ? (toFrench ? entry.fr : translation(entry)) : (toFrench ? translation(entry) : entry.fr);
-  const displayFrench = back === toFrench;
-  return '<section class="study stack">' + controls +
-    '<p class="card-top"><span>' + esc(tagFor(entry)) + '</span><span>' + (index + 1) + ' / ' + queue.length + '</span></p>' +
-    '<progress class="progress" aria-label="' + t('Ход повторения','Takrorlash jarayoni') + '" max="' + queue.length + '" value="' + index + '"></progress>' +
-    '<button type="button" class="flashcard" data-action="flip" aria-pressed="' + back + '">' +
-    '<span class="prompt"' + (displayFrench ? ' lang="fr"' : '') + '>' + esc(text) + '</span>' +
-    (back ? '<span class="translation"'+(displayFrench?'':' lang="fr"')+'>'+
-      esc(displayFrench ? translation(entry) : entry.fr)+'</span><span class="note">'+esc(lexicalNote(entry))+'</span>' : '') +
-    (back && example ? '<span class="translation muted" lang="fr">' + esc(example) + '</span>' : '') +
-    '<span class="flip-hint">' + (back ? t('Вернуться к вопросу','Savolga qaytish') : t('Показать ответ','Javobni ko‘rish')) + '</span></button>' +
-    '<div class="study-nav">' + (back || !toFrench ? sound(entry.fr) : '<span></span>') +
-    '<div class="row">' + actionButton(t('Ещё учу','Hali o‘rganyapman'),'grade-hard','secondary',back ? '' : 'disabled') +
-    actionButton(t('Помню','Esimda'),'grade-known','primary',back ? '' : 'disabled') + '</div></div>' +
-    '<div class="row">' + backButton +
-    actionButton(t('Вперёд','Keyingi'),'next-card') + '</div>' + soundRegion() + '</section>';
+  const frontIsTranslation = toFrench && !back;
+  const word = frontIsTranslation ? translation(entry) : entry.fr;
+  const grade = '<div class="assess"'+(back?'':' hidden')+'>'+
+    actionButton(t('↺ Ещё учу','↺ Hali o‘rganyapman'),'grade-hard','','id="again"')+
+    actionButton(t('Помню ✓','Esimda ✓'),'grade-known','','id="remember"')+'</div>';
+  return '<section class="fr-study">'+controls+'<div class="card-top"><span>'+esc(tagFor(entry))+'</span><span>'+
+    (index+1)+' / '+queue.length+'</span></div>'+
+    '<progress class="progress" aria-label="'+t('Ход повторения','Takrorlash jarayoni')+'" max="'+queue.length+'" value="'+index+'"></progress>'+
+    '<button type="button" class="flashcard'+(back?' revealed':'')+'" data-action="flip" aria-pressed="'+back+'">'+
+    '<span class="corner" aria-hidden="true">FR</span><span class="card-content"><span class="'+
+    (frontIsTranslation?'front-ru':'fr-word')+'"'+(frontIsTranslation?'':' lang="fr"')+'>'+esc(word)+'</span>'+
+    (back?'<span class="translation">'+esc(translation(entry))+'</span><span class="note">'+esc(lexicalNote(entry))+'</span>':'')+
+    (back && example?'<span class="card-example" lang="fr">'+esc(example)+'</span>':'')+'</span>'+
+    '<span class="flip-hint">'+(back?t('Вернуться к вопросу','Savolga qaytish'):t('Нажми, чтобы проверить себя ↗','Javobni ko‘rish uchun bos ↗'))+'</span></button>'+
+    '<div class="under-card">'+(back||!toFrench ? actionButton(t('♪ Произношение','♪ Talaffuz'),'sound','text-button','data-text="'+esc(entry.fr)+'"'):'')+'</div>'+
+    grade+'<div class="before-answer"'+(back?' hidden':'')+'>'+t('Вспомни значение, затем открой ответ.','Ma’nosini esla, keyin javobni och.')+'</div>'+
+    '<div class="deck-nav">'+actionButton('←','previous-card','round','aria-label="'+t('Назад','Oldingi')+'"'+(index===0?' disabled':''))+
+    '<span>'+t('Без спешки — в своём темпе','Shoshilmay, o‘zingga qulay tezlikda')+'</span>'+
+    actionButton('→','next-card','round','aria-label="'+t('Вперёд','Keyingi')+'"')+'</div>'+soundRegion()+'</section>';
 }
 
 const FORMS = {
@@ -764,7 +776,9 @@ function practicePage() {
 }
 
 function dictionaryResults() {
-  const scope = dictFilter==='selected' ? selectedEntries() : dictFilter==='all' ? entries : topicEntries(dictFilter);
+  const scope = dictFilter==='selected' ? selectedEntries() : dictFilter==='all' ? bookEntries :
+    dictFilter==='supplementary' ? entries.filter(entry=>!entry.bookLesson) :
+    bookEntries.filter(entry=>entry.bookLesson.startsWith(dictFilter+'.'));
   const words = HanyuCourse.rankedDictionary(scope, wordQuery,
     entry => [entry.fr,...entry.meanings.flatMap(row=>[row.ru,row.uz])], searchSpelling);
   const count = $('word-results');
@@ -775,8 +789,8 @@ function dictionaryResults() {
     const verb = entry.fr.toLowerCase();
     const grammar = [COURSE.present.some(e=>e.verb===verb)?'present':'', COURSE.past.some(e=>e.verb===verb)?'past':'']
       .filter(Boolean).map(where=>'<a href="#practice/'+where+'/'+encodeURIComponent(verb)+'" lang="fr">'+tr(MODES[where])+'</a>').join(' · ');
-    return '<li class="word box"><div><strong lang="fr">'+esc(entry.fr)+'</strong>' +
-      (grammar?'<p>'+grammar+'</p>':'')+'</div><div><p>'+esc(translation(entry))+'</p>'+
+    return '<li class="word-box word"><div><strong lang="fr" class="word-hanzi">'+esc(entry.fr)+'</strong>' +
+      (grammar?'<p>'+grammar+'</p>':'')+'</div><div><p class="word-ru">'+esc(translation(entry))+'</p>'+
       (example?'<p lang="fr" class="detail">'+esc(example)+'</p>':'')+
       (entry.translationNote?'<p class="detail">'+t('Узбекский перевод дополнен для курса.','O‘zbekcha tarjima kurs uchun to‘ldirilgan.')+'</p>':'')+
       '</div>'+sound(entry.fr,true)+'</li>';
@@ -784,13 +798,15 @@ function dictionaryResults() {
 }
 
 function dictionaryPage() {
-  const filters = [['all',t('Все темы','Barcha mavzular')],['selected',t('Выбранные темы','Tanlangan mavzular')],
-    ...Object.entries(TOPICS).map(([id,[fr,ru,uz]])=>[id,t(ru,uz)])];
-  return '<section class="dictionary"><div class="form-grid"><label class="field"><span>'+t('Поиск','Qidiruv')+
-    '</span><input type="search" id="word-query" value="'+esc(wordQuery)+'" placeholder="'+
-    t('Слово или выражение на FR, RU, UZ','FR, RU, UZ tilidagi so‘z yoki ibora')+'"></label><label class="field"><span>'+
-    t('Тема','Mavzu')+'</span><select id="word-filter">'+filters.map(([id,label])=>'<option value="'+id+'"'+
-    (dictFilter===id?' selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label></div><p class="detail" id="word-results" role="status"></p>'+
+  const filters = [['all',t('Все уроки','Barcha darslar')],['selected',t('Выбранные уроки','Tanlangan darslar')],
+    ...FR_DOSSIERS.map(([,ru,uz],i)=>[String(i+1),'Dossier '+(i+1)+' · '+t(ru,uz)]),
+    ['supplementary',t('Дополнительные слова','Qo‘shimcha so‘zlar')]];
+  return '<section class="dictionary fr-dictionary"><label class="search"><span aria-hidden="true">⌕</span>'+
+    '<input type="search" id="word-query" autocomplete="off" aria-label="'+t('Поиск слова','So‘z qidirish')+
+    '" value="'+esc(wordQuery)+'" placeholder="'+t('Французское слово или перевод','Fransuzcha so‘z yoki tarjima')+
+    '"></label><select class="dictionary-unit" aria-label="'+t('Уроки словаря','Lug‘at darslari')+'" id="word-filter">'+
+    filters.map(([id,label])=>'<option value="'+id+'"'+(dictFilter===id?' selected':'')+'>'+esc(label)+'</option>').join('')+
+    '</select><p class="muted" id="word-results" role="status"></p>'+
     soundRegion()+'<ul class="word-list" id="word-list"></ul></section>';
 }
 
@@ -829,8 +845,10 @@ function render() {
   $('brand-course').textContent = t('Французский по карточкам', 'Fransuz tili kartochkalarda');
   $('language-switch').setAttribute('aria-label',t('Язык обучения','O‘rganish tili'));
   $('help').setAttribute('aria-label',t('Как пользоваться','Qanday foydalaniladi?'));
-  $('nav').innerHTML = Object.entries(VIEWS).map(([id,label]) =>
-    anchor(id,tr(id==='topics' ? HanyuCourse.labels.units : label),view===id)).join('');
+  $('nav').innerHTML = Object.entries(VIEWS).map(([id,label]) => id==='dictionary'
+    ? '<a href="#dictionary"'+(view===id?' aria-current="page"':'')+'>'+esc(tr(label))+
+      ' <span id="wordCount">'+bookEntries.length+'</span></a>'
+    : anchor(id,tr(id==='topics' ? HanyuCourse.labels.units : label),view===id)).join('');
   $('nav').ariaLabel = t('Разделы','Bo‘limlar');
   $('footer-detail').textContent = storage.available ?
     t('Прогресс хранится в этом браузере','Natijalar shu brauzerda saqlanadi') :
@@ -1115,9 +1133,12 @@ document.addEventListener('click',event=>{
   if (action==='flip') { cardState.back = !cardState.back; }
   if (action==='shuffle') cardsStart();
   if (action==='card-direction') { cardDirection = cardDirection==='to-fr'?'from-fr':'to-fr'; if (cardState) cardState.back=false; }
-  if (action==='hard'||action==='repeat-hard') {
-    hardOnly = action==='repeat-hard' || !hardOnly;
-    cardsStart();
+  if (['hard','repeat-hard','all-cards'].includes(action)) {
+    const nextHardOnly = action!=='all-cards';
+    if (nextHardOnly!==hardOnly || action==='repeat-hard' || !cardState.queue[cardState.index]) {
+      hardOnly = nextHardOnly;
+      cardsStart();
+    }
   }
   if (action==='previous-card'||action==='next-card') {
     const offset = action==='previous-card' ? -1 : 1;
