@@ -671,18 +671,6 @@ function grammarQuotaSummary(amount) {
   return shortages.length ? counts+'. '+t('Не хватает заданий: ','Mashqlar yetarli emas: ')+shortages.join(', ')+'.' : counts;
 }
 
-function grammarUnitButtons() {
-  return '<div class="bar grammar-unit-picker" role="group" aria-label="'+t('Выбранные юниты','Tanlangan yunitlar')+'">'+
-    FR_DOSSIERS.map(([,ru,uz],index)=>{
-      const unit = index+1;
-      const topics = grammarTopics.filter(topic=>topic.unit===unit);
-      const count = topics.filter(topic=>grammarPicked.has(topic.id)).length;
-      const state = count===topics.length?'true':count?'mixed':'false';
-      return actionButton(t('Юнит ','Yunit ')+unit,'grammar-pick-unit','secondary','data-id="'+unit+
-        '" aria-pressed="'+state+'" title="'+esc(t(ru,uz))+'"');
-    }).join('')+'</div>';
-}
-
 function unitGrammarOptions() {
   const selected = grammarPool();
   const styles = [['single',t('По теме','Mavzu bo‘yicha')],['mixed',t('Перемешанный','Aralash')]];
@@ -691,7 +679,7 @@ function unitGrammarOptions() {
     'data-id="'+id+'" aria-pressed="'+(grammarStyle===id)+'"')).join('')+'</div>'+
     (grammarTopicsOpen && practice && practice.index<practice.queue.length ?
       actionButton(t('Продолжить задания','Mashqlarni davom ettirish'),'grammar-resume','secondary'):'')+
-    '</div>'+(grammarStyle==='mixed'?grammarUnitButtons():'')+'<div class="controls grammar-filters">'+
+    '</div><div class="controls grammar-filters">'+
     '<label>'+t('Юнит','Yunit')+'<select id="grammar-unit"><option value="0">'+t('Все юниты','Barcha yunitlar')+
     '</option>'+FR_DOSSIERS.map(([,ru,uz],index)=>'<option value="'+(index+1)+'"'+(grammarFilter===index+1?' selected':'')+
       '>'+(index+1)+' · '+esc(t(ru,uz))+'</option>').join('')+'</select></label><label>'+
@@ -1212,17 +1200,12 @@ document.addEventListener('click',event=>{
     focusGrammarPanel(grammarTopicsOpen ? 'grammar-unit' : 'grammar-round');
     return;
   }
-  if (['grammar-mode','grammar-pick','grammar-all','grammar-clear','grammar-all-unit','grammar-pick-unit'].includes(action)) {
+  if (['grammar-mode','grammar-pick','grammar-all','grammar-clear','grammar-all-unit'].includes(action)) {
     if (action==='grammar-mode') {
       grammarStyle=id;
       if (id==='single') grammarPicked = new Set([...grammarPicked].slice(0,1));
     } else if (action==='grammar-clear') grammarPicked.clear();
     else if (action==='grammar-all-unit') grammarPicked = new Set(grammarTopics.filter(topic=>topic.unit===grammarFilter).map(topic=>topic.id));
-    else if (action==='grammar-pick-unit') {
-      const topics = grammarTopics.filter(topic=>topic.unit===Number(id));
-      const remove = topics.every(topic=>grammarPicked.has(topic.id));
-      for (const topic of topics) remove ? grammarPicked.delete(topic.id) : grammarPicked.add(topic.id);
-    }
     else if (action==='grammar-all') for (const topic of filteredGrammarTopics()) grammarPicked.add(topic.id);
     else if (grammarStyle==='single') grammarPicked = new Set([id]);
     else if (grammarPicked.has(id)) grammarPicked.delete(id);
