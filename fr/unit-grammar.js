@@ -85,11 +85,29 @@ const FR_UNIT_EXERCISES = FR_GRAMMAR_GROUPS.flatMap(([unit, topic, ru, uz, label
   const needed = FR_GRAMMAR_TOPIC_SIZE - authored.length;
   if (additions.length<needed) throw new Error(topic+' needs '+needed+' additional questions');
   const selected = Array.from({length:needed},(_,index)=>additions[Math.floor(index*additions.length/needed)]);
-  return [...authored,...selected].map(([title,answer]) => {
+  return [...authored,...selected].map(([title,answer],index) => {
     const solution = title.replace('___',answer).replace(/\s*\([^()]*\)/g,'');
-    return {id:'fr-unit:' + unit + ':' + title, unit, topic:[topic,ru,uz], title, label, fr:true, accepted:[answer], solution};
+    return {id:'fr-unit:' + unit + ':' + title, unit, topic:[topic,ru,uz], title, label, fr:true, accepted:[answer], solution,
+      rule:FR_GRAMMAR_RULES[topic], kind:index%3===2?'input':'choice'};
   });
 });
+
+const FR_GRAMMAR_FORMS = new Map(FR_GRAMMAR_GROUPS.map(([,topic])=>[topic,
+  [...new Set(FR_UNIT_EXERCISES.filter(item=>item.topic[0]===topic).map(item=>item.accepted[0].toLowerCase()))]]));
+
+function frenchGrammarChoices(item) {
+  const topic = item.topic[0];
+  const correct = item.accepted[0];
+  const seed = Array.from(item.id).reduce((hash,char)=>(Math.imul(hash,31)+char.codePointAt(0))>>>0,0);
+  let candidates = FR_GRAMMAR_DISTRACTORS[topic] || FR_GRAMMAR_FORMS.get(topic);
+  if (topic==='Pays et prépositions') {
+    candidates = ['de','du','des','d’'].includes(correct) ? ['de','du','des','d’'] : ['en','au','aux','à'];
+  }
+  const wrong = candidates.filter(value=>value!==correct.toLowerCase());
+  const options = [0,1].map(index=>wrong[(seed+index)%wrong.length]);
+  options.splice((seed>>>8)%3,0,correct);
+  return options;
+}
 
 function frenchGrammarQuotas(pool, units, amount) {
   if (!units.length || !Number.isSafeInteger(amount) || amount<1) return [];

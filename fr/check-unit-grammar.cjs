@@ -1,8 +1,8 @@
 const fs=require('node:fs');
 const assert=require('node:assert/strict');
 const root=__dirname;
-const files=['book-lexicon.js','grammar-supplement.js','unit-grammar.js'].map(name=>fs.readFileSync(root+'/'+name,'utf8'));
-const {lex,tasks}=new Function(files.join('\n')+';return {lex:FR_BOOK_LEXICON,tasks:FR_UNIT_EXERCISES}')();
+const files=['book-lexicon.js','grammar-supplement.js','grammar-guidance.js','unit-grammar.js'].map(name=>fs.readFileSync(root+'/'+name,'utf8'));
+const {lex,tasks,choices}=new Function(files.join('\n')+';return {lex:FR_BOOK_LEXICON,tasks:FR_UNIT_EXERCISES,choices:frenchGrammarChoices}')();
 const words=s=>(s.toLowerCase().match(/[a-zàâäçéèêëîïôöùûüÿœæ]+/gu)||[]);
 const functional=new Set(words("je j tu il elle on nous vous ils elles un une le la l les du de d des au aux en à ne n pas se s me m te t sa ses ma mes ton ta tes nos notre votre vos mon leur leurs son quel quelle ce cet cette ces y lui eux et avec vers oui si lina léo"));
 const first=new Map();
@@ -50,6 +50,14 @@ assert.deepEqual(Object.fromEntries(Object.entries(unknown).map(([word,units])=>
 assert.equal(new Set(tasks.map(task=>task.id)).size,tasks.length);
 const counts=Array.from({length:8},(_,i)=>tasks.filter(task=>task.unit===i+1).length);
 const byTopic = new Map();
-for (const task of tasks) byTopic.set(task.topic[0],(byTopic.get(task.topic[0]) || 0)+1);
+for (const task of tasks) {
+  assert(task.rule?.every(Boolean),task.id);
+  if (task.kind==='choice') {
+    const options=choices(task);
+    assert.equal(new Set(options).size,3,task.id);
+    assert(options.every(Boolean) && options.includes(task.accepted[0]),task.id);
+  }
+  byTopic.set(task.topic[0],(byTopic.get(task.topic[0]) || 0)+1);
+}
 assert([...byTopic.values()].every(count=>count===24));
 console.log('Vocabulary audit passed. '+byTopic.size+' topics × 24 questions. By unit: '+counts.join(', '));

@@ -574,7 +574,8 @@ function restorePosition(saved, length, fallbackIndex = 0) {
       feedback:Object.hasOwn(MESSAGES,reply.feedback) ? reply.feedback : null,
       attempts:Number.isSafeInteger(reply.attempts) && reply.attempts>0 ? reply.attempts : 0,
       firstCorrect:reply.firstCorrect===true,correct:reply.correct===true,shown:reply.shown===true,
-      hintUsed:reply.hintUsed===true,heard:reply.heard===true
+      hintUsed:reply.hintUsed===true,heard:reply.heard===true,grammarDone:reply.grammarDone===true,
+      ruleOpen:reply.ruleOpen===true
     };
   }) : [];
   return {index,replies};
@@ -768,20 +769,53 @@ function resultPage() {
       '<a href="#topics">'+t('Выбрать темы','Mavzularni tanlash')+'</a>')+'</div></section>';
 }
 
+function grammarQuestionPage(item, reply, last) {
+  const unit = FR_DOSSIERS[item.unit-1];
+  const done = reply?.grammarDone || reply?.correct || reply?.shown;
+  const rule = esc(tr(item.rule));
+  const choices = item.kind==='choice';
+  const options = choices ? frenchGrammarChoices(item).map(option=>{
+    const right = done && item.accepted.includes(option);
+    const wrong = done && !right && reply.draft===option;
+    return actionButton(option,'grammar-answer','secondary','lang="fr" data-text="'+esc(option)+'"'+
+      (done?' disabled':'')+(right?' data-graded="right"':wrong?' data-graded="wrong"':''));
+  }).join('') : '';
+  const response = choices ? '<div class="options grammar-options" role="group" aria-label="'+
+    t('Варианты ответа','Javob variantlari')+'">'+options+'</div>' :
+    '<form id="grammar-write"><label class="grammar-input-label" for="grammar-answer-text">'+t('Твой ответ','Javobingiz')+'</label>'+
+    '<input class="grammar-answer" id="grammar-answer-text" name="answer" type="text" lang="fr" value="'+esc(reply?.draft || '')+
+    '" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="160"'+(done?' readonly':' required')+'>'+
+    (done?'':'<button class="primary" type="submit">'+t('Проверить','Tekshirish')+'</button>')+'</form>';
+  const status = reply?.correct ? t('Верно','To‘g‘ri') : reply?.attempts ?
+    t('Правильный ответ','To‘g‘ri javob') : t('Пропущено','O‘tkazildi');
+  return '<div class="grammar fr-grammar grammar-quiz"><div class="row fr-grammar-round" id="grammar-round" tabindex="-1"><div>'+
+    '<strong class="grammar-quiz-unit">'+t('Юнит ','Yunit ')+item.unit+' · '+esc(t(unit[1],unit[2]))+
+    '</strong><p class="meta">'+esc(t(item.topic[1],item.topic[2]))+'</p></div>'+
+    actionButton(t('К темам','Mavzularga'),'grammar-back','secondary')+'</div>'+
+    '<p class="meta">'+(practice.index+1)+' '+t('из','/ ')+' '+practice.queue.length+'</p>'+
+    '<progress class="progress" max="'+practice.queue.length+'" value="'+(practice.index+(done?1:0))+
+    '" aria-label="'+t('Выполнено заданий','Bajarilgan mashqlar')+'"></progress>'+
+    '<section class="box surface grammar-question"><h2>'+(choices?t('Выбери ответ','Javobni tanla'):t('Введи ответ','Javobni yoz'))+'</h2>'+
+    '<p class="grammar-cue">'+esc(tr(item.label))+'</p><p class="prompt grammar-prompt" lang="fr">'+esc(item.title)+'</p>'+
+    response+
+    (done ? '<div class="grammar-feedback'+(reply.correct?'':' not-yet')+'" id="grammar-feedback" role="status" tabindex="-1"><strong>'+
+      status+'</strong><p lang="fr" class="grammar-solution">'+esc(item.solution)+'</p><p>'+rule+'</p></div>'+
+      actionButton(last?t('Посмотреть итог','Natijani ko‘rish'):t('Следующее задание','Keyingi mashq'),'next-question','primary','id="next"') :
+      actionButton(t('Пропустить','O‘tkazib yuborish'),'grammar-skip','secondary'))+
+    '</section><details class="box surface grammar-rule" id="grammar-rule"'+(reply?.ruleOpen?' open':'')+'>'+
+    '<summary>'+t('Правило','Qoida')+'</summary><p>'+rule+'</p></details></div>';
+}
+
 function questionPage() {
   const item = practice.queue[practice.index];
   const reply = practice.replies[practice.index];
   const last = practice.index === practice.queue.length - 1;
+  if (mode==='units') return grammarQuestionPage(item,reply,last);
   const hint = mode==='dictation' ? null : item.transcripts || CONTEXT_HINTS[item.group];
   const detail = hint ? (reply?.hintUsed ? '<p class="detail">'+esc(tr(hint))+'</p>' :
     !reply?.correct && !reply?.shown ? actionButton(t('Подсказка','Yordam'),'practice-hint','text-button') : '') : '';
-  const unit = item.unit ? FR_DOSSIERS[item.unit-1] : null;
-  const grammarHeader = unit ? '<div class="row fr-grammar-round" id="grammar-round" tabindex="-1"><div>'+
-    '<strong class="grammar-quiz-unit">'+t('Юнит ','Yunit ')+item.unit+' · '+esc(t(unit[1],unit[2]))+
-    '</strong><p>'+esc(t(item.topic[1],item.topic[2]))+'</p></div>'+
-    actionButton(t('К темам','Mavzularga'),'grammar-back','secondary')+'</div>' : '';
-  return grammarHeader+'<section class="box stack'+(mode==='units'?' surface grammar-quiz':'')+'"><div class="row"><p class="detail">'+(practice.index+1)+' / '+practice.queue.length+
-    (!unit && item.note?' · '+esc(item.note):'')+'</p>'+(!unit?actionButton(t('Новая попытка','Yangi urinish'),'practice-settings','text-button'):'')+'</div>'+
+  return '<section class="box stack"><div class="row"><p class="detail">'+(practice.index+1)+' / '+practice.queue.length+
+    (item.note?' · '+esc(item.note):'')+'</p>'+actionButton(t('Новая попытка','Yangi urinish'),'practice-settings','text-button')+'</div>'+
     '<progress class="progress" max="'+practice.queue.length+'" value="'+practice.index+'" aria-label="'+t('Ход практики','Mashq jarayoni')+'"></progress>'+
     '<p id="instruction">'+esc(tr(item.label))+'</p>'+(item.title?'<p class="prompt"'+(item.promptFr||!item.entry?' lang="fr"':'')+'>'+
       esc(item.title)+'</p>':'')+
@@ -975,7 +1009,7 @@ function updateFeedback() {
   $('reveal').hidden = Boolean(locked);
   box.replaceChildren();
   delete box.dataset.state;
-  if (mode==='dictation'||mode==='units') {
+  if (mode==='dictation') {
     $('next').hidden = !locked;
   }
   if (mode==='dictation') {
@@ -1002,6 +1036,24 @@ function updateFeedback() {
 
 function replyRecord() {
   return practice.replies[practice.index] ||= {draft:'',feedback:null,attempts:0,firstCorrect:false,correct:false,shown:false};
+}
+
+function gradeGrammar(option) {
+  const item = practice?.queue[practice.index];
+  if (mode!=='units' || !item || (option && item.kind==='choice' && !frenchGrammarChoices(item).includes(option))) return;
+  const reply = replyRecord();
+  if (reply.grammarDone || reply.correct || reply.shown) return;
+  const shouldKeepRule = $('grammar-rule')?.open;
+  reply.grammarDone = true;
+  reply.ruleOpen = shouldKeepRule;
+  reply.draft = option;
+  reply.attempts = option ? 1 : 0;
+  reply.correct = evaluateAnswer(option,item)==='correct';
+  reply.firstCorrect = reply.correct;
+  if (option) saveReply(item,reply);
+  savePractice();
+  render();
+  $('grammar-feedback')?.focus({preventScroll:true});
 }
 
 function saveReply(item, reply) {
@@ -1129,6 +1181,10 @@ document.addEventListener('click',event=>{
   const button = event.target.closest('[data-action]');
   if (!button) return;
   const {action,id,text} = button.dataset;
+  if (action==='grammar-answer'||action==='grammar-skip') {
+    gradeGrammar(action==='grammar-skip'?'':text);
+    return;
+  }
   if (action==='sound') {
     say(text,button);
     return;
@@ -1293,11 +1349,21 @@ function focusGrammarPanel(id) {
 }
 
 main.addEventListener('submit',event=>{
+  if (event.target.id==='grammar-write') {
+    event.preventDefault();
+    const answer = $('grammar-answer-text').value.trim();
+    if (answer) gradeGrammar(answer);
+    return;
+  }
   if (event.target.id!=='answer-form') return;
   event.preventDefault();
   check();
 });
 main.addEventListener('input',event=>{
+  if (event.target.id==='grammar-answer-text' && !event.target.readOnly) {
+    replyRecord().draft = event.target.value;
+    savePractice();
+  }
   if (event.target.id==='practice-amount' && mode==='units' && $('grammar-quotas')) {
     $('grammar-quotas').textContent = grammarQuotaSummary(event.target.value);
   }
