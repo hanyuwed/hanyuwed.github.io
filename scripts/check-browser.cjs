@@ -84,7 +84,11 @@ async function japanese(context,base) {
   await page.locator('#flash').click();
   assert.equal(await page.locator('#card-word').getAttribute('lang'),'ja');
   assert.equal(await page.locator('#card-example').isVisible(),true);
-  assert.match(await page.locator('#card-example').textContent(),/[。？」]$/u);
+  assert.match(await page.locator('#card-example-text').textContent(),/[。？」]$/u);
+  assert.match(await page.locator('#card-example-note').textContent(),/\p{Script=Cyrillic}/u);
+  await page.locator('[data-language=uz]').click();
+  assert.match(await page.locator('#card-example-note').textContent(),/\p{Script=Latin}/u);
+  await page.locator('[data-language=ru]').click();
   await page.locator('#again').click();
   await page.locator('#hard-mode').click();
   assert.equal(await page.locator('#card-position').textContent(),'1 / 1');
@@ -500,6 +504,10 @@ async function arabic(context,base) {
   await flash.click();
   assert.equal(await page.locator('#card-example').isVisible(),true);
   assert.equal(await page.locator('#card-example bdi').getAttribute('dir'),'rtl');
+  assert.match(await page.locator('#card-example-note').textContent(),/\p{Script=Cyrillic}/u);
+  await page.locator('[data-language=uz]').click();
+  assert.match(await page.locator('#card-example-note').textContent(),/\p{Script=Latin}/u);
+  await page.locator('[data-language=ru]').click();
   const vocalized = await page.locator('#card-example').textContent();
   await page.locator('[data-action=toggle-marks]').click();
   const plain = await page.locator('#card-example').textContent();

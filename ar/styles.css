@@ -42,3 +42,10 @@ footer a { color:var(--green); }
   .tile { grid-template-columns:25px minmax(0,1fr) 22px; }
   .actions button,.controls select,.options button { min-width:0; }
 }
+.card-detail #card-example {
+  max-width: 48ch;
+  margin-inline: auto;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+#card-example-note { margin: .25em 0 0; color: var(--muted); line-height: 1.55; }

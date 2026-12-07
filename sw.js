@@ -1,6 +1,6 @@
 const BASE=new URL(self.registration.scope);
 const CACHE_PREFIX=`hanyuwed:${BASE.pathname}:`;
-const CACHE=CACHE_PREFIX+'v52';
+const CACHE=CACHE_PREFIX+'v53';
 const MEDIA_CACHE='hanyuwed-media:'+BASE.pathname;
 const assetUrl=path=>new URL(path,BASE).href;
 const PAGES=new Map([
@@ -20,8 +20,8 @@ const ASSETS=[
   'chinese-grammar.js?v=1','chinese-grammar-bank.js?v=1','chinese-grammar.css',
   'fr/','fr/index.html','fr/styles.css?v=4','fr/course-data.js','fr/grammar.js?v=3','fr/answers.js?v=3','fr/app.js?v=10','fr/audio-index.js',
   'ko/','ko/index.html','ko/styles.css','ko/styles.css?v=4','ko/course.css','ko/data.js?v=3','ko/answers.js?v=4','ko/app.js?v=17','ko/card-examples.js?v=1','ko/card-example-note.js?v=1','ko/card-example-translations.js?v=1','ko/audio-index.js?v=2','ko/grammar.js?v=1','ko/grammar-bank.js?v=1',
-  'vocabulary-course.js?v=4','chinese-grammar.css?v=2','ja/','ja/index.html','ja/app.js?v=1','ja/styles.css','ja/kana.js','ja/card-examples.js?v=3','ja/data.js?v=1','ja/answers.js?v=1','ja/grammar.js?v=1','ja/grammar-bank.js?v=1','ja/grammar-exercises.js?v=1','ja/audio-index.js',
-  'ar/','ar/index.html','ar/styles.css?v=6','ar/data.js?v=2','ar/answers.js?v=2','ar/app.js?v=17','ar/card-examples.js?v=2','ar/speech-data.js?v=1',
+  'vocabulary-course.js?v=4','chinese-grammar.css?v=2','ja/','ja/index.html','ja/app.js?v=2','ja/card-example-note.js?v=1','ja/card-example-translations.js?v=1','ja/card-example-translations-a.js?v=1','ja/card-example-translations-b.js?v=1','ja/styles.css?v=1','ja/kana.js','ja/card-examples.js?v=3','ja/data.js?v=1','ja/answers.js?v=1','ja/grammar.js?v=1','ja/grammar-bank.js?v=1','ja/grammar-exercises.js?v=1','ja/audio-index.js',
+  'ar/','ar/index.html','ar/styles.css?v=7','ar/data.js?v=2','ar/answers.js?v=2','ar/app.js?v=18','ar/card-example-translations.js?v=1','ar/card-example-usage.js?v=1','ar/card-examples.js?v=2','ar/speech-data.js?v=1',
   'ar/grammar.js?v=2','ar/grammar-bank.js?v=2',
   'it/','it/index.html','it/styles.css?v=2','it/course-data.js?v=2','it/grammar.js?v=2','it/answers.js','it/audio-index.js','it/app.js?v=13',
   'es/','es/index.html','es/styles.css?v=2','es/course-data.js','es/grammar.js?v=3','es/answers.js','es/audio-index.js?v=2','es/app.js?v=14',

@@ -9,6 +9,9 @@
   color: var(--muted);
   font-size: 1rem;
   line-height: 1.5;
-  max-width: 100%;
+  max-width: min(100%, 62ch);
+  margin-inline: auto;
   overflow-wrap: anywhere;
 }
+
+#card-example-text { display: block; margin-bottom: .25em; }

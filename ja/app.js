@@ -3,8 +3,11 @@ import { entries, units } from './data.js?v=1';
 import { evaluate, forSearch, spellingTask } from './answers.js?v=1';
 import { JA_AUDIO } from './audio-index.js';
 import { createGrammar } from './grammar.js?v=1';
+import { cardExampleNote } from './card-example-note.js?v=1';
+
 startVocabularyCourse({
-  entries, units, evaluate, forSearch, spellingTask, audioIndex: JA_AUDIO, createGrammar,
+  entries: entries.map(word=>({...word, exampleNote:cardExampleNote(word)})),
+  units, evaluate, forSearch, spellingTask, audioIndex: JA_AUDIO, createGrammar,
   targetLanguage: 'ja', coursePrefix: 'hanyuwed:ja:minna1:',
   title: ['LingUWED · Японский', 'LingUWED · Yapon tili'],
   intro: ['Minna no Nihongo I · уроки 1–10', 'Minna no Nihongo I · 1–10-darslar'],

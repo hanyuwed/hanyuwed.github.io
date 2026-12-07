@@ -7,15 +7,12 @@ import {grammarTopics as zhTopics, grammarTasks as zhTasks} from '../chinese-gra
 import {checkGrammarAnswer as checkChineseGrammar} from '../chinese-grammar.js';
 import {balancedGrammarQueue} from '../grammar-practice.js';
 import {cardExamples as arExamples} from '../ar/card-examples.js';
+import {cardExampleTranslations as arExampleTranslations} from '../ar/card-example-translations.js';
+import {cardExampleUsage as arExampleUsage} from '../ar/card-example-usage.js';
+import {cardExampleTranslations as jaExampleTranslations} from '../ja/card-example-translations.js';
 import {cardExamples as koExamples} from '../ko/card-examples.js';
 import {cardExampleTranslations} from '../ko/card-example-translations.js';
 
-assert.deepEqual(Object.keys(cardExampleTranslations).sort(), Object.keys(koExamples).sort());
-for (const [id, translation] of Object.entries(cardExampleTranslations)) {
-  assert.equal(translation.length, 2, id);
-  assert.match(translation[0], /\p{Script=Cyrillic}/u, id);
-  assert.match(translation[1], /\p{Script=Latin}/u, id);
-}
 import {entries as arabic} from '../ar/data.js';
 import {recordings as arAudio} from '../ar/speech-data.js';
 import {grammarTasks, grammarTopics, vocabularyIssues} from '../ar/grammar-bank.js';
@@ -33,6 +30,24 @@ import {grammarTasks as jaTasks, grammarTopics as jaTopics} from '../ja/grammar-
 import {checkGrammarAnswer as checkJapaneseGrammar, findGrammarTopics as findJapaneseGrammar} from '../ja/grammar.js';
 import {usesLearnedJapanese} from '../ja/grammar-vocabulary.js';
 import {spellingTask as japaneseTask, evaluate as evaluateJapanese} from '../ja/answers.js';
+
+for (const [translations, ids] of [
+  [cardExampleTranslations, Object.keys(koExamples)],
+  [arExampleTranslations, Object.keys(arExamples)],
+  [jaExampleTranslations, japanese.map(word=>word.id)]
+]) {
+  assert.deepEqual(Object.keys(translations).sort(), ids.sort());
+  for (const [id, translation] of Object.entries(translations)) {
+    assert.equal(translation.length, 2, id);
+    assert.match(translation[0], /\p{Script=Cyrillic}/u, id);
+    assert.match(translation[1], /\p{Script=Latin}/u, id);
+  }
+}
+for (const [id, [ru,uz]] of arExampleUsage) {
+  assert(Object.hasOwn(arExamples,id),id);
+  assert.match(ru,/\p{Script=Cyrillic}/u,id);
+  assert.match(uz,/\p{Script=Latin}/u,id);
+}
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const readData = (path, variable) => vm.runInNewContext(`${read(path)}\n${variable}`, {}, {filename:path});

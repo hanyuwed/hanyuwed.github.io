@@ -1,4 +1,6 @@
 import { cardExamples } from './card-examples.js?v=2';
+import { cardExampleTranslations } from './card-example-translations.js?v=1';
+import { cardExampleUsage } from './card-example-usage.js?v=1';
 import { entries, units } from './data.js?v=2';
 import { searchArabic } from './answers.js?v=2';
 import { recordings } from './speech-data.js?v=1';
@@ -283,7 +285,12 @@ function renderCards() {
   const revealed = deck.revealed.has(deck.index);
   const ar = arabic(shown(entry), 'main-text');
   const gloss = '<span class="meaning">' + escape(translation(entry)) + '</span>';
-  const example = '<div class="below" id="card-example">' + arabic(withMarks(cardExamples[entry.id]),'note') + '</div>';
+  const [ru,uz] = cardExampleTranslations[entry.id];
+  const usage = cardExampleUsage.get(entry.id);
+  const note = t(ru,uz) + (usage ? ' ' + t(...usage) : '');
+  const example = '<div class="below" id="card-example"><div id="card-example-text">' +
+    arabic(withMarks(cardExamples[entry.id]),'note') + '</div><p class="note" id="card-example-note">' +
+    escape(note) + '</p></div>';
   return controls + progress(deck.index + 1, deck.queue.length) + '<div class="surface">' +
     '<button type="button" class="flash btn" data-action="flip" aria-expanded="' + revealed + '" aria-controls="card-detail">' +
     (reverse ? gloss : ar) + '<small class="meta">' + (revealed ? t('Скрыть ответ','Javobni yashirish') :
