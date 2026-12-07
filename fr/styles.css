@@ -72,6 +72,8 @@
 .fr-grammar .grammar-filters label { display: grid; gap: 5px; }
 .fr-grammar .grammar-filters select { min-height: 44px; }
 .fr-grammar .grammar-limit input { border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--paper); }
+.fr-grammar .grammar-unit-picker button[aria-pressed=true] { background: var(--green); color: #fff; }
+.fr-grammar .grammar-unit-picker button[aria-pressed=mixed] { border-color: var(--green); }
 .fr-grammar .grammar-filters #grammar-query { min-height: 44px; width: 100%; }
 body {
   margin: 0;

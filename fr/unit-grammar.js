@@ -91,18 +91,20 @@ const FR_UNIT_EXERCISES = FR_GRAMMAR_GROUPS.flatMap(([unit, topic, ru, uz, label
   });
 });
 
-function frenchGrammarRound(pool, units, amount, mix) {
-  if (!units.length) return {shortages:[],queue:[]};
+function frenchGrammarQuotas(pool, units, amount) {
+  if (!units.length || !Number.isSafeInteger(amount) || amount<1) return [];
   const base = Math.floor(amount / units.length);
   const extra = amount % units.length;
-  const groups = mix(units).map(unit => ({unit, items:pool.filter(item => item.unit === unit)}));
-  // Give the larger quotas to units that can actually fill them first.
-  groups.sort((a,b) => Number(b.items.length > base) - Number(a.items.length > base));
-  const shortages = [];
-  const queue = groups.flatMap(({unit,items}, index) => {
-    const quota = base + (index < extra ? 1 : 0);
-    if (items.length < quota) shortages.push({unit, quota, available:items.length});
-    return mix(items).slice(0, quota);
-  });
-  return {shortages, queue:shortages.length ? [] : mix(queue)};
+  const groups = units.map(unit => ({unit,items:pool.filter(item=>item.unit===unit)}));
+  // Assign the remainder to units with capacity first. Keep the preview and round identical.
+  groups.sort((a,b)=>Number(b.items.length>base)-Number(a.items.length>base) || b.unit-a.unit);
+  return groups.map((group,index)=>({...group,quota:base+(index<extra?1:0)})).sort((a,b)=>a.unit-b.unit);
+}
+
+function frenchGrammarRound(pool, units, amount, mix) {
+  const groups = frenchGrammarQuotas(pool,units,amount);
+  const shortages = groups.filter(({items,quota})=>items.length<quota)
+    .map(({unit,items,quota})=>({unit,quota,available:items.length}));
+  const queue = shortages.length ? [] : mix(groups.flatMap(({items,quota})=>mix(items).slice(0,quota)));
+  return {shortages,queue};
 }
