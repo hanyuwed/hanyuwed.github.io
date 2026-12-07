@@ -339,7 +339,11 @@ export function startVocabularyCourse({
         t('Нажми, чтобы проверить себя ↗', 'Javobni ko‘rish uchun bos ↗'));
     }
     show('grades', cards.revealed);
-    show('card-audio', (referenceLayout || wordVisible) && (targetLanguage!=='ja' || !word.forms[0].includes('～')));
+    if (targetLanguage==='ja') {
+      const template = word.forms[0].includes('～');
+      text('card-audio',template ? t('Послушать шаблон','Qolipni tinglash') : t('Прослушать','Tinglash'));
+    }
+    show('card-audio', referenceLayout || wordVisible);
     if (alternateAudio) show('other-audio', wordVisible && word.forms[0] === alternateAudio[0]);
     show('toggle-reading', !cardReverse);
     text('toggle-reading', showReading ? t('Скрыть чтение', 'O‘qilishini yashirish') : t('Показать чтение', 'O‘qilishini ko‘rsatish'));

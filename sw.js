@@ -1,6 +1,6 @@
 const BASE=new URL(self.registration.scope);
 const CACHE_PREFIX=`hanyuwed:${BASE.pathname}:`;
-const CACHE=CACHE_PREFIX+'v50';
+const CACHE=CACHE_PREFIX+'v51';
 const MEDIA_CACHE='hanyuwed-media:'+BASE.pathname;
 const assetUrl=path=>new URL(path,BASE).href;
 const PAGES=new Map([
@@ -14,15 +14,15 @@ const PAGES=new Map([
 ].map(([path,canonical])=>[new URL(path,BASE).pathname,assetUrl(canonical)]));
 const ASSETS=[
   './','index.html','chinese.html','courses.css','courses.js?v=5','course-common.js?v=4','ui.css?v=7','guided-learning.js?v=1',
-  'style.css','style.css?v=6','dictionary.css?v=2','course-audio.css','course-audio.js?v=2','data.js','uz-words.js','app.js?v=12','audio-player.js?v=4','pinyin-practice.js?v=5',
+  'style.css','style.css?v=6','dictionary.css?v=2','course-audio.css','course-audio.js?v=2','data.js?v=2','uz-words.js?v=1','app.js?v=13','audio-player.js?v=4','pinyin-practice.js?v=6',
   'manifest.webmanifest','icon.svg?v=2','icon-192.png?v=2','icon-512.png?v=2','apple-touch-icon.png?v=2',
   'grammar-practice.js','grammar-practice.css',
-  'chinese-grammar.js','chinese-grammar-bank.js','chinese-grammar.css',
+  'chinese-grammar.js?v=1','chinese-grammar-bank.js?v=1','chinese-grammar.css',
   'fr/','fr/index.html','fr/styles.css?v=4','fr/course-data.js','fr/grammar.js?v=3','fr/answers.js?v=3','fr/app.js?v=10','fr/audio-index.js',
-  'ko/','ko/index.html','ko/styles.css','ko/styles.css?v=4','ko/course.css','ko/data.js?v=2','ko/answers.js?v=3','ko/app.js?v=16','ko/card-examples.js','ko/card-example-note.js','ko/card-example-translations.js','ko/audio-index.js?v=2','ko/grammar.js','ko/grammar-bank.js',
-  'vocabulary-course.js','vocabulary-course.js?v=3','chinese-grammar.css?v=2','ja/','ja/index.html','ja/app.js','ja/styles.css','ja/kana.js','ja/card-examples.js?v=2','ja/data.js','ja/answers.js','ja/grammar.js','ja/grammar-bank.js','ja/grammar-exercises.js','ja/audio-index.js',
-  'ar/','ar/index.html','ar/styles.css?v=6','ar/data.js','ar/answers.js?v=2','ar/app.js?v=15','ar/card-examples.js','ar/speech-data.js',
-  'ar/grammar.js','ar/grammar-bank.js',
+  'ko/','ko/index.html','ko/styles.css','ko/styles.css?v=4','ko/course.css','ko/data.js?v=3','ko/answers.js?v=4','ko/app.js?v=17','ko/card-examples.js?v=1','ko/card-example-note.js?v=1','ko/card-example-translations.js?v=1','ko/audio-index.js?v=2','ko/grammar.js?v=1','ko/grammar-bank.js?v=1',
+  'vocabulary-course.js?v=4','chinese-grammar.css?v=2','ja/','ja/index.html','ja/app.js?v=1','ja/styles.css','ja/kana.js','ja/card-examples.js?v=3','ja/data.js?v=1','ja/answers.js?v=1','ja/grammar.js?v=1','ja/grammar-bank.js?v=1','ja/grammar-exercises.js?v=1','ja/audio-index.js',
+  'ar/','ar/index.html','ar/styles.css?v=6','ar/data.js?v=1','ar/answers.js?v=2','ar/app.js?v=16','ar/card-examples.js?v=1','ar/speech-data.js',
+  'ar/grammar.js?v=1','ar/grammar-bank.js?v=1',
   'it/','it/index.html','it/styles.css?v=2','it/course-data.js?v=2','it/grammar.js?v=2','it/answers.js','it/audio-index.js','it/app.js?v=13',
   'es/','es/index.html','es/styles.css?v=2','es/course-data.js','es/grammar.js?v=3','es/answers.js','es/audio-index.js?v=2','es/app.js?v=14',
 ].map(assetUrl);

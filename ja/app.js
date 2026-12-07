@@ -1,8 +1,8 @@
-import { startVocabularyCourse } from '../vocabulary-course.js';
-import { entries, units } from './data.js';
-import { evaluate, forSearch, spellingTask } from './answers.js';
+import { startVocabularyCourse } from '../vocabulary-course.js?v=4';
+import { entries, units } from './data.js?v=1';
+import { evaluate, forSearch, spellingTask } from './answers.js?v=1';
 import { JA_AUDIO } from './audio-index.js';
-import { createGrammar } from './grammar.js';
+import { createGrammar } from './grammar.js?v=1';
 startVocabularyCourse({
   entries, units, evaluate, forSearch, spellingTask, audioIndex: JA_AUDIO, createGrammar,
   targetLanguage: 'ja', coursePrefix: 'hanyuwed:ja:minna1:',

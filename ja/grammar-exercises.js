@@ -9,10 +9,11 @@ function group(id, pattern, values, answer, cue, choices) {
     if (slots.length !== pattern.split('%').length - 1) {
       throw new Error(`Invalid Japanese exercise slots for ${id}: ${item}`);
     }
-    const tokens = pattern.replace(/%/gu, () => slots.shift()).split(' ');
+    let slot = 0;
+    const tokens = pattern.replace(/%/gu, () => slots[slot++]).split(' ');
     const prompt = tokens.join('');
     const alternatives = index % 2 === 0 ? choices : [];
-    rows.push([prompt, answer, ...cue, alternatives, tokens]);
+    rows.push([prompt, typeof answer === 'function' ? answer(slots) : answer, ...cue, alternatives, tokens]);
   }
   additionalRows.set(id, rows);
 }
@@ -74,10 +75,10 @@ group('answers-and-alternatives','これ は % ですか 。 いいえ 、 ___ �
   ['Ответь, что собеседник ошибся.','Suhbatdosh adashganini ayt.'],['そうです','そうですか']);
 
 group('places','% は ___ ですか 。',
-  ['部屋','ロビー','会議室','食堂','トイレ','事務所'],'どこ',
+  ['部屋','ロビー','会議室','食堂','トイレ','事務所'],['どこ','どちら'],
   ['Спроси, где находится названное место.','Aytilgan joy qayerdaligini so‘ra.'],['ここ','そこ']);
 group('places','___ は % です 。',
-  ['部屋','教室','ロビー','会議室','食堂','エレベーター'],'そこ',
+  ['部屋','教室','ロビー','会議室','食堂','エレベーター'],['そこ','そちら'],
   ['Место рядом с собеседником. Укажи на него.','Joy suhbatdoshning yonida. Uni ko‘rsat.'],['ここ','あそこ']);
 group('places','% は ___ です 。',
   ['事務所','エスカレーター','会議室','お手洗い','売り場','部屋'],'あちら',
@@ -95,13 +96,13 @@ group('origin-price','その % は % ___ です 。',
 
 group('clock-and-time','今 、 午前 % 時 ___ です 。',
   ['一','二','四','五','六','九'],'半',
-  ['Сейчас указанное число часов и ещё тридцать минут. Заполни пропуск одним знаком.','Hozir ko‘rsatilgan soatdan o‘ttiz daqiqa o‘tgan. Bitta belgi yoz.'],['時','まで']);
+  ['Сейчас указанное число часов и ещё тридцать минут. Впиши один кандзи.','Hozir ko‘rsatilgan soatdan o‘ttiz daqiqa o‘tgan. Bitta kanji yoz.'],['時','まで']);
 group('clock-and-time','% 時 ___ % 。',
   ['一|休みます','二|勉強します','十|終わります','七|働きます','八|寝ます','九|起きます'],
   'に',['Отметь точное время действия.','Harakatning aniq vaqtini bildiruvchi yuklamani yoz.'],['と','の']);
 group('clock-and-time','今 、 % 時 % ___ です 。',
   ['三|五','四|十','五|二十','九|四十','七|十五','八|四十五'],
-  '分',['Добавь знак для минут.','Daqiqani bildiruvchi belgini yoz.'],['時','半']);
+  '分',['Добавь кандзи, который обозначает минуты.','Daqiqani bildiruvchi kanjini yoz.'],['時','半']);
 
 group('verb-tense','毎朝 、 % ___ 。',
   ['起き','働き','勉強し','休み','寝'],'ます',
@@ -114,7 +115,7 @@ group('verb-tense','明日 、 % ___ 。',
   ['Действие завтра не состоится. Используй отрицание.','Harakat ertaga bo‘lmaydi. Inkor shaklini yoz.'],['ます','ませんでした']);
 group('verb-tense','おととい 、 % ___ 。',
   ['勉強し','働き','休み','寝','終わり'],'ませんでした',
-  ['Действие позавчера не произошло. Используй отрицание прошедшего времени.','Harakat avvalgi kuni sodir bo‘lmadi. O‘tgan zamonning inkor shaklini yoz.'],['ません','ました']);
+  ['Действие позавчера не произошло. Используй отрицание прошедшего времени.','Harakat ikki kun oldin sodir bo‘lmadi. O‘tgan zamonning inkor shaklini yoz.'],['ません','ました']);
 
 group('range','% は % 時 ___ % 時 まで です 。',
   ['図書館|十|五','郵便局|九|四','美術館|十|六','デパート|十一|八','銀行|八|四','事務所|九|六'],
@@ -180,7 +181,8 @@ group('means','___ で % を % か 。',
 
 group('exchange','% ___ % を % 。',
   ['母|プレゼント|あげます','父|時計|あげます','先生|花|送ります','友達|辞書|貸します','学生|日本語|教えます','彼女|年賀状|送ります','彼|シャツ|あげます'],
-  'に',['Отметь получателя вещи или знаний.','Narsa yoki bilimni qabul qiluvchini belgila.'],['から','を']);
+  ([,,verb]) => verb === '送ります' ? ['に','へ'] : 'に',
+  ['Отметь получателя вещи или знаний.','Narsa yoki bilimni qabul qiluvchini belgila.'],['から','を']);
 group('exchange','% ___ % を % 。',
   ['友達|切符|もらいました','母|花|もらいました','先生|鉛筆|借りました','彼|はさみ|借りました','父|英語|習いました','彼女|チョコレート|もらいました'],
   ['に','から'],['Отметь, от кого получили вещь или знания.','Narsa yoki bilim kimdan olinganini belgila.'],['を','へ']);
@@ -203,10 +205,11 @@ group('adjective-predicate','この % は % ___ 。',
   'です',['Поставь прилагательное на な в роль вежливого сказуемого.','な turidagi sifatni odobli kesim sifatida qo‘llang.'],['なです','くないです']);
 group('adjective-predicate','この % は % ___ 。',
   ['本|古','部屋|小さ','時計|高','靴|安','魚|おいし','生活|忙し'],
-  'くないです',['Сделай вежливое отрицание прилагательного на い.','い turidagi sifatning odobli inkor shaklini yoz.'],['じゃありません','いです']);
+  ['くないです','くありません'],['Сделай вежливое отрицание прилагательного на い.','い turidagi sifatning odobli inkor shaklini yoz.'],['じゃありません','いです']);
 group('adjective-predicate','その % は % ___ 。',
   ['町|有名','レストラン|便利','先生|親切','部屋|静か','シャツ|すてき','教室|きれい'],
-  ['じゃありません','ではありません'],['Сделай вежливое отрицание прилагательного на な.','な turidagi sifatning odobli inkor shaklini yoz.'],['です','くないです']);
+  ['じゃありません','ではありません','じゃないです','ではないです'],
+  ['Сделай вежливое отрицание прилагательного на な.','な turidagi sifatning odobli inkor shaklini yoz.'],['です','くないです']);
 
 group('adjective-modifier','% ___ % です 。',
   ['きれい|部屋','便利|カメラ','にぎやか|町','親切|先生','有名|レストラン','元気|人','すてき|シャツ'],
@@ -287,7 +290,7 @@ group('position','% と % の ___ に % 。',
 
 group('examples-and-confirmation','% に % ___ % など が あります 。',
   ['冷蔵庫|牛乳|卵','箱|電池|時計','棚|辞書|本','机 の 上|手帳|新聞','教室|机|椅子','食堂|テーブル|椅子','店|紅茶|ジュース'],
-  'や',['Перечисли примеры без полного списка.','Ro‘yxatni to‘liq aytmay, misollar keltir.'],['と','を']);
+  'や',['Используй や, чтобы перечислить несколько примеров.','Bir nechta misolni sanash uchun や yuklamasini ishlat.'],['と','を']);
 group('examples-and-confirmation','% に % や % ___ が あります 。',
   ['冷蔵庫|肉|魚','箱|ノート|手帳','棚|本|雑誌','部屋|ベッド|机','食堂|フォーク|ナイフ','店|パン|果物'],
   'など',['Добавь «и тому подобное» в конце неполного списка.','To‘liq bo‘lmagan ro‘yxat oxiriga «va boshqalar» ma’nosini qo‘sh.'],['ですか','まで']);
@@ -306,10 +309,10 @@ group('answers-and-alternatives','% です 。 ___ 。',
   'そうですか',['Во второй реплике отреагируй на новую для тебя информацию.','Ikkinchi gapda yangi ma’lumotni qabul qilganingni bildir.'],['そうです','違います']);
 group('places','すみません 、 % は ___ ですか 。',
   ['お手洗い','受付','エレベーター','自動販売機'],
-  'どちら',['Вежливо спроси, куда пройти.','Qaysi tomonga borishni odob bilan so‘ra.'],['そこ','あちら']);
+  'どちら',['Используй どちら, чтобы вежливо спросить, куда пройти.','Qaysi tomonga borishni odob bilan so‘rash uchun どちら ni ishlat.'],['そこ','あちら']);
 group('places','___ は % です 。',
   ['ロビー','会議室','教室','食堂'],
-  'あそこ',['Укажи на место вдали от вас обоих.','Ikkalangizdan uzoqdagi joyni ko‘rsat.'],['ここ','そこ']);
+  ['あそこ','あちら'],['Укажи на место вдали от вас обоих.','Ikkalangizdan uzoqdagi joyni ko‘rsat.'],['ここ','そこ']);
 group('clock-and-time','% は ___ に % か 。',
   ['試験|終わります','会議|終わります','あなた|寝ます','先生|起きます'],
   ['何時','なんじ'],['Спроси, в котором часу происходит действие.','Harakat soat nechada bo‘lishini so‘ra.'],['何曜日','何分']);
@@ -324,14 +327,14 @@ group('adjective-modifier','% ___ % です 。',
   'い',['Восстанови утвердительное окончание прилагательного перед существительным.','Ot oldidan sifatning tasdiq shaklidagi oxirini tikla.'],['な','くない']);
 group('adjective-predicate','% は ___ 。',
   ['この 写真','その 映画','その 食べ物','この 時計'],
-  'よくないです',['Сделай вежливое отрицание от いい.','いい sifatining odobli inkor shaklini yoz.'],['いいです','よいです']);
+  ['よくないです','よくありません'],['Сделай вежливое отрицание от いい.','いい sifatining odobli inkor shaklini yoz.'],['いいです','よいです']);
 group('position','% は % の ___ に % 。',
   ['子ども|ビル|います','猫|テーブル|います','ポスト|銀行|あります','電話|机|あります'],
   ['右','みぎ'],['Скажи, что это находится справа от ориентира.','Bu mo‘ljalning o‘ng tomonida ekanini ayt.'],['左','間']);
 
 group('extent','% が ___ 分かりません 。',
   ['漢字','日本語','英語','カタカナ'],
-  'あまり',['Скажи, что понимаешь не очень хорошо.','Unchalik yaxshi tushunmasligingni ayt.'],['全然','たくさん']);
+  ['あまり','よく'],['Скажи, что понимаешь не очень хорошо.','Unchalik yaxshi tushunmasligingni ayt.'],['全然','たくさん']);
 group('degree-contrast','% 。 ___ 。',
   ['この 町 は 静か です ね','この レストラン は 有名 です ね','日本 の 生活 は 楽しい です ね','ここ は 便利 です ね'],
   'そうですね',['Коротко согласись с оценкой собеседника.','Suhbatdoshning fikriga qisqa qo‘shil.'],['違います','いつ']);

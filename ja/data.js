@@ -1,4 +1,4 @@
-import { cardExamples } from './card-examples.js?v=2';
+import { cardExamples } from './card-examples.js?v=3';
 import { romaji } from './kana.js';
 
 // Vocabulary aligned to units 1–10 of Minna no Nihongo Shokyu I (2nd ed.).
@@ -28,7 +28,7 @@ const vocabulary = [
 病院|びょういん|больница|shifoxona
 日本|にほん|Япония|Yaponiya
 中国|ちゅうごく|Китай|Xitoy
-韓国|かんこく|Корея|Koreya
+韓国|かんこく|Южная Корея|Janubiy Koreya
 インド|いんど|Индия|Hindiston
 何歳|なんさい|сколько лет|necha yosh
 初めまして|はじめまして|приятно познакомиться|tanishganimdan xursandman
@@ -127,9 +127,9 @@ CD|しーでぃー|компакт-диск|kompakt disk
 千|せん|тысяча|ming
 円|えん|иена|iyena
 いくら|いくら|сколько стоит|narxi qancha
-こちら|こちら|сюда / эта сторона|bu tomonga / bu tomon
-そちら|そちら|туда (к собеседнику)|u tomonga (suhbatdosh tomonga)
-あちら|あちら|в ту сторону (вдали)|ana u tomonga
+こちら|こちら|здесь / сюда / эта сторона|bu yerda / bu tomonga / bu tomon
+そちら|そちら|там / туда (у собеседника)|u yerda / u tomonga (suhbatdosh yonida)
+あちら|あちら|вон там / в ту сторону (вдали)|ana u yerda / ana u tomonga
 どちら|どちら|где / куда (вежливо)|qayerda / qayerga (odobli)
 会議室|かいぎしつ|переговорная / зал заседаний|majlis xonasi
 電話|でんわ|телефон|telefon
@@ -181,7 +181,7 @@ CD|しーでぃー|компакт-диск|kompakt disk
 金曜日|きんようび|пятница|juma
 土曜日|どようび|суббота|shanba
 日曜日|にちようび|воскресенье|yakshanba
-一昨日|おととい|позавчера|avvalgi kun
+一昨日|おととい|позавчера|kechadan oldingi kun / ikki kun oldin
 明後日|あさって|послезавтра|indin
 昼休み|ひるやすみ|обеденный перерыв|tushlik tanaffusi
 デパート|でぱーと|универмаг|univermag
@@ -256,7 +256,7 @@ CD|しーでぃー|компакт-диск|kompakt disk
 来年|らいねん|следующий год|kelasi yil
 年|ねん|год (после числа)|yil (sondan keyin)
 何年|なんねん|какой год?|nechanchi yil?
-月|がつ|месяц (после числа)|oy (sondan keyin)
+月|がつ|месяц (номер в календаре; для длительности — か月, かげつ)|oy (taqvimda oy raqamidan keyin; davomiylik uchun — か月, かげつ)
 何月|なんがつ|какой месяц?|nechanchi oy?
 1日|ついたち|первое число месяца|oyning birinchi kuni
 2日|ふつか|второе число / два дня|ikkinchi sana / ikki kun
@@ -286,7 +286,7 @@ CD|しーでぃー|компакт-диск|kompakt disk
 `食べます|たべます|есть|yemoq
 飲みます|のみます|пить|ichmoq
 読みます|よみます|читать|o‘qimoq
-書きます|かきます|писать / рисовать|yozmoq / rasm chizmoq
+書きます|かきます|писать|yozmoq
 聞きます|ききます|слушать / слышать|tinglamoq / eshitmoq
 見ます|みます|смотреть / видеть|ko‘rmoq / tomosha qilmoq
 買います|かいます|покупать|sotib olmoq
@@ -382,8 +382,8 @@ CD|しーでぃー|компакт-диск|kompakt disk
 どうぞお上がりください|どうぞおあがりください|проходите, пожалуйста|marhamat, ichkariga kiring
 失礼します|しつれいします|прошу прощения (когда входишь или уходишь)|kechirasiz (kirishda yoki ketishda)
 いかがですか|いかがですか|не желаете ли? / как вам?|xohlaysizmi? / sizga qanday?
-いただきます|いただきます|приятного аппетита (говорят перед едой)|ovqatga qo‘l urishdan oldingi minnatdorlik iborasi
-ごちそうさまでした|ごちそうさまでした|спасибо за угощение|mehmondorchilik uchun rahmat
+いただきます|いただきます|формула благодарности перед едой (говорит тот, кто начинает есть)|ovqatni boshlashdan oldin aytiladigan minnatdorlik iborasi
+ごちそうさまでした|ごちそうさまでした|спасибо за угощение (после еды)|taom uchun rahmat (ovqatdan keyin)
 スペイン|すぺいん|Испания|Ispaniya`,
 `きれい|きれい|красивый / чистый|chiroyli / toza
 静か|しずか|тихий|tinch / sokin
@@ -462,7 +462,7 @@ CD|しーでぃー|компакт-диск|kompakt disk
 ひらがな|ひらがな|хирагана|hiragana
 カタカナ|かたかな|катакана|katakana
 時間|じかん|время|vaqt
-全然|ぜんぜん|совсем не|umuman yo‘q
+全然|ぜんぜん|совсем не|umuman (inkor bilan)
 少し|すこし|немного|biroz
 どうして|どうして|почему|nega
 野球|やきゅう|бейсбол|beysbol
@@ -481,7 +481,7 @@ CD|しーでぃー|компакт-диск|kompakt disk
 絵|え|картина / рисунок|rasm / surat
 細かいお金|こまかいおかね|мелочь / мелкие деньги|mayda pul
 チケット|ちけっと|билет на мероприятие|tadbir chiptasi
-アルバイト|あるばいと|подработка|qo‘shimcha ish
+アルバイト|あるばいと|подработка / работа с неполной занятостью|qo‘shimcha ish / to‘liq bo‘lmagan ish vaqtidagi ish
 ご主人|ごしゅじん|муж собеседницы или другой женщины|suhbatdosh yoki boshqa ayolning eri
 夫|おっと|мой муж|erim
 主人|しゅじん|мой муж (вариант 夫)|erim (夫 ning varianti)
@@ -536,7 +536,7 @@ CD|しーでぃー|компакт-диск|kompakt disk
 象|ぞう|слон|fil
 物|もの|вещь / предмет|narsa / buyum
 スイッチ|すいっち|выключатель|o‘chirgich
-テーブル|てーぶる|обеденный стол|ovqatlanish stoli
+テーブル|てーぶる|стол|stol
 ポスト|ぽすと|уличный почтовый ящик|ko‘chadagi pochta qutisi
 ビル|びる|здание / многоэтажное здание|bino / ko‘p qavatli bino
 ATM|えーてぃーえむ|банкомат|bankomat
@@ -578,10 +578,8 @@ const spellingAliases = {
   'お酒': ['酒','さけ'],
   '電話をかけます': ['かけます'],
   'お花見': ['花見'],
-  'じゃ、また明日': ['じゃ、また'],
   'ごちそうさまでした': ['ごちそうさま'],
   'お仕事': ['仕事'],
-  '残念ですが': ['残念です'],
   'どうもすみません': ['すみません']
 };
 

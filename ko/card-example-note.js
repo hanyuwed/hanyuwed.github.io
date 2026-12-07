@@ -1,9 +1,9 @@
-import { cardExampleTranslations } from './card-example-translations.js';
+import { cardExampleTranslations } from './card-example-translations.js?v=1';
 
 const usage = [
   [/에서 왔어요\.$/u,
-    'После названия страны 에서 указывает, откуда приехал человек.',
-    'Davlat nomidan keyingi 에서 qayerdan kelganini bildiradi.'],
+    'После названия страны 에서 указывает, откуда приехал человек. 왔어요 — вежливая форма прошедшего времени от 오다 («приезжать, приходить»).',
+    'Davlat nomidan keyingi 에서 qayerdan kelganini bildiradi. 왔어요 — 오다 («kelmoq») fe’lining odobli o‘tgan zamon shakli.'],
   [/ 사람이에요\.$/u,
     'Название страны перед 사람 указывает на национальность.',
     '사람 so‘zidan oldin davlat nomi millatni bildiradi.'],
@@ -19,6 +19,12 @@ const usage = [
   [/개 주세요\.$/u,
     '개 — счётное слово для предметов. 주세요 делает просьбу вежливой.',
     '개 — buyumlar uchun sanoq so‘zi. 주세요 iltimosni muloyim qiladi.'],
+  [/줄 주세요\.$/u,
+    '줄 — счётное слово для рулонов кимпапа. 주세요 делает просьбу вежливой.',
+    '줄 — kimbap ruletlari uchun sanoq so‘zi. 주세요 iltimosni muloyim qiladi.'],
+  [/권 있어요\.$/u,
+    '권 — счётное слово для книг.',
+    '권 — kitoblar uchun sanoq so‘zi.'],
   [/주세요\.$/u,
     '주세요 используют, когда вежливо просят что-то дать.',
     'Biror narsani muloyim so‘rash uchun 주세요 ishlatiladi.'],
@@ -31,6 +37,9 @@ const usage = [
   [/에 가요\.$/u,
     'Перед 가요 частица 에 указывает, куда идут.',
     '가요 dan oldingi 에 qayerga borishni bildiradi.'],
+  [/에서 멀어요\.$/u,
+    'Здесь 에서 указывает точку отсчёта. 집에서 멀어요 — «далеко от дома».',
+    'Bu yerda 에서 masofa qayerdan o‘lchanishini bildiradi. 집에서 멀어요 — «uydan uzoq».'],
   [/에서 /u,
     'В этом примере 에서 обозначает место действия.',
     'Bu misolda 에서 harakat sodir bo‘ladigan joyni bildiradi.'],

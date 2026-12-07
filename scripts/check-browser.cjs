@@ -221,12 +221,16 @@ async function offlineIndicators(context,base) {
   await page.reload();
   await page.getByText('Уроки · доступны без сети',{exact:true}).waitFor();
   await page.getByText('Аудиозаписи · 1 из 282 сохранено',{exact:true}).waitFor();
-  await page.evaluate(async()=>{
+  assert.equal(await page.evaluate(async()=>{
     const shellName=(await caches.keys()).find(key=>key.startsWith('hanyuwed:/:'));
     const shell=await caches.open(shellName);
-    await shell.delete(new URL('./data.js',location.href));
+    const path=new URL('./data.js',location.href).pathname;
+    const data=(await shell.keys()).find(request=>new URL(request.url).pathname===path);
+    if (!data) return false;
+    const removed=await shell.delete(data);
     window.dispatchEvent(new Event('offline'));
-  });
+    return removed;
+  }),true);
   await page.getByText('Уроки · нужно открыть с интернетом',{exact:true}).waitFor();
   assert.equal(await audio.textContent(),'Аудиозаписи · 1 из 282 сохранено');
 }

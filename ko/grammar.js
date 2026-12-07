@@ -1,7 +1,7 @@
 import { balancedGrammarQueue, createGrammarPractice, grammarQueue } from '../grammar-practice.js';
-import { units as courseUnits } from './data.js?v=2';
-import { forSearch } from './answers.js?v=3';
-import { grammarTopics, grammarTopicById, grammarTasks } from './grammar-bank.js';
+import { units as courseUnits } from './data.js?v=3';
+import { forSearch } from './answers.js?v=4';
+import { grammarTopics, grammarTopicById, grammarTasks } from './grammar-bank.js?v=1';
 
 const units = courseUnits.slice(0, 8);
 const escape = text => String(text).replace(/[&<>"']/g, char =>

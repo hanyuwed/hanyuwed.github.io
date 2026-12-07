@@ -10,7 +10,10 @@ const placeMeanings = {
 };
 const translationVariants = {
   미국:{ru:['Соединённые Штаты Америки','Соединённые Штаты'],uz:['Amerika Qo‘shma Shtatlari']},
-  책상:{ru:['письменный стол','рабочий стол'],uz:['yozuv stoli']}
+  책상:{ru:['письменный стол','рабочий стол'],uz:['yozuv stoli']},
+  한국:{ru:['Корея'],uz:['Koreya']},
+  시원하다:{ru:['быть прохладным','прохладный'],uz:['salqin','salqin bo‘lmoq']},
+  맵다:{uz:['achchiq bo‘lmoq']}
 };
 
 export const pairs = {
@@ -40,7 +43,6 @@ function translationOptions(word, lang) {
   const bare = bareMeaning(full);
   const options = [full, bare, ...bare.split(/[,;/]+/u), ...(translationVariants[word.hangul]?.[lang] || [])];
   if (lang === 'uz' && word.hangul.startsWith('날씨가 ')) options.push(full + ' bo‘lmoq');
-  if (lang === 'uz' && word.hangul === '시원하다') options.push('salqin');
   const system = numberSystem(word);
   if (system) {
     const digits = digitWords[lang];
@@ -91,6 +93,10 @@ export function spellingTask(word, lang, type) {
   }
   return {
     type, word, prompt, accepted, meaning, reverse,
+    instruction: dictated && word.unit === 11 ? {
+      ru:'Прослушай и напиши месяц или дату целиком хангылем, без цифр.',
+      uz:'Tingla va oy nomi yoki sanani raqamlarsiz, to‘liq hangulda yoz.'
+    } : undefined,
     audio: dictated ? word.spoken : ''
   };
 }

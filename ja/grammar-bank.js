@@ -1,4 +1,4 @@
-import { additionalRows } from './grammar-exercises.js';
+import { additionalRows } from './grammar-exercises.js?v=1';
 
 // Grammar sequence from Minna no Nihongo Shokyu I (2nd ed.), units 1–10.
 // Explanations, practice sentences and feedback are written for LingUWED.
@@ -66,8 +66,8 @@ topic(2,'answers-and-alternatives','そうです・か・お',['Подтверж
 topic(3,'places','ここ・そこ・あそこ・どこ',['Места и направления','Joy va yo‘nalish'],
   ['ここ, そこ, あそこ указывают на место, どこ спрашивает «где». Более вежливые варианты — こちら, そちら, あちら и どちら.',
     'ここ, そこ, あそこ joyni ko‘rsatadi, どこ «qayerda» degan savolni bildiradi. Odobliroq shakllari こちら, そちら, あちら va どちら.'],[
-  ['受付は___ですか。','どこ','Где стойка регистрации?','Qabulxona qayerda?',['そこ','あそこ']],
-  ['___は教室です。','ここ','Здесь аудитория.','Bu yerda auditoriya.'],
+  ['受付は___ですか。',['どこ','どちら'],'Где стойка регистрации?','Qabulxona qayerda?',['そこ','あそこ']],
+  ['___は教室です。',['ここ','こちら'],'Здесь аудитория.','Bu yerda auditoriya.'],
   ['受付は___です。','こちら','Стойка регистрации здесь. Покажи дорогу вежливо.','Qabulxona bu tomonda. Yo‘lni odob bilan ko‘rsating.',['どちら','あちら']]
 ]);
 topic(3,'origin-price','の・いくら・お',['Происхождение и цена','Kelib chiqish va narx'],
@@ -79,8 +79,8 @@ topic(3,'origin-price','の・いくら・お',['Происхождение и �
 ]);
 
 topic(4,'clock-and-time','時・分・に',['Время по часам','Soat va daqiqa'],
-  ['時 обозначает часы, 分 — минуты, 半 — половину часа. Точный момент действия отмечают に. С относительными словами вроде 今日 частица обычно опускается.',
-    '時 soatni, 分 daqiqani, 半 yarim soatni bildiradi. Ish-harakatning aniq vaqti に bilan belgilanadi. 今日 kabi nisbiy vaqt so‘zlaridan keyin yuklama odatda tushiriladi.'],[
+  ['時 обозначает часы, 分 — минуты, 半 — половину часа. Чтение 分 зависит от числа. 五分 читается ごふん, 十分 — じゅっぷん. Точный момент действия отмечают に. С относительными словами вроде 今日 частица обычно опускается.',
+    '時 soatni, 分 daqiqani, 半 yarim soatni bildiradi. 分 ning o‘qilishi songa bog‘liq. 五分 ごふん, 十分 じゅっぷん deb o‘qiladi. Ish-harakatning aniq vaqti に bilan belgilanadi. 今日 kabi nisbiy vaqt so‘zlaridan keyin yuklama odatda tushiriladi.'],[
   ['今、午前七時___です。','半','Сейчас половина восьмого утра.','Hozir ertalab soat yetti yarim.',['まで','から']],
   ['毎日、六時___起きます。','に','Каждый день я встаю в шесть.','Har kuni soat oltida turaman.'],
   ['今、三時十分___。','です','Сейчас три часа десять минут.','Hozir soat uchdan o‘n daqiqa o‘tdi.']
@@ -138,8 +138,8 @@ topic(7,'means','で・何語',['Инструмент и язык','Asbob va til
   ['___で手紙を書きますか。', ['何語','なにご'],'На каком языке ты пишешь письмо?','Xatni qaysi tilda yozasan?']
 ]);
 topic(7,'exchange','に・から',['Кому дают и от кого получают','Kimga berish va kimdan olish'],
-  ['С あげます частица に обозначает получателя. С もらいます источник обозначают に или から. С организацией как источником употребляют から.',
-    'あげます bilan に qabul qiluvchini bildiradi. もらいます bilan manba に yoki から orqali ko‘rsatiladi. Manba tashkilot bo‘lsa, から ishlatiladi.'],[
+  ['С あげます частица に обозначает получателя. С 送ります адресата можно обозначить に или へ. С もらいます источник обозначают に или から. С организацией как источником употребляют から.',
+    'あげます bilan に qabul qiluvchini bildiradi. 送ります bilan qabul qiluvchini に yoki へ bildirishi mumkin. もらいます bilan manba に yoki から orqali ko‘rsatiladi. Manba tashkilot bo‘lsa, から ishlatiladi.'],[
   ['友達___花をあげます。','に','Я подарю цветы другу.','Do‘stimga gul beraman.',['から','を']],
   ['先生___本をもらいました。',['に','から'],'Я получил книгу от учителя.','Ustozdan kitob oldim.'],
   ['会社___プレゼントをもらいました。','から','Я получил подарок от компании.','Kompaniyadan sovg‘a oldim.']
@@ -159,11 +159,11 @@ topic(7,'already','もう・まだ',['Уже и ещё нет','Allaqachon va ha
 ]);
 
 topic(8,'adjective-predicate','な・い・です',['Прилагательное в сказуемом','Kesim vazifasidagi sifat'],
-  ['Перед です у な-прилагательного нет な. い-прилагательное сохраняет い. В отрицании 静か становится 静かじゃありません, а 大きい — 大きくないです.',
-    'です oldidan な turidagi sifatda な kelmaydi. い turidagi sifat い ni saqlaydi. Inkor shaklida 静かじゃありません va 大きくないです ishlatiladi.'],[
+  ['Перед です у な-прилагательного нет な. い-прилагательное сохраняет い. Вежливые отрицательные формы 静か — 静かじゃありません и 静かではないです, формы 大きい — 大きくないです и 大きくありません, формы いい — よくないです и よくありません.',
+    'です oldidan な turidagi sifatda な kelmaydi. い turidagi sifat い ni saqlaydi. 静か ning odobli inkori 静かじゃありません yoki 静かではないです. 大きい ning inkori 大きくないです yoki 大きくありません. いい ning inkori よくないです yoki よくありません.'],[
   ['この町は静か___。','です','Этот город тихий.','Bu shahar tinch.',['なです','くないです']],
   ['この部屋は大き___。',['くないです','くありません'],'Эта комната небольшая.','Bu xona katta emas.'],
-  ['ここは便利___。',['じゃありません','ではありません'],'Здесь неудобно.','Bu yer qulay emas.']
+  ['ここは便利___。',['じゃありません','ではありません','じゃないです','ではないです'],'Здесь неудобно.','Bu yer qulay emas.']
 ]);
 topic(8,'adjective-modifier','な・い・どう・どんな',['Определение и вопросы о свойствах','Aniqlovchi va xususiyat haqida savollar'],
   ['Перед существительным な-прилагательное получает な, а い-прилагательное присоединяется напрямую. どうですか оценивает названный предмет. どんな ставится перед существительным.',
@@ -189,8 +189,8 @@ topic(9,'preferences','が・どんな',['Нравится, умею, поним
   ['料理___上手です。','が','Хорошо готовит.','Ovqatni yaxshi pishiradi.']
 ]);
 topic(9,'extent','よく・だいたい・たくさん・少し・あまり・全然',['Наречия степени и количества','Daraja va miqdor ravishlari'],
-  ['よく — «хорошо» или «часто», だいたい — «в общих чертах», たくさん — «много», 少し — «немного». С отрицанием あまり значит «не очень», а 全然 — «совсем не».',
-    'よく «yaxshi» yoki «tez-tez», だいたい «asosan», たくさん «ko‘p», 少し «biroz» degani. Inkor bilan あまり «unchalik emas», 全然 «umuman yo‘q» ma’nosida keladi.'],[
+  ['よく — «хорошо» или «часто», だいたい — «в общих чертах», たくさん — «много», 少し — «немного». あまり分かりません и よく分かりません передают «не очень хорошо понимаю». С отрицанием 全然 значит «совсем не».',
+    'よく «yaxshi» yoki «tez-tez», だいたい «asosan», たくさん «ko‘p», 少し «biroz» degani. あまり分かりません va よく分かりません «unchalik yaxshi tushunmayman» degan ma’noni bildiradi. 全然 inkor bilan «umuman» degani.'],[
   ['漢字が___分かります。',['少し','すこし'],'Я немного понимаю кандзи.','Kanjini biroz tushunaman.',['全然','たくさん']],
   ['漢字が___分かりません。',['全然','ぜんぜん'],'Совсем не понимаю кандзи.','Kanjini umuman tushunmayman.'],
   ['時間が___あります。','たくさん','У меня много времени.','Vaqtim ko‘p.',['あまり','全然']]
@@ -220,7 +220,7 @@ topic(10,'position','の・上・下・中・隣・間',['Положение о�
 topic(10,'examples-and-confirmation','や・など・ですか',['Неполный список и уточнение','To‘liq bo‘lmagan ro‘yxat va aniqlashtirish'],
   ['や перечисляет примеры из более длинного списка, など означает «и тому подобное». В ответной реплике существительное с ですか может уточнять предмет разговора.',
     'や uzunroq ro‘yxatdan misollar keltiradi, など «va boshqalar» degani. Javobda otga ですか qo‘shib suhbat mavzusini aniqlashtirish mumkin.'],[
-  ['箱に本___雑誌などがあります。','や','В коробке есть книги, журналы и другие вещи.','Qutida kitob, jurnal va boshqa narsalar bor.',['と','に']],
+  ['箱に本___雑誌などがあります。','や','В коробке есть книги, журналы и другие вещи. Используй や для перечисления примеров.','Qutida kitob, jurnal va boshqa narsalar bor. Misollarni sanash uchun や yuklamasini ishlat.',['と','に']],
   ['机の上に本や新聞___があります。','など','На столе лежат книги, газеты и тому подобное.','Stol ustida kitob, gazeta va boshqa narsalar bor.'],
   ['郵便局___。','ですか','Переспроси: «Почта?»','Qayta so‘ra: «Pochta bo‘limimi?»']
 ]);

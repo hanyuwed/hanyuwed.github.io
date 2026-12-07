@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync, statSync} from 'node:fs';
 import vm from 'node:vm';
 import {words as chinese} from '../data.js';
+import {matchesPinyin} from '../pinyin-practice.js';
 import {grammarTopics as zhTopics, grammarTasks as zhTasks} from '../chinese-grammar-bank.js';
 import {checkGrammarAnswer as checkChineseGrammar} from '../chinese-grammar.js';
 import {balancedGrammarQueue} from '../grammar-practice.js';
@@ -20,6 +21,7 @@ import {recordings as arAudio} from '../ar/speech-data.js';
 import {grammarTasks, grammarTopics, vocabularyIssues} from '../ar/grammar-bank.js';
 import {checkGrammarAnswer, findGrammarTopics, grammarQueue} from '../ar/grammar.js';
 import {entries as korean} from '../ko/data.js';
+import {spellingTask as koreanTask, evaluate as evaluateKorean} from '../ko/answers.js';
 import {KO_AUDIO as koAudio} from '../ko/audio-index.js';
 import {grammarTasks as koTasks, grammarTopics as koTopics} from '../ko/grammar-bank.js';
 import {checkGrammarAnswer as checkKoreanGrammar} from '../ko/grammar.js';
@@ -108,6 +110,31 @@ for (const word of japanese) {
 }
 const milk = japanese.find(word=>word.forms[0]==='牛乳');
 assert.equal(evaluateJapanese(japaneseTask(milk,'ru','meaning'),'ミルク'),'correct');
+for (const id of ['ja-6-24','ja-6-30']) {
+  const word = japanese.find(entry=>entry.id===id);
+  for (const locale of ['ru','uz']) {
+    const task = japaneseTask(word,locale,'meaning');
+    for (const answer of ['牛乳','ぎゅうにゅう','ミルク','みるく'])
+      assert.equal(evaluateJapanese(task,answer),'correct',id+' '+locale);
+  }
+  const dictation = japaneseTask(word,'ru','dictation');
+  const wrongReading = word.forms[0]==='牛乳' ? 'みるく' : 'ぎゅうにゅう';
+  assert.equal(evaluateJapanese(dictation,wrongReading),'wrong',id);
+}
+for (const id of ['ja-4-27','ja-9-21']) {
+  const word = japanese.find(entry=>entry.id===id);
+  const task = japaneseTask(word,'ru','dictation');
+  assert.match(task.instruction.ru,/хираганой/u,id);
+  assert.equal(evaluateJapanese(task,'じ'),'correct',id);
+  assert.equal(evaluateJapanese(task,word.forms[0]),'wrong',id);
+}
+for (const [id, kanji, kana] of [
+  ['clock-and-time-5','半','はん'],['clock-and-time-17','分','ふん'],
+  ['clock-and-time-19','分','ふん'],['clock-and-time-21','分','ふん']
+]) {
+  assert(checkJapaneseGrammar(jaTasks.get(id),kanji),id);
+  assert(!checkJapaneseGrammar(jaTasks.get(id),kana),id);
+}
 const cat = japanese.find(word=>word.forms[0]==='猫');
 assert.equal(cat.romanized,'neko');
 assert.equal(evaluateJapanese(japaneseTask(cat,'ru','translation'),'кот'),'correct');
@@ -163,6 +190,11 @@ const ordered=grammarQueue(pool,false);
 const mixed=grammarQueue(pool,true,()=>0);
 assert.notDeepEqual(ordered,mixed);
 assert.deepEqual(new Set(ordered),new Set(mixed));
+assert(checkGrammarAnswer(grammarTasks.get('imperative-7'),'احجز'));
+assert(checkGrammarAnswer(grammarTasks.get('imperative-8'),'احجزي'));
+for (const q of grammarTasks.values()) {
+  assert(![q.prompt,...q.answers,...q.options].some(text=>text.includes('الرُّزَُّ')),q.id);
+}
 console.log('Arabic grammar: '+grammarTopics.length+' topics, '+grammarTasks.size+' checked exercises');
 
 assert.deepEqual(Array.from({length:8},(_,i)=>koTopics.filter(topic=>topic.unit===i+1).length),Array(8).fill(4));
@@ -186,6 +218,16 @@ for (const [id,full] of [['present-polite-7','보아요'],['past-tense-7','보�
   assert(checkKoreanGrammar(choice,full) && checkKoreanGrammar(input,full),id);
   assert(!choice.options.includes(full),id);
 }
+for (const [id,answer] of [
+  ['calendar-2','이 월 삼 일'],['short-negation-8','안 보아요'],
+  ['short-negation-22','안 마시어요'],['short-negation-24','안 배우어요'],['location-6','계세요']
+]) assert(checkKoreanGrammar(koTasks.get(id),answer),id);
+for (const word of korean.filter(entry=>entry.unit===11)) {
+  const task = koreanTask(word,'ru','dictation');
+  assert.match(task.instruction.ru,/без цифр/u,word.id);
+  assert.equal(evaluateKorean(task,word.spoken),'correct',word.id);
+  assert.notEqual(evaluateKorean(task,word.forms[0]),'correct',word.id);
+}
 console.log('Korean grammar: '+koTopics.length+' topics, '+koTasks.size+' checked exercises');
 
 assert.deepEqual([...new Set(zhTopics.map(topic=>topic.unit))],Array.from({length:12},(_,i)=>i+1));
@@ -200,6 +242,40 @@ for (const topic of zhTopics) {
   }
 }
 console.log('Chinese grammar: '+zhTopics.length+' topics, '+zhTasks.size+' checked exercises');
+
+for (const [word, accepted, rejected] of [
+  ['怎么样',['zen3meyang4','zen3 me yang4','zen3me0yang4','zen3me5yang4','zěnme yang4'],['zen3me2yang4','zen2meyang4','zen3me5yang3']],
+  ['还是',['hai2shi','hai2shi0','hái shi5'],['haishi2','hai2shi2','hai1shi']],
+  ['便宜',['pian2yi','pian2yi5'],['pianyi2','pian2yi2']],
+  ['日本',['ri4ben3','rìběn'],['ri4ben4','riben3']],
+  ['学习',['xue2xi2','xué xi2'],['xu0e2xi2','xue2xi3']],
+  ['面条儿',['mian4tiao2r','mian4tiaor2'],['mian4tiaor3']],
+  ['好久不见',['hao3jiu3bu2jian4','hao3jiu3bu4jian4'],['hao3jiu3bu5jian4']],
+]) {
+  const expected=chinese.find(entry=>entry.hanzi===word).pinyin;
+  assert(accepted.every(answer=>matchesPinyin(answer,expected)),word);
+  assert(rejected.every(answer=>!matchesPinyin(answer,expected)),word);
+}
+
+for (const [id, accepted, rejected] of [
+  ['you-15',['没有','没'],['有']],
+  ['clock-6',['两点五分','两点零五分'],['两点六分']],
+  ['clock-18',['九点五分','九点零五分'],['九点五十分']],
+  ['clock-25',['一点一刻'],['一点半']],
+  ['clock-27',['一点半'],['一点一刻']],
+  ['clock-29',['差五分两点'],['差五分三点']],
+  ['money-3',['三分钱'],['三钱']],
+  ['money-6',['一块五毛二分'],['一块五毛三分','一块五毛二钱']],
+  ['money-9',['两块二毛钱'],['两块三毛钱','两块二钱']],
+  ['time-order-1',['早上，我起床'],['我起床，早上']],
+  ['dates-21',['五月十六号，星期日','五月十六号，星期天'],['五月十七号，星期日']],
+  ['shi-1',['是'],['是，老师']],
+]) {
+  const task=zhTasks.get(id);
+  assert(accepted.every(answer=>checkChineseGrammar(task,answer)),id);
+  assert(rejected.every(answer=>!checkChineseGrammar(task,answer)),id);
+}
+assert(!zhTasks.get('numbers-small-24').options.some(option=>option.includes('undefined')));
 
 function verifyDistribution(topics,tasks,ids,total,key,expected) {
   const queue=balancedGrammarQueue(topics,ids,total,()=>0.25);

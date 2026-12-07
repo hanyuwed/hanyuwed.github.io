@@ -1,5 +1,5 @@
 import { createGrammarPractice, grammarQueue, balancedGrammarQueue } from './grammar-practice.js';
-import { grammarTopics, grammarTopicById, grammarTasks } from './chinese-grammar-bank.js';
+import { grammarTopics, grammarTopicById, grammarTasks } from './chinese-grammar-bank.js?v=1';
 
 const escape = text => String(text).replace(/[&<>"']/g, char =>
   ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[char]);
@@ -17,8 +17,15 @@ export function findGrammarTopics(query, unit, units) {
 }
 
 export function checkGrammarAnswer(task, answer) {
-  const value = normalize(answer);
-  return Boolean(value) && task.answers.some(expected=>normalize(expected) === value);
+  const normalizeAnswer = text=>{
+    const value = normalize(text);
+    if (task.topic==='time-order') return value.replace(/^(早上|晚上|上午|下午),/u,'$1');
+    if (task.topic==='dates') return value.replace(/号,(?=星期)/u,'号');
+    if (task.topic==='money') return value.replace(/二(?=[毛分])/gu,'两').replace(/([块毛分])钱$/u,'$1');
+    return value;
+  };
+  const value = normalizeAnswer(answer);
+  return Boolean(value) && task.answers.some(expected=>normalizeAnswer(expected) === value);
 }
 
 export function createChineseGrammar({unitInfo,...options}) {

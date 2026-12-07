@@ -1,4 +1,4 @@
-import { entries, units } from './data.js';
+import { entries, units } from './data.js?v=1';
 import { bareArabic, cleanArabic } from './answers.js?v=2';
 
 const pair = (ru, uz) => [ru, uz];
@@ -28,7 +28,7 @@ learn('أُرِيدُ',8);
   'هَذَا هَذِهِ ال ـِي ـكَ ـهُ ـهَا ة ت',
   '',
   'نَحْنُ أَ يَ تَ نَ',
-  'عَلَى عِنْدِي عِنْدَكَ عِنْدَكِ عِنْدَهُ عِنْدَهَا',
+  'عَلَى عِنْدَ عِنْدِي عِنْدَكَ عِنْدَكِ عِنْدَهُ عِنْدَهَا',
   '',
   'إِلَى بِـ ـْنَا',
   'لَا',
@@ -47,7 +47,7 @@ function forms(base, ...variants) {
   for (const form of variants) for (const word of words(form)) register(word, unit);
   return variants.at(-1);
 }
-const uncase = value => value.replace(/[\u064B-\u0650\u0652]+$/gu, '');
+const uncase = value => value.replace(/\p{M}+$/u, marks => marks.replace(/[\u064B-\u0650\u0652]/gu, ''));
 const caseEnd = (value, end) => /[اى]$/u.test(uncase(value)) ? uncase(value) : uncase(value) + end;
 const def = (value, end = '') => {
   const stem = uncase(value);
@@ -109,10 +109,11 @@ topic(1,'pronouns','الضَّمَائِرُ',pair('Личные местоим�
       [f?'هُوَ':'هِيَ',you,'أَنَا']);
     type(text,pair('Подставь «я»: говорящий — '+ru+'.','«Men» olmoshini yoz: gapiruvchi — '+uz+'.'),'أَنَا');
   });
-  for (const [answer,ru,uz] of person) {
-    pick('___ بِخَيْرٍ.',pair('«Всё хорошо»: подлежащее — '+ru+'.','«Ahvoli yaxshi»: ega — '+uz+'.'),answer,
+  const well = ['Ahvolim yaxshi', 'Ahvoling yaxshi', 'Ahvoling yaxshi', 'Ahvoli yaxshi', 'Ahvoli yaxshi'];
+  person.forEach(([answer,ru,uz], i) => {
+    pick('___ بِخَيْرٍ.',pair('«Всё хорошо»: подлежащее — '+ru+'.','«'+well[i]+'»: ega — '+uz+'.'),answer,
       person.map(([a])=>a).filter(a=>a!==answer).slice(0,3));
-  }
+  });
   ['مَدْرَسَة','جَامِعَة'].forEach((place,i)=>{
     const meaning = i ? pair('я работаю в университете','men universitetda ishlayman') : pair('я работаю в школе','men maktabda ishlayman');
     type('___ أَعْمَلُ فِي '+def(place,'ِ')+'.',pair('Явно назови «я»: '+meaning[0]+'.','«Men» egasini yoz: '+meaning[1]+'.'),'أَنَا');
@@ -132,17 +133,21 @@ topic(1,'questions','أَدَوَاتُ الِاسْتِفْهَامِ',pair('К
   occupation.forEach(([word,ru,uz,f],i)=>{
     const pronoun = f?'هِيَ':'هُوَ';
     const action = i%2 ? type : (p,c,a)=>pick(p,c,a,[where,who,how]);
-    action('___ '+pronoun+' '+n(word)+'؟',pair('Сделай вопрос «да/нет»: '+ru+'?','«Ha/yo‘q» savolini tuz: '+uz+'?'),yn);
+    action('___ '+pronoun+' '+n(word)+'؟',pair('Сделай вопрос «да/нет» с частицей هَلْ: '+ru+'?',
+      'هَلْ yuklamasi bilan «ha/yo‘q» savolini tuz: '+uz+'?'),yn);
   });
   person.slice(1).forEach(([p,ru,uz],i)=>{
     (i%2?type:(q,c,a)=>pick(q,c,a,[where,who,yn]))('___ '+p+'؟',pair('Спроси «откуда?»: '+ru+'.','«Qayerdan?» deb so‘ra: '+uz+'.'),from);
   });
   const health = forms('حَالُكَ','حَالُكِ');
+  const healthRu = ['Как у тебя дела?', 'Как у тебя дела?', 'Как у него дела?', 'Как у неё дела?'];
+  const healthUz = ['Ahvoling qanday?', 'Ahvoling qanday?', 'Uning (erkak) ahvoli qanday?', 'Uning (ayol) ahvoli qanday?'];
   ['حَالُكَ',health,forms('حَالُكَ','حَالُهُ'),forms('حَالُكَ','حَالُهَا')].forEach((subject,i)=>{
-    pick('___ '+subject+'؟',pair('Спроси о самочувствии: «Как дела?»','Ahvol haqida «qanday?» deb so‘ra.'),how,[who,yn,where]);
+    pick('___ '+subject+'؟',pair('Спроси о самочувствии: «'+healthRu[i]+'»','Ahvol haqida so‘ra: «'+healthUz[i]+'».'),how,[who,yn,where]);
   });
   ['مَدْرَسَة','جَامِعَة'].forEach((place,i)=>{
-    type('___ أَعْمَلُ فِي '+def(place,'ِ')+'؟',pair('Заполни начало вопроса «Я работаю в '+(i?'университете':'школе')+'?»','«Men '+(i?'universitetda':'maktabda')+' ishlaymanmi?» — so‘roq yuklamasini yoz.'),yn);
+    type('___ أَعْمَلُ فِي '+def(place,'ِ')+'؟',pair('Начни вопрос «Я работаю в '+(i?'университете':'школе')+'?» с отдельной частицы هَلْ.',
+      '«Men '+(i?'universitetda':'maktabda')+' ishlaymanmi?» savolini alohida yoziladigan هَلْ yuklamasi bilan boshla.'),yn);
   });
 });
 
@@ -183,7 +188,8 @@ topic(2,'possession','ضَمَائِرُ الْمِلْكِيَّةِ',pair('М�
         const expected = generated[index];
         if (index===1||index===2||i%2===0) pick((f?'هَذِهِ ':'هَذَا ')+'___.',cue,expected,
           [generated[(index+1)%5],generated[(index+4)%5],generated[(index+2)%5]]);
-        else type('___  ‹ '+word+' ›',cue,expected);
+        else type('___  ‹ '+word+' ›',pair(cue[0]+' Используй именительный падеж.',
+          cue[1]+' Bosh kelishikni ishlat.'),expected);
       }
     });
 });
@@ -194,8 +200,8 @@ topic(3,'article','أَلْ التَّعْرِيفِ',pair('Определённ
   const formsToDrill = [...studyNouns,...occupation.slice(0,4), ['تَاجِر','торговец','savdogar']];
   formsToDrill.forEach(([word,ru,uz],i)=>{
     const determined = def(word);
-    const cue = pair('Имеется в виду конкретный предмет или человек: «'+ru+'». Добавь ال.',
-      'Muayyan narsa yoki odam: «'+uz+'». ال ni qo‘sh.');
+    const cue = pair('Добавь артикль ال к слову '+word+' («'+ru+'»).',
+      word+' («'+uz+'») so‘ziga ال artiklini qo‘sh.');
     if (i%2===0) type('___  ‹ '+word+' ›',cue,determined);
     else pick('___',cue,determined,[n(word),word]);
   });
@@ -207,9 +213,8 @@ topic(3,'article','أَلْ التَّعْرِيفِ',pair('Определённ
   lunarSolar.forEach(([word,alt],i)=>{
     const article=def(word);
     const solar=/^[تثدذرزسشصضطظلن]/u.test(word);
-    const choice=pair(solar?'Здесь первая буква солнечная. В каком варианте артикль написан верно?':
-      'Здесь первая буква лунная. В каком варианте есть артикль?',
-      solar?'Birinchi harf shamsiy. Artiklli shaklni tanla.':'Birinchi harf qamariy. Artiklli shaklni tanla.');
+    const choice=pair('Выбери форму с артиклем для слова '+word+'. Первая буква '+(solar?'солнечная.':'лунная.'),
+      word+' so‘zining artiklli shaklini tanla. Birinchi harf '+(solar?'shamsiy.':'qamariy.'));
     pick('‹ '+word+' ›',choice,article,[word,alt, ...(i%2?[def(alt)]:[])]);
   });
 });
@@ -236,7 +241,8 @@ topic(3,'idafa','الإِضَافَةُ',pair('Идафа: «директор ш
     pick('___',pair('Выбери правильное сочетание: «'+ru+'».','To‘g‘ri birikmani tanla: «'+uz+'».'),head+' '+tail,
       [def(first,'ُ')+' '+tail, n(first)+' '+tail, tail+' '+head]);
     if (i%2) type(head+' ___',pair('«'+ru+'». Напиши второе слово с артиклем.','«'+uz+'». Ikkinchi so‘zni artikl bilan yoz.'),tail);
-    else type('___ '+tail,pair('«'+ru+'». Напиши первое слово без артикля.','«'+uz+'». Birinchi so‘zni artiklsiz yoz.'),head);
+    else type('___ '+tail,pair('«'+ru+'». Напиши первое слово в именительном падеже без артикля и танвина.',
+      '«'+uz+'». Birinchi so‘zni bosh kelishikda, artikl va tanvinsiz yoz.'),head);
   });
 });
 
@@ -254,7 +260,10 @@ topic(4,'gender','الْمُذَكَّرُ وَالْمُؤَنَّثُ',pair('�
     forms(base||m,m,f);
     pick('هِيَ ___.',pair('Она: '+ru+'.','U (ayol): '+uz+'.'),n(f),[n(m)]);
     pick('هُوَ ___.',pair('Он: '+ru+'.','U (erkak): '+uz+'.'),n(m),[n(f)]);
-    type((i%2?'هُوَ':'هِيَ')+' ___.',pair('Самостоятельно впиши профессию: '+ru+'.','Kasbni o‘zing yoz: '+uz+'.'),n(i%2?m:f));
+    const cue = i===2 ? pair('Образуй женскую форму от '+m+' («'+ru+'»).',
+      m+' («'+uz+'») so‘zining muannas shaklini yoz.') :
+      pair('Самостоятельно впиши профессию: '+ru+'.','Kasbni o‘zing yoz: '+uz+'.');
+    type((i%2?'هُوَ':'هِيَ')+' ___.',cue,n(i%2?m:f));
   });
 });
 
@@ -334,7 +343,8 @@ topic(5,'having','التَّعْبِيرُ عَنِ الْوُجُودِ وَا�
     for (const j of [i%3,(i+1)%3]) {
       const [answer,ownerRu,ownerUz]=owners[j];
       const cue=pair(ownerRu+' есть '+ru+'.',ownerUz+' '+uz+' bor.');
-      if ((i+j)%2===0) type('___ '+n(noun)+'.',cue,answer);
+      if ((i+j)%2===0) type('___ '+n(noun)+'.',pair(cue[0]+' Используй форму с عِنْدَ.',
+        cue[1]+' عِنْدَ bilan tuzilgan shaklni ishlat.'),answer);
       else pick('___ '+n(noun)+'.',cue,answer,owners.filter((_,k)=>j!==k).map(([a])=>a));
     }
   });
@@ -349,7 +359,9 @@ topic(5,'having','التَّعْبِيرُ عَنِ الْوُجُودِ وَا�
     ['مَدِينَة','جَامِعَة','В городе есть университет.','Shaharda universitet bor.']
   ];
   scenes.forEach(([place,item,ru,uz],i)=>{
-    if (i%2) type('فِي '+def(place,'ِ')+' ___.',pair(ru,uz),n(item));
+    const cue = item==='نَافِذَة' ? pair(ru+' Используй слово «окно» из словаря юнита 5.',
+      uz+' 5-dars lug‘atidagi «deraza» so‘zini ishlat.') : pair(ru,uz);
+    if (i%2) type('فِي '+def(place,'ِ')+' ___.',cue,n(item));
     else pick('___ '+def(place,'ِ')+' '+n(item)+'.',pair(ru,uz),'فِي',['عِنْدِي','عِنْدَهَا']);
   });
 });
@@ -426,13 +438,16 @@ topic(7,'travel-prepositions','مِنْ وَإِلَى وَبِـ',pair('Отк�
     else pick('يُسَافِرُ ___ '+location+'.',pair('Он едет '+from+'.','U '+fromUz+' yo‘l olyapti.'),'مِنَ',['إِلَى','فِي']);
   });
   const car=forms('السَّيَّارَاتِ','سَيَّارَة');
-  [['طَائِرَة','на самолёте','samolyotda'],[car,'на машине','mashinada']].forEach(([vehicle,ru,uz])=>{
+  [['طَائِرَة','на самолёте','samolyotda','полетел','uchib ketdi'],
+    [car,'на машине','mashinada','поехал','yo‘lga chiqdi']].forEach(([vehicle,ru,uz,travelRu,travelUz])=>{
     const word=def(vehicle,'ِ'), answer=attachedB(word);
-    const cue=pair('Он путешествует '+ru+'. Предлог пишется слитно.','U '+uz+' sayohat qiladi. Ko‘makchini so‘zga qo‘sh.');
+    const withB=pair(' Используй предлог بِـ слитно со словом.', ' بِـ ko‘makchisini so‘zga qo‘shib yoz.');
+    const cue=pair('Он путешествует '+ru+'.'+withB[0],'U (erkak) '+uz+' sayohat qiladi.'+withB[1]);
     type('يُسَافِرُ ___.',cue,answer);
     ['وَصَلَ','سَافَرَ','وَصَلَتْ'].forEach((verb,i)=>{
       pick(verb+' ___.',
-        pair((i===2?'Она прибыла ':i===1?'Он поехал ':'Он прибыл ')+ru+'.','U '+uz+(i===1?' yo‘lga chiqdi.':' yetib keldi.')),answer,
+        pair((i===2?'Она прибыла ':i===1?'Он '+travelRu+' ':'Он прибыл ')+ru+'.'+withB[0],
+          (i===2?'U (ayol) ':'U (erkak) ')+uz+' '+(i===1?travelUz:'yetib keldi')+'.'+withB[1]),answer,
         ['فِي '+word,'مِنَ '+word]);
     });
   });
@@ -543,7 +558,7 @@ topic(9,'numbers','الْعَدَدُ وَالْمَعْدُودُ',pair('Чис
     pick('___ '+boxes,pair(number+' шт. «упаковка». В единственном числе عُلْبَةٌ — женский род.',
       number+' ta quti. عُلْبَةٌ birlikda muannas.'),f,[m,numeral[(i+1)%8][1]]);
     const word=i%2?tickets:bottles;
-    type('___ '+word,pair('Напиши цифру '+number+' словом: '+(i%2?'билеты':'бутылки')+'.',
+    type('___ '+word,pair('Напиши число '+number+' словом: '+(i%2?'билеты':'бутылки')+'.',
       number+' sonini harflar bilan yoz: '+(i%2?'chiptalar':'butilkalar')+'.'),f);
   });
 });
@@ -590,8 +605,8 @@ topic(10,'imperative','فِعْلُ الأَمْرِ',pair('Совет и ука
   pair('Для прямого указания используется повелительная форма. При обращении к одной женщине обычно появляется ـِي. В этом наборе глаголов начальную гласную нужно запомнить вместе с формой.',
     'Bevosita ko‘rsatma uchun buyruq mayli ishlatiladi. Bir ayolga murojaatda odatda ـِي qo‘shiladi. Bu fe’llarda bosh unlini shakl bilan birga yodla.'),({pick,type})=>{
   const advice = [
-    ['أَتَنَاوَلُ','تَنَاوَلْ','تَنَاوَلِي','تَتَنَاوَلُ','دَوَاء','Прими лекарство.','Dorilarni qabul qil.'],
-    ['يَحْجُزُ','اِحْجُزْ','اِحْجُزِي','تَحْجُزُ','مَوْعِد','Запишись на приём.','Qabulga yozil.'],
+    ['أَتَنَاوَلُ','تَنَاوَلْ','تَنَاوَلِي','تَتَنَاوَلُ','دَوَاء','Прими лекарство.','Dorini qabul qil.'],
+    ['يَحْجُزُ','اُحْجُزْ','اُحْجُزِي','تَحْجُزُ','مَوْعِد','Запишись на приём.','Qabulga yozil.'],
     ['يَدْفَعُ','اِدْفَعْ','اِدْفَعِي','تَدْفَعُ','حِسَاب','Оплати счёт.','Hisobni to‘la.'],
     ['يَفْحَصُ','اِفْحَصْ','اِفْحَصِي','تَفْحَصُ','مَرِيض','Осмотри пациента.','Bemorni tekshir.'],
     ['أَزُورُ','زُرْ','زُورِي','تَزُورُ','طَبِيب','Посети врача.','Shifokorga bor.'],
@@ -611,9 +626,9 @@ topic(10,'imperative','فِعْلُ الأَمْرِ',pair('Совет и ука
 });
 
 const hobbies=[
-  ['سِبَاحَة','плавание','suzish'],['تَزَلُّج','катание на лыжах','chang‘i uchish'],
-  ['مُلَاكَمَة','бокс','boks'],['تَطْرِيز','вышивание','kashta tikish'],
-  ['جَرْي','бег','yugurish'],['رِيَاضَة','спорт','sport']
+  ['سِبَاحَة','плавание','suzish','хорошо плавает'],['تَزَلُّج','катание на лыжах','chang‘ida uchish','хорошо катается на лыжах'],
+  ['مُلَاكَمَة','бокс','boks','хорошо боксирует'],['تَطْرِيز','вышивание','kashta tikish','хорошо вышивает'],
+  ['جَرْي','бег','yugurish','хорошо бегает'],['رِيَاضَة','спорт','sport','преуспевает в спорте']
 ];
 const love=forms('تُحِبُّ','أُحِبُّ');
 const pursue=forms('يُمَارِسُ','أُمَارِسُ');
@@ -650,14 +665,14 @@ topic(11,'hobby-preps','الْفِعْلُ وَحَرْفُ الْجَرِّ',pa
   pair('يُمَارِسُ соединяется с названием занятия напрямую. После مَاهِرٌ ставится فِي; для женщины — مَاهِرَةٌ فِي. После فِي название занятия получает касру.',
     'يُمَارِسُ dan keyin mashg‘ulot nomi bevosita keladi. مَاهِرٌ dan keyin فِي qo‘yiladi; ayol uchun مَاهِرَةٌ فِي. فِي dan keyingi mashg‘ulot nomiga kasra qo‘yiladi.'),({pick,type})=>{
   const good='مَاهِرٌ', goodF=n(femaleAdj('مَاهِر'));
-  hobbies.forEach(([noun,ru,uz],i)=>{
+  hobbies.forEach(([noun,ru,uz,skillRu],i)=>{
     const label=pair('«Он занимается: '+ru+'». Название занятия — без предлога.',
       '«U '+uz+' bilan shug‘ullanadi». Mashg‘ulotni ko‘makchisiz yoz.');
     const acc=def(noun,'َ'), gen=def(noun,'ِ');
     pick('هُوَ يُمَارِسُ ___.',label,acc,['فِي '+gen,'مِنَ '+gen]);
     const p=i%2?'هِيَ':'هُوَ';
     const phrase=(i%2?goodF:good);
-    const cue=pair((i%2?'Она':'Он')+' хорошо умеет: '+ru+'.',
+    const cue=pair((i%2?'Она ':'Он ')+skillRu+'.',
       (i%2?'U (ayol) ':'U (erkak) ')+uz+'da mahoratli.');
     type(p+' '+phrase+' ___ '+gen+'.',cue,'فِي');
     pick(p+' ___ فِي '+gen+'.',cue,phrase,[i%2?good:goodF,'يُمَارِسُ']);
@@ -689,8 +704,8 @@ topic(12,'time','السَّاعَةُ وَالأَعْدَادُ التَّرْ�
 });
 
 topic(12,'routine','تَرْتِيبُ الأَفْعَالِ وَتَكْرَارُهَا',pair('Распорядок: потом, до, после и как часто','Kun tartibi: ketma-ketlik va takrorlanish'),
-  pair('ثُمَّ связывает два действия по порядку. بَعْدَ означает «после», قَبْلَ — «до». عَادَةً — «обычно», أَحْيَانًا — «иногда», غَالِبًا — «часто».',
-    'ثُمَّ ikki ishni ketma-ket bog‘laydi. بَعْدَ — «keyin», قَبْلَ — «oldin». عَادَةً — «odatda», أَحْيَانًا — «ba’zan», غَالِبًا — «ko‘pincha».'),({pick,type})=>{
+  pair('ثُمَّ связывает два действия по порядку и подразумевает промежуток между ними. بَعْدَ означает «после», قَبْلَ — «до». عَادَةً — «обычно», أَحْيَانًا — «иногда», غَالِبًا — «часто», كُلَّ يَوْمٍ — «каждый день».',
+    'ثُمَّ o‘rtasida vaqt oralig‘i bor ikki ishni ketma-ket bog‘laydi. بَعْدَ — «keyin», قَبْلَ — «oldin». عَادَةً — «odatda», أَحْيَانًا — «ba’zan», غَالِبًا — «ko‘pincha», كُلَّ يَوْمٍ — «har kuni».'),({pick,type})=>{
   const sequence=[
     ['أَسْتَيْقِظُ','أَغْتَسِلُ','Просыпаюсь, потом моюсь.','Uyg‘onaman, keyin yuvinaman.'],
     ['أَتَوَضَّأُ','أَتَنَاوَلُ الْفُطُورَ','Совершаю омовение, потом завтракаю.','Tahorat olaman, keyin nonushta qilaman.'],
@@ -702,7 +717,8 @@ topic(12,'routine','تَرْتِيبُ الأَفْعَالِ وَتَكْرَا
     ['أَغْسِلُ','أُنَظِّفُ','Мою, потом чищу.','Yuvaman, keyin tozalayman.']
   ];
   sequence.forEach(([a,b,ru,uz],i)=>{
-    if(i%3===1) type(a+' ___ '+b+'.',pair(ru,uz),'ثُمَّ');
+    if(i%3===1) type(a+' ___ '+b+'.',pair(ru+' Используй союз «потом» из правила темы.',
+      uz+' Mavzu qoidasidagi «keyin» ma’nosini bildiruvchi bog‘lovchini ishlat.'),'ثُمَّ');
     else pick(a+' ___ '+b+'.',pair(ru,uz),'ثُمَّ',['قَبْلَ','بَعْدَ']);
   });
   const activities=[
@@ -725,7 +741,7 @@ topic(12,'routine','تَرْتِيبُ الأَفْعَالِ وَتَكْرَا
   ];
   sequence.slice(0,8).forEach(([a],i)=>{
     const j=i%4, [answer,ru,uz]=frequencies[j];
-    const cue=pair('Добавь точное указание частоты: «'+ru+'».','Takrorlanish ifodasini qo‘sh: «'+uz+'».');
+    const cue=pair('Напиши выражение из правила темы: «'+ru+'».','Mavzu qoidasidagi iborani yoz: «'+uz+'».');
     if(i%3===0) type('___ '+a+'.',cue,answer);
     else pick('___ '+a+'.',cue,answer,frequencies.filter((_,k)=>k!==j).map(([value])=>value));
   });

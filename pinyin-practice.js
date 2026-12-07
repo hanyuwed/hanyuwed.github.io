@@ -1,6 +1,10 @@
-import {shuffled} from './data.js';
+import {shuffled} from './data.js?v=2';
 
-const toneMarks = ['', '\u0304', '\u0301', '\u030c', '\u0300', ''];
+const toneMarks = ['\u0304', '\u0301', '\u030c', '\u0300'];
+const separators = /[\s'‘’ʼ`·.…-]+/gu;
+const zeroInitial = new Set('a ai an ang ao e ei en eng er ê o ou ya yan yang yao ye yi yin ying yong you yu yuan yue yun wa wai wan wang wei wen weng wo wu'.split(' '));
+const finals = new Set('a ai an ang ao e ei en eng ê o ong ou i ia ian iang iao ie in ing iong iu u ua uai uan uang ue ui un uo ü üan üe ün'.split(' '));
+const initial = /^(?:zh|ch|sh|[bpmfdtnlgkhjqxrzcs])/u;
 const baseTones = new Map([
   ['bú xiè','bù xiè'], ['bú yòng','bù yòng'], ['bú kèqi','bù kèqi'],
   ['yì diǎnr','yī diǎnr'], ['yígòng','yīgòng'], ['hǎojiǔ bú jiàn','hǎojiǔ bù jiàn']
@@ -10,26 +14,69 @@ function spellPinyin(value) {
   return value.normalize('NFKC').toLowerCase().replace(/u:|v/g, 'ü');
 }
 
-function withoutSeparators(value) {
-  return value.replace(/[\s'‘’ʼ`·.…-]+/gu, '').normalize('NFC');
+function isSyllable(letters) {
+  const stem = letters === 'er' ? letters : letters.replace(/r$/u,'');
+  const onset = initial.exec(stem)?.[0];
+  return zeroInitial.has(stem) || Boolean(onset && finals.has(stem.slice(onset.length)));
 }
 
-function applyNumberedTone(match, syllable, digit) {
-  const vowel = /[aeê]/u.exec(syllable) ?? /ou/u.exec(syllable) ?? /[iouü](?!.*[iouü])/u.exec(syllable);
-  if (!vowel) return match;
+function syllables(group) {
+  const letters = group.match(/\P{M}\p{M}*/gu) ?? [];
+  const shortest = [];
+  shortest[letters.length] = [];
+  for (let start=letters.length-1; start>=0; start--) {
+    // Prefer complete syllables over a shorter split such as xu + e for xue.
+    for (let end=letters.length; end>start; end--) {
+      if (!shortest[end]) continue;
+      const marked = letters.slice(start,end).join('');
+      const decomposed = marked.normalize('NFD');
+      const marks = [...decomposed].filter(char=>toneMarks.includes(char));
+      const plain = [...decomposed].filter(char=>!toneMarks.includes(char)).join('').normalize('NFC');
+      if (marks.length>1 || !isSyllable(plain)) continue;
+      if (!shortest[start] || shortest[end].length+1<shortest[start].length)
+        shortest[start] = [{marked,plain,tone:toneMarks.indexOf(marks[0])+1},...shortest[end]];
+    }
+  }
+  return shortest[0] ?? null;
+}
 
-  const markPosition = vowel.index + 1;
-  return syllable.slice(0, markPosition) + toneMarks[Number(digit)] + syllable.slice(markPosition);
+function matchesNumbered(value, groups) {
+  let cursor = 0;
+  for (const group of groups) {
+    const parts = syllables(group);
+    if (!parts) return false;
+    for (const {marked,plain,tone} of parts) {
+      if (tone && value.startsWith(marked,cursor)) {
+        cursor += marked.length;
+        continue;
+      }
+      if (tone && plain.endsWith('r') && plain!=='er' &&
+          value.startsWith(plain.slice(0,-1)+tone+'r',cursor)) {
+        cursor += plain.length+1;
+        continue;
+      }
+      if (!value.startsWith(plain,cursor)) return false;
+      cursor += plain.length;
+      const digit = value[cursor];
+      if (tone) {
+        if (digit !== String(tone)) return false;
+        cursor++;
+      } else if (digit === '0' || digit === '5') cursor++;
+    }
+  }
+  return cursor === value.length;
 }
 
 export function matchesPinyin(answer, expected) {
-  const normalized = withoutSeparators(
-    spellPinyin(answer).replace(/([a-züê]+)([0-5])/gu, applyNumberedTone)
-  );
-  const options = expected.split('/').flatMap(option => baseTones.has(option) ? [option,baseTones.get(option)] : [option]);
-  return normalized !== '' && options.some(option => (
-    normalized === withoutSeparators(spellPinyin(option))
-  ));
+  const value = spellPinyin(answer).replace(separators,'').normalize('NFC');
+  if (!value) return false;
+  const options = expected.split('/').map(option=>option.trim())
+    .flatMap(option=>baseTones.has(option)?[option,baseTones.get(option)]:[option]);
+  return options.some(option=>{
+    const groups = spellPinyin(option).split(separators).filter(Boolean);
+    return value===groups.join('').normalize('NFC') ||
+      (/[0-5]/u.test(value) && matchesNumbered(value,groups));
+  });
 }
 
 export function createPinyinPractice(root, t) {

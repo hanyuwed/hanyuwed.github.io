@@ -30,11 +30,11 @@ const time = ['Запиши время. Для :30 используй 半, дл�
 const price = ['Запиши цену разговорными единицами 块、毛、分.','Narxni og‘zaki 块、毛、分 birliklarida yoz.'];
 
 const topics = [];
-function add(unit,id,term,title,rule,rows,cue=fill) {
+function add(unit,id,term,title,rule,rows,cue=fill,extraRows=[]) {
   const unique = [...new Map(rows.map(item=>[item.prompt+'|'+item.answers[0],item])).values()];
   if(unique.length<20) throw new Error(id+' needs at least 20 questions');
   const selected = unique.length>24 ? Array.from({length:24},(_,i)=>unique[Math.floor(i*unique.length/24)]) : unique;
-  const tasks = selected.map((item,i)=>({
+  const tasks = [...selected,...extraRows].map((item,i)=>({
     ...item, id:id+'-'+(i+1), topic:id, unit, cue:item.cue??cue, why:rule,
     kind:item.options.length && i%3!==2?'choice':'input',
     options:[...new Set([item.answers[0],...item.options])],
@@ -65,9 +65,10 @@ add(2,'de','的',['Принадлежность с 的','的 bilan egalik'],
   pairs(pronouns,objects,(p,n)=>row('这是'+p+'___'+n+'。','的','吗','也')));
 
 add(2,'you','有 / 没有',['有 и 没有: у кого что есть','有 va 没有: kimda nima bor'],
-  ['有 выражает наличие или обладание. Отрицательная форма — 没有.','有 mavjudlik yoki egalikni bildiradi. Inkor shakli — 没有.'],
+  ['有 выражает наличие или обладание. Перед названием предмета можно сказать 没有 или короче 没.','有 mavjudlik yoki egalikni bildiradi. Narsa nomidan oldin 没有 yoki qisqa shaklda 没 deyish mumkin.'],
   pairs(pronouns,objects,(p,n)=>row(p+'___'+n+'，也有地图。','有','没有','是')).filter(item=>!item.prompt.includes('___地图'))
-    .concat(pairs(pronouns,objects,(p,n)=>row(p+'___'+n+'，也没有书。','没有','有','是')).filter(item=>!item.prompt.includes('___书'))),
+    .concat(pairs(pronouns,objects,(p,n)=>({...row(p+'___'+n+'，也没有书。','没有','有','是'),answers:['没有','没']}))
+      .filter(item=>!item.prompt.includes('___书'))),
   ['Продолжи мысль в том же ключе: «есть …, есть и …» или «нет …, нет и …».','Fikrni bir xil davom ettir: «bor …, … ham bor» yoki «yo‘q …, … ham yo‘q».']);
 
 const counters = {书:'本',词典:'本',地图:'张',本子:'个',笔:'支',学生:'个',老师:'个'};
@@ -93,7 +94,7 @@ add(3,'personal','人称代词作定语',['Местоимения в роли о
 add(4,'numbers-small','百以内',['Числа до 100','100 dan kichik sonlar'],
   ['Десятки ставятся перед 十, единицы — после. В 10–19 начальное 一 опускается.','O‘nlik 十 dan oldin, birlik keyin keladi. 10–19 da boshidagi 一 tushiriladi.'],
   [10,11,12,15,19,20,21,22,27,30,34,38,41,45,49,50,56,62,68,70,76,84,90,99]
-    .map(n=>pick(String(n),small(n),[small(n),small(n-1),small(n+1)])),translateNumber);
+    .map(n=>pick(String(n),small(n),[small(n-1),small(n===99?n-2:n+1)])),translateNumber);
 
 add(4,'how-many','几 / 多少',['Сколько: 几 и 多少','Nechta: 几 va 多少'],
   ['几 обычно спрашивает о небольшом количестве и требует счётного слова. 多少 подходит и для больших чисел, а счётное слово можно опустить.','几 odatda kichik miqdorni so‘raydi va hisob so‘zini talab qiladi. 多少 katta sonlarga ham mos va hisob so‘zi tushirilishi mumkin.'],
@@ -123,20 +124,23 @@ add(5,'adjective','形容词谓语句',['Прилагательное в рол�
     .concat(['汉语','英语'].flatMap(n=>[row(n+'___难。','很','是'),row(n+'___难。 (−)','不','是')])),
   ['В утверждении вставь 很. Знак «−» обозначает отрицание.','Tasdiqda 很 ni qo‘y. «−» belgisi inkorni bildiradi.']);
 
+function clockTask(h,m) {
+  const prompt=h+':'+String(m).padStart(2,'0');
+  const hour=(h===2?'两':small(h))+'点';
+  if(m===55) return {
+    ...row(prompt,'差五分'+(h===1?'两':small(h+1))+'点'),
+    cue:['Скажи «без пяти», используя 差.','差 bilan keyingi soatga besh daqiqa qolganini ayt.'],
+  };
+  const suffix={0:'',5:'零五分',15:'一刻',25:'二十五分',30:'半',45:'三刻'}[m];
+  const task=row(prompt,hour+suffix,hour+'十分',hour+'五十分');
+  if(m===5) task.answers.push(hour+'五分');
+  if(m===25) task.answers.push(hour+'二十五');
+  return task;
+}
+
 add(6,'clock','点 / 分 / 刻 / 半',['Как сказать время','Vaqtni aytish'],
-  ['Сначала часы с 点. Половина часа — 半, четверть — 一刻. Перед минутами от 1 до 9 ставь 零. В конструкции с 差 сначала назови, сколько минут осталось до следующего часа.','Avval soat 点 bilan aytiladi. Yarim soat — 半, chorak — 一刻. 1 dan 9 gacha daqiqa oldidan 零 keladi. 差 bilan keyingi soatgacha qolgan daqiqa avval aytiladi.'],
-  pairs([1,2,7,8,9,10],[0,5,15,25,30,45,55],(h,m)=>{
-    const prompt=h+':'+String(m).padStart(2,'0');
-    const hour=(h===2?'两':small(h))+'点';
-    if(m===55) return {
-      ...row(prompt,'差五分'+(h===1?'两':small(h+1))+'点'),
-      cue:['Скажи «без пяти», используя 差.','差 bilan keyingi soatga besh daqiqa qolganini ayt.'],
-    };
-    const suffix={0:'',5:'零五分',15:'一刻',25:'二十五分',30:'半',45:'三刻'}[m];
-    const task=row(prompt,hour+suffix,hour+'十分',hour+'五十分');
-    if(m===25) task.answers.push(hour+'二十五');
-    return task;
-  }),time);
+  ['Сначала часы с 点. Половина часа — 半, четверть — 一刻. Перед минутами от 1 до 9 можно сказать 零. В конструкции с 差 сначала назови, сколько минут осталось до следующего часа.','Avval soat 点 bilan aytiladi. Yarim soat — 半, chorak — 一刻. 1 dan 9 gacha daqiqa oldidan 零 aytish mumkin. 差 bilan keyingi soatgacha qolgan daqiqa avval aytiladi.'],
+  pairs([1,2,7,8,9,10],[0,5,15,25,30,45,55],clockTask),time,pairs([15,30,55],[1,2],(m,h)=>clockTask(h,m)));
 
 add(6,'time-order','时间词作状语',['Время перед действием','Vaqt harakatdan oldin'],
   ['Обстоятельство времени ставится перед глаголом. Оно может стоять и перед подлежащим.','Vaqt holi fe’ldan oldin keladi. U egadan oldin ham kelishi mumkin.'],
@@ -217,7 +221,8 @@ add(11,'numbers-large','百 / 千 / 万',['Числа от 100: 百、千 и 万
 add(12,'serial-transport','连动句（二）',['Два глагола: транспорт и направление','Ikki fe’l: transport va yo‘nalish'],
   ['Сначала назови способ передвижения, затем направление: 骑自行车 + 去 + место.','Avval transport usuli, keyin yo‘nalish aytiladi: 骑自行车 + 去 + joy.'],
   pairs(['我','他','她','我们','他们','你们'],['骑自行车','坐公共汽车','坐出租车','走路'],
-    (p,v)=>reorder([v,locations[pronouns.indexOf(p)%4],p,'去'],[2,0,3,1])),order);
+    (p,v)=>reorder([v,locations[pronouns.indexOf(p)%4],p,'去'],[2,0,3,1])),
+  ['Составь фразу о том, как добираются до указанного места.','Ko‘rsatilgan joyga qanday borish haqida gap tuz.']);
 
 export const grammarTopics = topics;
 export const grammarTopicById = new Map(topics.map(topic=>[topic.id,topic]));

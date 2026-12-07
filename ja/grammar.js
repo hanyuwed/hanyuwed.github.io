@@ -1,8 +1,8 @@
 import { balancedGrammarQueue, createGrammarPractice, grammarQueue } from '../grammar-practice.js';
-import { units } from './data.js';
+import { units } from './data.js?v=1';
 import { kanaAudio } from './kana.js';
-import { forSearch, grammarReading, normalizeGrammar } from './answers.js';
-import { grammarTopics, grammarTopicById, grammarTasks } from './grammar-bank.js';
+import { forSearch, grammarReading, normalizeGrammar } from './answers.js?v=1';
+import { grammarTopics, grammarTopicById, grammarTasks } from './grammar-bank.js?v=1';
 
 const escape = text => String(text).replace(/[&<>"']/gu, char =>
   ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[char]);

@@ -1,6 +1,6 @@
 // Unit order follows the SNU Korean 1A Student’s Book, Scope and Sequence.
 // Use course vocabulary and the grammatical expressions introduced in that unit.
-import { entries } from './data.js?v=2';
+import { entries } from './data.js?v=3';
 
 export const grammarTopics = [];
 export const grammarTopicById = new Map();
@@ -18,6 +18,7 @@ const hasBatchim = word => (word.charCodeAt(word.length - 1) - 0xac00) % 28 !== 
 const ending = (word, consonant, vowel) => hasBatchim(word) ? consonant : vowel;
 const subject = word => word + ending(word, '이', '가');
 const copula = word => ending(word, '이에요', '예요');
+const copulaAnswers = word => hasBatchim(word) ? '이에요' : ['예요', '이에요'];
 const pair = (ru, uz) => [ru, uz];
 const particle = pair('Вставь частицу.', 'Yuklamani qo‘y.');
 const polite = pair('Используй вежливую форму на -요.', '-요 bilan tugaydigan odobli shaklni qo‘llang.');
@@ -30,6 +31,23 @@ const join = pair('Соедини части со значением «и».', '
 const past = pair('Поставь глагол в прошедшее время.', 'Fe’lni o‘tgan zamonga qo‘y.');
 const politeForms = ['아요','어요','여요'];
 const oneBlank = (stem, after = '.') => `${stem}___${after}`;
+const vocabularyHelp = [
+  [/음악을/u, '음악', 'музыка', 'musiqa'],
+  [/라디오를/u, '라디오', 'радио', 'radio'],
+  [/창문을/u, '창문', 'окно', 'deraza'],
+  [/선물을/u, '선물', 'подарок', 'sovg‘a'],
+  [/복잡(?:하다|해요)/u, '복잡하다', 'здесь «многолюдно»', 'bu yerda «gavjum»'],
+  [/맥주/u, '맥주', 'пиво', 'pivo'],
+  [/눈사람을/u, '눈사람', 'снеговик', 'qordan yasalgan odam']
+];
+
+function addVocabularyHelp(prompt, cue) {
+  const text = prompt + ' ' + cue[0];
+  const relevant = vocabularyHelp.filter(([pattern]) => pattern.test(text));
+  if (!relevant.length) return cue;
+  return cue.map((line, language) => line + ' ' +
+    relevant.map(([,word,ru,uz]) => word + ' — ' + (language === 0 ? ru : uz) + '.').join(' '));
+}
 
 function topic(unit, id, term, title, rule, build) {
   const tasks = [];
@@ -38,7 +56,7 @@ function topic(unit, id, term, title, rule, build) {
     const options = kind === 'choice'
       ? [answers[0], ...new Set(alternatives.filter(value => !answers.includes(value)))]
       : [];
-    const item = {id: `${id}-${tasks.length+1}`, topic:id, unit, kind, prompt, cue, answers, options, why};
+    const item = {id: `${id}-${tasks.length+1}`, topic:id, unit, kind, prompt, cue:addVocabularyHelp(prompt, cue), answers, options, why};
     tasks.push(item);
     grammarTasks.set(item.id, item);
   };
@@ -129,8 +147,10 @@ topic(1,'greetings','인사말',pair('Приветствия и прощания
     'Uchrashganda 안녕하세요, rasmiy nutqda 안녕하십니까 deyiladi. Tanishganda 만나서 반가워요 yoki 반가워요, rasmiy nutqda 만나서 반갑습니다 yoki 반갑습니다 deyiladi. Ketayotgan kishiga 안녕히 가세요, qolayotgan kishiga 안녕히 계세요 deyiladi.'), ({pick,type}) => {
   const greetings = [...new Set(greetingScenarios.map(row => row[2]))];
   greetingScenarios.forEach(([ru,uz,answer], i) => {
-    if (i % 2) type('___',pair(ru,uz),answer);
-    else pick('___',pair(ru,uz),answer,greetings.filter(value => value !== answer));
+    const cue = i < 10 ? pair(`${ru} Используй вежливую разговорную форму на -요.`,
+      `${uz} -요 bilan tugaydigan odobli so‘zlashuv shaklini ishlat.`) : pair(ru,uz);
+    if (i % 2) type('___',cue,answer);
+    else pick('___',cue,answer,greetings.filter(value => value !== answer));
   });
   pick('___',pair('Официально поздоровайся перед тем, как представиться.','O‘zingni tanishtirishdan oldin rasmiy salom ber.'),
     '안녕하십니까',['안녕하세요','반갑습니다','안녕히 가세요']);
@@ -142,12 +162,12 @@ topic(1,'greetings','인사말',pair('Приветствия и прощания
 });
 
 topic(1,'topic-and-copula','은/는 · 이에요/예요',pair('Представление: частица темы и «быть»','Tanishtirish: mavzu yuklamasi va «bo‘lmoq»'),
-  pair('После конечной согласной ставь 은 и 이에요, после гласной — 는 и 예요. Частица отмечает тему, связка присоединяется к профессии или имени.',
-    'So‘z undosh bilan tugasa 은 va 이에요, unli bilan tugasa 는 va 예요 qo‘yiladi. Yuklama gap mavzusini, bog‘lama kasb yoki ismni bildiradi.'), ({pick,type}) => {
+  pair('После конечной согласной ставь 은, после гласной — 는. Связка 이에요 присоединяется к профессии или имени. После гласной её обычно сокращают до 예요.',
+    'So‘z undosh bilan tugasa 은, unli bilan tugasa 는 qo‘yiladi. 이에요 bog‘lamasi kasb nomi yoki ismga qo‘shiladi. Unlidan keyin u odatda 예요 shakliga qisqaradi.'), ({pick,type}) => {
   [...jobs,'저','나나','마리코','스티븐'].forEach((word,i) => {
     const [who,role] = [word,jobs[(i+3)%jobs.length]];
     pick(`${who}___ ${role}${copula(role)}.`,topicParticle,ending(who,'은','는'),['은','는']);
-    type(`저는 ${word}___.`,polite,copula(word));
+    type(`저는 ${word}___.`,polite,copulaAnswers(word));
   });
 });
 
@@ -193,7 +213,7 @@ topic(2,'this-that-thing','이거는 · 그거는 · 저거는',pair('«Это»
   objects.slice(0,12).forEach((word,i) => {
     const distance = i%3;
     pick(`___ ${word}${copula(word)}.`,distanceCues[distance],full[distance],full);
-    type(`${full[distance]} ${word}___.`,polite,copula(word));
+    type(`${full[distance]} ${word}___.`,polite,copulaAnswers(word));
   });
   distanceCues.forEach((cue,i) => type(`___ ${objects[i+12]}${copula(objects[i+12])}.`,cue,[full[i],short[i]]));
 });
@@ -228,8 +248,8 @@ function wrongForms(base, answer, endings) {
 }
 
 topic(3,'present-polite','-아요/어요',pair('Вежливое настоящее время','Odobli hozirgi zamon'),
-  pair('После ㅏ или ㅗ в основе обычно используй -아요, после других гласных — -어요. 하다 меняется на 해요. Гласные часто сливаются: 보다 → 봐요, 마시다 → 마셔요.',
-    'O‘zakda ㅏ yoki ㅗ bo‘lsa odatda -아요, boshqa unlilarda -어요 qo‘llanadi. 하다 → 해요. Unlilar ko‘pincha qo‘shiladi: 보다 → 봐요, 마시다 → 마셔요.'), ({pick,type}) => {
+  pair('Если последняя гласная основы — ㅏ или ㅗ, обычно добавляй -아요. С другими гласными используй -어요. 하다 меняется на 해요. Гласные часто сливаются: 보다 → 봐요, 마시다 → 마셔요.',
+    'O‘zakning oxirgi unlisi ㅏ yoki ㅗ bo‘lsa, odatda -아요 qo‘sh. Boshqa unlilarda -어요 ishlatiladi. 하다 → 해요. Unlilar ko‘pincha qo‘shiladi: 보다 → 봐요, 마시다 → 마셔요.'), ({pick,type}) => {
   actions.forEach(([full,base,present]) => {
     const fullForm = fullActionForms[base]?.[0];
     const answers = fullForm ? [present,fullForm] : present;
@@ -268,17 +288,19 @@ topic(3,'short-negation','안 + V',pair('Короткое отрицание с 
     const noun = {공부하다:'공부를 ',운동하다:'운동을 ',일하다:'일을 '}[base];
     const head = noun ?? context(full);
     const verb = noun ? '해요' : present;
+    const fullVerb = fullActionForms[noun ? '하다' : base]?.[0];
+    const answers = fullVerb ? [`안 ${verb}`, `안 ${fullVerb}`] : `안 ${verb}`;
     pick(`${head}___ ${verb}.`,pair('Сделай короткое отрицание.','Qisqa inkor hosil qil.'),'안',['네','아니요']);
-    type(`저는 ${head}___.`,pair(`Вырази отрицание с 안 и глаголом ${base}.`, `안 va ${base} fe’li bilan inkorni ifodala.`),`안 ${verb}`);
+    type(`저는 ${head}___.`,pair(`Вырази отрицание с 안 и глаголом ${base}.`, `안 va ${base} fe’li bilan inkorni ifodala.`),answers);
   }
 });
 
 topic(4,'here-is','여기가 N이에요/예요',pair('«Здесь находится…»','«Bu yer…»'),
-  pair('여기가 указывает на место, где находится говорящий. 거기가 указывает на место рядом с собеседником, а 저기가 — на видимое место вдали от обоих. После названия места ставь 이에요 после согласной или 예요 после гласной.',
-    '여기가 gapiruvchi turgan joyni bildiradi. 거기가 suhbatdoshga yaqin joyni, 저기가 esa ikkalasidan uzoqda ko‘rinib turgan joyni bildiradi. Joy nomi undosh bilan tugasa 이에요, unli bilan tugasa 예요 qo‘sh.'), ({pick,type}) => {
+  pair('여기가 указывает на место, где находится говорящий. 거기가 указывает на место рядом с собеседником, а 저기가 — на видимое место вдали от обоих. К названию места добавь 이에요. После гласной форму обычно сокращают до 예요.',
+    '여기가 gapiruvchi turgan joyni bildiradi. 거기가 suhbatdoshga yaqin joyni, 저기가 esa ikkalasidan uzoqda ko‘rinib turgan joyni bildiradi. Joy nomiga 이에요 qo‘sh. Unlidan keyin u odatda 예요 shakliga qisqaradi.'), ({pick,type}) => {
   places.forEach((place,i) => {
-    if (i%2) type(`여기가 ${place}___.`,polite,copula(place));
-    else pick(`여기가 ${place}___.`,polite,copula(place),['이에요','예요','입니다']);
+    if (i%2) type(`여기가 ${place}___.`,polite,copulaAnswers(place));
+    else pick(`여기가 ${place}___.`,polite,copulaAnswers(place),['이에요','예요','입니다']);
   });
   places.slice(0,6).forEach(place => type(`___ ${place}${copula(place)}.`,pair('Начни со слова «здесь» и частицы из правила.','Gapni «bu yer» va qoidadagi yuklama bilan boshla.'),'여기가'));
   const forms = ['여기가','거기가','저기가'];
@@ -297,7 +319,12 @@ topic(4,'location','에 있어요 · 에 없어요',pair('Где находит�
     const present = i%3!==1;
     const form = present ? '있어요' : '없어요';
     pick(`${subject(thing)} ${place}___ ${form}.`,pair('Отметь место, где кто-то или что-то находится.','Kishi yoki narsa turgan joyni belgila.'),'에',['에서','을','하고']);
-    type(`${subject(thing)} ${place}에 ___.`, present ? pair('Скажи, что он или предмет там есть.','Kishi yoki buyum u yerda borligini ayt.') : pair('Скажи, что его там нет.','U yerda yo‘qligini ayt.'),form);
+    const cue = present ? pair('Скажи, что человек или предмет там находится.','Kishi yoki buyum u yerda borligini ayt.') : pair('Скажи, что его там нет.','U yerda yo‘qligini ayt.');
+    const prompt = `${subject(thing)} ${place}에 ___.`;
+    if (present && thing === '선생님') type(prompt,cue,[form,'계세요'],
+      pair('있어요 означает «находится». О преподавателе можно также сказать 계세요, чтобы выразить уважение.',
+        '있어요 «bor» degani. Ustoz haqida hurmat bilan aytganda 계세요 ham ishlatiladi.'));
+    else type(prompt,cue,form);
   });
 });
 
@@ -349,7 +376,11 @@ topic(5,'calendar','월 · 일 · 요일',pair('Даты и дни недели'
     const answer = `${monthName(month)} ${sino(day)}일`;
     if (i%2===0 || month===6 || month===10) pick(prompt,pair('Выбери корейское чтение даты.','Sananing koreyscha o‘qilishini tanla.'),answer,
       [`${sino(month)}월 ${sino(day)}일`, `${sino(day)}일 ${monthName(month)}`, `${monthName(month)} ${sino(day===31?30:day+1)}일`]);
-    else type(prompt,cue,answer);
+    else {
+      const months = [monthName(month), sino(month) + ' 월'];
+      const days = [sino(day) + '일', sino(day) + ' 일'];
+      type(prompt,cue,months.flatMap(monthText => days.map(dayText => monthText + ' ' + dayText)));
+    }
   });
   days.slice(0,7).forEach((day,i) => {
     const {ru,uz} = entries.find(item => item.hangul===day);
@@ -375,8 +406,8 @@ topic(5,'time-marker','시간 + 에',pair('Когда? Частица време
 });
 
 topic(5,'past-tense','-았어요/었어요',pair('Прошедшее время','O‘tgan zamon'),
-  pair('Для прошедшего времени добавляй -았어요 после основы с ㅏ или ㅗ, иначе -었어요. 하다 даёт 했어요. При слиянии гласных 보다 даёт 봤어요, а 마시다 — 마셨어요.',
-    'O‘tgan zamonda o‘zakda ㅏ yoki ㅗ bo‘lsa -았어요, aks holda -었어요 qo‘shiladi. 하다 → 했어요. Unlilar qo‘shilganda 보다 → 봤어요, 마시다 → 마셨어요.'), ({pick,type}) => {
+  pair('Если последняя гласная основы — ㅏ или ㅗ, для прошедшего времени добавляй -았어요. С другими гласными используй -었어요. 하다 даёт 했어요. При слиянии гласных 보다 даёт 봤어요, а 마시다 — 마셨어요.',
+    'O‘zakning oxirgi unlisi ㅏ yoki ㅗ bo‘lsa, o‘tgan zamon uchun -았어요 qo‘sh. Boshqa unlilarda -었어요 ishlatiladi. 하다 → 했어요. Unlilar qo‘shilganda 보다 → 봤어요, 마시다 → 마셨어요.'), ({pick,type}) => {
   actions.forEach(([full,base,present,answer],i) => {
     const cue = pair(`Поставь ${base} в прошедшее время.`,`${base} fe’lini o‘tgan zamonga qo‘y.`);
     const fullForm = fullActionForms[base]?.[1];
@@ -390,7 +421,11 @@ topic(5,'sequence','V-고',pair('Последовательность дейст
   pair('Чтобы связать действия, убери 다 из словарной формы первого глагола и присоедини 고. Время обычно видно по последнему глаголу.',
     'Harakatlarni bog‘lash uchun birinchi fe’lning lug‘at shaklidan 다 ni olib, 고 qo‘sh. Zamon odatda oxirgi fe’lda ifodalanadi.'), ({drill}) => {
   const next = ['밥을 먹었어요','공부했어요','영화를 봤어요','친구를 만났어요','책을 읽었어요','운동했어요','집에 갔어요','커피를 마셨어요', '숙제를 했어요','옷을 샀어요'];
-  const combinations = actions.flatMap(([full,base],i) => [2,5].map(offset => [full,base,next[(i+offset)%next.length]]));
+  const combinations = actions.flatMap(([full,base,,previous],i) => [2,5].map(offset => {
+    const index = (i+offset)%next.length;
+    const end = next[index] === context(full)+previous ? next[(index+1)%next.length] : next[index];
+    return [full,base,end];
+  }));
   drill(combinations, ([full,base,end],add) => add(`${context(full)}___ ${end}.`,
     pair(`Первое действие: ${base}. Соедини его со вторым через -고.`,`Birinchi harakat: ${base}. Uni ikkinchisi bilan -고 yordamida bog‘la.`),
     stemOf(base)+'고',[stemOf(base)+'다',stemOf(base)+'고요']));
@@ -414,8 +449,8 @@ topic(6,'counters','개 · 병 · 잔 · 그릇',pair('Счётные слова
   pair('Сначала предмет, затем исконно корейское число и счётное слово. Перед счётным словом 하나, 둘, 셋, 넷 меняются на 한, 두, 세, 네.',
     'Avval buyum, keyin sof koreyscha son va sanoq so‘zi keladi. Sanoq so‘zidan oldin 하나, 둘, 셋, 넷 shakllari 한, 두, 세, 네 ga o‘zgaradi.'), ({pick,type}) => {
   const rows = [
-    ['사과','개',pair('штук','dona')],['맥주','병',pair('бутылок','shisha')],
-    ['커피','잔',pair('чашек','piyola')],['냉면','그릇',pair('порций в миске','kosa')],
+    ['사과','개',pair('штука','dona')],['맥주','병',pair('бутылки','shisha')],
+    ['커피','잔',pair('чашки','piyola')],['냉면','그릇',pair('порции в миске','kosa')],
     ['귤','개',pair('штук','dona')],['물','병',pair('бутылок','shisha')],
     ['커피','잔',pair('чашек','piyola')],['갈비탕','그릇',pair('порций в миске','kosa')],
     ['피자','개',pair('целых пицц','dona')],['김치찌개','그릇',pair('порций в миске','kosa')]
@@ -425,8 +460,8 @@ topic(6,'counters','개 · 병 · 잔 · 그릇',pair('Счётные слова
     const word = counterForms[i];
     pick(`${noun} ___ ${counter} 주세요.`,pair(`Вставь число ${n} словами.`,`${n} sonini harflar bilan yoz.`),word,
       [amounts[i],sino(n),counterForms[(i+1)%counterForms.length]]);
-    type(`${noun} ${word} ___ 주세요.`,pair(`Речь о количестве ${n} ${ru}. Впиши счётное слово.`,`${n} ${uz}. Sanoq so‘zini yoz.`),counter);
-    if (i<4) type(`${noun} ___ 주세요.`,pair(`Допиши число ${n} и счётное слово для «${ru}».`,`${n} ${uz}. Son va sanoq so‘zini yoz.`),`${word} ${counter}`);
+    type(`${noun} ${word} ___ 주세요.`,pair(`Количество — ${n} ${ru}. Впиши счётное слово.`,`${n} ${uz}. Sanoq so‘zini yoz.`),counter);
+    if (i<4) type(`${noun} ___ 주세요.`,pair(`Количество — ${n} ${ru}. Допиши число и счётное слово.`,`${n} ${uz}. Son va sanoq so‘zini yoz.`),`${word} ${counter}`);
   });
 });
 
@@ -455,7 +490,7 @@ const weather = [
   ['시원하다','시원해요','시원합니다'],['흐리다','흐려요','흐립니다'],['맑다','맑아요','맑습니다']
 ];
 const irregularB = [
-  ['덥다','더워요','더웠어요','여름에는'],['춥다','추워요','추웠어요','겨울에는'],
+  ['덥다','더워요','더웠어요','여름에는','어제는'],['춥다','추워요','추웠어요','겨울에는','어제는'],
   ['가볍다','가벼워요','가벼웠어요','모자가'],['무겁다','무거워요','무거웠어요','가방이'],
   ['쉽다','쉬워요','쉬웠어요','숙제가'],['어렵다','어려워요','어려웠어요','한국어가'],
   ['맵다','매워요','매웠어요','김치가']
@@ -464,10 +499,10 @@ const irregularB = [
 topic(7,'irregular-b','ㅂ 불규칙',pair('Чередование ㅂ в прилагательных','Sifatlarda ㅂ almashinuvi'),
   pair('У этих слов ㅂ перед гласным окончанием меняется на 우: 덥다 → 더워요. Перед согласным окончанием ㅂ остаётся: 덥지만. Правило относится к словам с чередованием.',
     'Bu so‘zlarda unli qo‘shimchadan oldin ㅂ → 우 bo‘ladi: 덥다 → 더워요. Undoshdan oldin ㅂ saqlanadi: 덥지만. Qoida ㅂ almashadigan so‘zlarga tegishli.'), ({pick,type}) => {
-  irregularB.forEach(([base,present,previous,head]) => {
+  irregularB.forEach(([base,present,previous,head,pastHead = `어제 ${head}`]) => {
     const stem = stemOf(base);
     pick(`${head} ___.`,pair(`${base}: выбери форму на -요.`,`${base}: -요 shaklini tanla.`),present,[stem+'어요',stem+'아요',previous]);
-    type(`어제 ${head} ___.`,pair(`${base}: напиши форму прошедшего времени.`,`${base}: o‘tgan zamon shaklini yoz.`),previous);
+    type(`${pastHead} ___.`,pair(`${base}: напиши форму прошедшего времени.`,`${base}: o‘tgan zamon shaklini yoz.`),previous);
     type(`${head} ___`,pair(`${base}: присоедини -지만.`,`${base} sifatiga -지만 qo‘sh.`),stem+'지만');
   });
 });

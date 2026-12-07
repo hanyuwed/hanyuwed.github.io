@@ -1,11 +1,11 @@
-import {entries as vocabulary, units} from './data.js?v=2';
-import {evaluate, forSearch, spellingTask} from './answers.js?v=3';
+import {entries as vocabulary, units} from './data.js?v=3';
+import {evaluate, forSearch, spellingTask} from './answers.js?v=4';
 import {KO_AUDIO} from './audio-index.js?v=2';
-import {createGrammar} from './grammar.js';
+import {createGrammar} from './grammar.js?v=1';
 
-import { cardExamples } from './card-examples.js';
-import { cardExampleNote } from './card-example-note.js';
-import { startVocabularyCourse } from '../vocabulary-course.js?v=3';
+import { cardExamples } from './card-examples.js?v=1';
+import { cardExampleNote } from './card-example-note.js?v=1';
+import { startVocabularyCourse } from '../vocabulary-course.js?v=4';
 
 const entries = vocabulary.map(word => {
   const example = cardExamples[word.id];
