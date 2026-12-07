@@ -73,13 +73,23 @@ const FR_GRAMMAR_GROUPS = [
     'Je ___ partager la recette.|suis en train de;Tu ___ mettre le riz.|es en train de;Nous ___organiser une fête.|sommes en train d’']
 ];
 
-const FR_UNIT_EXERCISES = FR_GRAMMAR_GROUPS.flatMap(([unit, topic, ru, uz, label, rows]) =>
-  rows.split(';').map(row => {
-    const [title, answer] = row.split('|');
+const FR_GRAMMAR_TOPIC_SIZE = 24;
+const FR_UNIT_EXERCISES = FR_GRAMMAR_GROUPS.flatMap(([unit, topic, ru, uz, label, rows]) => {
+  const authored = rows.split(';').map(row=>row.split('|'));
+  const knownTitles = new Set(authored.map(([title])=>title));
+  const additions = (FR_GRAMMAR_SUPPLEMENT[topic] || []).filter(([title])=>{
+    if (knownTitles.has(title)) return false;
+    knownTitles.add(title);
+    return true;
+  });
+  const needed = FR_GRAMMAR_TOPIC_SIZE - authored.length;
+  if (additions.length<needed) throw new Error(topic+' needs '+needed+' additional questions');
+  const selected = Array.from({length:needed},(_,index)=>additions[Math.floor(index*additions.length/needed)]);
+  return [...authored,...selected].map(([title,answer]) => {
     const solution = title.replace('___',answer).replace(/\s*\([^()]*\)/g,'');
     return {id:'fr-unit:' + unit + ':' + title, unit, topic:[topic,ru,uz], title, label, fr:true, accepted:[answer], solution};
-  })
-);
+  });
+});
 
 function frenchGrammarRound(pool, units, amount, mix) {
   if (!units.length) return {shortages:[],queue:[]};
