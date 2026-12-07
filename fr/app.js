@@ -485,6 +485,7 @@ const grammarTopics = [...new Set(FR_UNIT_EXERCISES.map(item=>item.topic[0]))].m
   return {id,unit:tasks[0].unit,labels:tasks[0].topic,tasks};
 });
 let grammarFilter = 0;
+let grammarTopicsOpen = false;
 let grammarStyle = savedGrammarChoice?.style==='mixed' ? 'mixed' : 'single';
 let grammarPicked = new Set((Array.isArray(savedGrammarChoice?.topics) ? savedGrammarChoice.topics : [savedGrammarChoice?.topic])
   .filter(id=>grammarTopics.some(topic=>topic.id===id)));
@@ -504,7 +505,7 @@ function filteredGrammarTopics() {
 }
 
 function grammarTiles() {
-  const topics = filteredGrammarTopics();
+  const topics = filteredGrammarTopics().sort((a,b)=>Number(grammarPicked.has(b.id))-Number(grammarPicked.has(a.id)));
   return topics.length ? topics.map(({id,unit,labels,tasks})=>{
     const active = grammarPicked.has(id);
     return '<button type="button" class="tile" data-action="grammar-pick" data-id="'+esc(id)+'" aria-pressed="'+active+
@@ -555,6 +556,7 @@ function savePractice() {
   if (practice) {
     const position = {index:practice.index,replies:practice.replies};
     run = {ids:practice.queue.map(questionId),position};
+    if (mode==='units') run.topicsOpen = grammarTopicsOpen;
     if (mode==='writing') {
       practice.languageSessions.set(lang,position);
       run.languageSessions = Object.fromEntries(practice.languageSessions);
@@ -597,6 +599,7 @@ function restorePractice() {
   }
   practice = null;
   const run = saved?.run;
+  if (mode==='units') grammarTopicsOpen = run?.topicsOpen===true;
   if (!Array.isArray(run?.ids) || !run.ids.length || (mode==='writing' && saved.selection!==selectionId())) return;
   const queue = itemsFromIds(exercisePool(true),run.ids,questionId);
   if (!queue) return;
@@ -645,6 +648,7 @@ function practiceStart(items) {
     return false;
   }
   practice = {queue,index:0,replies:[],languageSessions:new Map()};
+  if (mode==='units') grammarTopicsOpen = false;
   savePractice();
   return true;
 }
@@ -661,14 +665,18 @@ function unitGrammarOptions() {
   const styles = [['single',t('По теме','Mavzu bo‘yicha')],['mixed',t('Перемешанный','Aralash')]];
   return '<section class="grammar fr-grammar"><div class="bar"><div class="choices grammar-modes" role="group" aria-label="'+
     t('Режим грамматики','Grammatika rejimi')+'">'+styles.map(([id,label])=>actionButton(label,'grammar-mode','',
-    'data-id="'+id+'" aria-pressed="'+(grammarStyle===id)+'"')).join('')+'</div></div><div class="controls grammar-filters">'+
+    'data-id="'+id+'" aria-pressed="'+(grammarStyle===id)+'"')).join('')+'</div>'+
+    (grammarTopicsOpen && practice && practice.index<practice.queue.length ?
+      actionButton(t('Продолжить задания','Mashqlarni davom ettirish'),'grammar-resume','secondary'):'')+
+    '</div><div class="controls grammar-filters">'+
     '<label>'+t('Юнит','Yunit')+'<select id="grammar-unit"><option value="0">'+t('Все юниты','Barcha yunitlar')+
     '</option>'+FR_DOSSIERS.map(([,ru,uz],index)=>'<option value="'+(index+1)+'"'+(grammarFilter===index+1?' selected':'')+
       '>'+(index+1)+' · '+esc(t(ru,uz))+'</option>').join('')+'</select></label><label>'+
     t('Поиск по юниту или теме','Yunit yoki mavzu bo‘yicha izlash')+'<input type="search" autocomplete="off" id="grammar-query" value="'+
     esc(grammarQuery)+'" placeholder="'+t('Например, артикли','Masalan, artikllar')+'"></label></div>'+
     (grammarStyle==='mixed'?'<div class="bar">'+actionButton(t('Выбрать все','Barchasini tanlash'),'grammar-all','secondary')+
-      actionButton(t('Снять выбор','Tanlovni bekor qilish'),'grammar-clear','secondary')+'</div>':'')+
+      actionButton(t('Снять выбор','Tanlovni bekor qilish'),'grammar-clear','secondary')+'</div>':
+      grammarFilter?'<div class="bar">'+actionButton(t('Все задания юнита','Yunitdagi barcha mashqlar'),'grammar-all-unit','secondary')+'</div>':'')+
     '<div class="tile-grid grammar-topics" id="grammar-topics">'+grammarTiles()+'</div><div class="selection">'+
     '<p class="meta" role="status">'+t('Выбрано тем: ','Tanlangan mavzular: ')+grammarPicked.size+' · '+
     t('Заданий: ','Mashqlar: ')+selected.length+'</p>'+
@@ -743,7 +751,9 @@ function resultPage() {
     actionButton(t('Назад','Oldingi'),'previous-question','secondary')+
     (retryable.length?actionButton(mode==='dictation' ? t('Повторить ошибки','Xatolarni takrorlash') : t('Повторить задания','Mashqlarni takrorlash'),'retry','primary'):'')+
     actionButton(t('Новый раунд','Yangi davra'),'new-round','primary')+
-    actionButton(t('Настроить практику','Mashqni sozlash'),'practice-settings')+'<a href="#topics">'+t('Выбрать темы','Mavzularni tanlash')+'</a></div></section>';
+    (mode==='units' ? actionButton(t('К темам','Mavzularga'),'grammar-back','secondary') :
+      actionButton(t('Настроить практику','Mashqni sozlash'),'practice-settings')+
+      '<a href="#topics">'+t('Выбрать темы','Mavzularni tanlash')+'</a>')+'</div></section>';
 }
 
 function questionPage() {
@@ -753,10 +763,14 @@ function questionPage() {
   const hint = mode==='dictation' ? null : item.transcripts || CONTEXT_HINTS[item.group];
   const detail = hint ? (reply?.hintUsed ? '<p class="detail">'+esc(tr(hint))+'</p>' :
     !reply?.correct && !reply?.shown ? actionButton(t('Подсказка','Yordam'),'practice-hint','text-button') : '') : '';
-  return '<section class="box stack'+(mode==='units'?' surface grammar-quiz':'')+'"><div class="row"><p class="detail">'+(practice.index+1)+' / '+practice.queue.length+
-    (item.unit?' · Dossier '+item.unit:item.note?' · '+esc(item.note):'')+'</p>'+actionButton(t('Новая попытка','Yangi urinish'),'practice-settings','text-button')+'</div>'+
+  const unit = item.unit ? FR_DOSSIERS[item.unit-1] : null;
+  const grammarHeader = unit ? '<div class="row fr-grammar-round" id="grammar-round" tabindex="-1"><div>'+
+    '<strong class="grammar-quiz-unit">'+t('Юнит ','Yunit ')+item.unit+' · '+esc(t(unit[1],unit[2]))+
+    '</strong><p>'+esc(t(item.topic[1],item.topic[2]))+'</p></div>'+
+    actionButton(t('К темам','Mavzularga'),'grammar-back','secondary')+'</div>' : '';
+  return grammarHeader+'<section class="box stack'+(mode==='units'?' surface grammar-quiz':'')+'"><div class="row"><p class="detail">'+(practice.index+1)+' / '+practice.queue.length+
+    (!unit && item.note?' · '+esc(item.note):'')+'</p>'+(!unit?actionButton(t('Новая попытка','Yangi urinish'),'practice-settings','text-button'):'')+'</div>'+
     '<progress class="progress" max="'+practice.queue.length+'" value="'+practice.index+'" aria-label="'+t('Ход практики','Mashq jarayoni')+'"></progress>'+
-    (item.topic?'<h2>'+esc(t(item.topic[1],item.topic[2]))+'</h2>':'')+
     '<p id="instruction">'+esc(tr(item.label))+'</p>'+(item.title?'<p class="prompt"'+(item.promptFr||!item.entry?' lang="fr"':'')+'>'+
       esc(item.title)+'</p>':'')+
     (item.hint?'<p class="detail" id="question-context">'+esc(tr(item.hint))+'</p>':'')+
@@ -790,7 +804,8 @@ function needsRetry(reply) {
 function practicePage() {
   const activeMode = Object.hasOwn(CONTEXT_MODES,mode) ? 'context' : mode;
   const tabs = Object.entries(MODES).filter(([id]) => !['writing','dictation'].includes(id)).map(([id,label])=>anchor(id==='writing'?'practice':'practice/'+id,tr(label),activeMode===id)).join('');
-  const body = practice ? (practice.index===practice.queue.length ? resultPage() : questionPage()) : practiceOptions();
+  const body = practice && !(mode==='units' && grammarTopicsOpen) ?
+    (practice.index===practice.queue.length ? resultPage() : questionPage()) : practiceOptions();
   return '<section class="practice stack">'+(['dictation','writing','units'].includes(mode) ? '' : '<nav class="practice-modes" aria-label="'+
     t('Тип практики','Mashq turi')+'">'+tabs+'</nav>')+body+'</section>';
 }
@@ -879,7 +894,7 @@ function render() {
     dictionary:dictionaryPage
   })[view]();
   if (view==='dictionary') $('word-list').innerHTML = dictionaryResults();
-  if (['grammar','dictation'].includes(view) && practice && practice.index<practice.queue.length) updateFeedback();
+  if ($('answer') && ['grammar','dictation'].includes(view) && practice && practice.index<practice.queue.length) updateFeedback();
 }
 
 const MESSAGES = {
@@ -1028,7 +1043,8 @@ function moveQuestion(offset) {
   practice.index = index;
   savePractice();
   render();
-  $('answer')?.focus();
+  if (mode==='units' && $('grammar-round')) focusGrammarPanel('grammar-round');
+  else $('answer')?.focus();
   if (!$('answer')) main.querySelector('[data-action="previous-question"]')?.focus();
 }
 
@@ -1165,11 +1181,19 @@ document.addEventListener('click',event=>{
     }
     return;
   }
-  if (['grammar-mode','grammar-pick','grammar-all','grammar-clear'].includes(action)) {
+  if (action==='grammar-back'||action==='grammar-resume') {
+    grammarTopicsOpen = action==='grammar-back';
+    savePractice();
+    render();
+    focusGrammarPanel(grammarTopicsOpen ? 'grammar-unit' : 'grammar-round');
+    return;
+  }
+  if (['grammar-mode','grammar-pick','grammar-all','grammar-clear','grammar-all-unit'].includes(action)) {
     if (action==='grammar-mode') {
       grammarStyle=id;
       if (id==='single') grammarPicked = new Set([...grammarPicked].slice(0,1));
     } else if (action==='grammar-clear') grammarPicked.clear();
+    else if (action==='grammar-all-unit') grammarPicked = new Set(grammarTopics.filter(topic=>topic.unit===grammarFilter).map(topic=>topic.id));
     else if (action==='grammar-all') for (const topic of filteredGrammarTopics()) grammarPicked.add(topic.id);
     else if (grammarStyle==='single') grammarPicked = new Set([id]);
     else if (grammarPicked.has(id)) grammarPicked.delete(id);
@@ -1243,8 +1267,18 @@ document.addEventListener('click',event=>{
   if (action==='flip'||action.startsWith('grade-')||action.endsWith('-card')) {
     main.querySelector('.flashcard')?.focus();
   }
-  if (['start-practice','new-round','retry'].includes(action)) $('answer')?.focus();
+  if (['start-practice','new-round','retry'].includes(action)) {
+    if (mode==='units') focusGrammarPanel('grammar-round');
+    else $('answer')?.focus();
+  }
 });
+
+function focusGrammarPanel(id) {
+  const panel = $(id);
+  if (!panel) return;
+  panel.focus({preventScroll:true});
+  panel.scrollIntoView({block:'start',behavior:'instant'});
+}
 
 main.addEventListener('submit',event=>{
   if (event.target.id!=='answer-form') return;
@@ -1272,7 +1306,8 @@ main.addEventListener('change',event=>{
   const {target} = event;
   if (target.id==='grammar-unit') {
     grammarFilter = Number(target.value);
-    $('grammar-topics').innerHTML = grammarTiles();
+    render();
+    $('grammar-unit').focus({preventScroll:true});
   }
   if (target.id==='practice-amount') {
     settings.amount = target.value;
