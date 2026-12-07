@@ -30,13 +30,13 @@ const SECTIONS = {
 };
 const VIEWS = {
   topics:['Темы','Mavzular'], cards:['Карточки','Kartochkalar'],
-  practice:['Практика','Mashqlar'], dictionary:['Словарь','Lug‘at']
+  dictation:['Диктант','Diktant'], grammar:['Грамматика','Grammatika'], dictionary:['Словарь','Lug‘at']
 };
 const MODES = {
   writing:['Перевод','Tarjima'],
   present:['Présent','Présent'], past:['Passé composé','Passé composé'],
   context:['Грамматика в контексте','Kontekstda grammatika'],
-  dictation:['Диктант','Diktant']
+  dictation:['Диктант','Diktant'], units:['По юнитам','Dossyelar bo‘yicha']
 };
 const CONTEXT_MODES = {
   article:['Артикли','Artikllar'], agreement:['Согласование','Moslashuv'], location:['Предлоги','Predloglar']
@@ -67,11 +67,13 @@ const t = (ru, uz) => lang === 'uz' ? uz : ru;
 const tr = pair => t(...pair);
 const $ = id => document.getElementById(id);
 const main = $('main');
-const courseSections = COURSE.sections.map(s => s.id);
-const savedSelection = storage.read(PREFIX + 'topics:v1', ['family-members','family-status','family-actions']);
+const lessonIds = FR_DOSSIERS.flatMap((dossier,index) => dossier[3].map((_,lesson) => (index+1)+'.'+(lesson+1)));
+const courseSections = [...COURSE.sections.map(s => s.id), ...lessonIds];
+const savedSelection = storage.read(PREFIX + 'topics:v1', ['1.1','1.2','1.3']);
 let selected = new Set(Array.isArray(savedSelection) ? savedSelection.filter(s => courseSections.includes(s)) : []);
 const progress = Object.create(null);
 const entries = COURSE.entries;
+frenchCurriculum(entries);
 const keyFor = id => PREFIX + 'progress:v1:' + id;
 for (const entry of entries) {
   const stored = storage.read(keyFor(entry.id), null);
@@ -130,7 +132,7 @@ function variants(fr) {
 }
 
 function selectedEntries() {
-  return entries.filter(entry => entry.sources.some(source => selected.has(source.section)));
+  return entries.filter(entry => entry.lessons.some(id => selected.has(id)) || entry.sources.some(source => selected.has(source.section)));
 }
 
 function topicEntries(id) {
@@ -139,11 +141,23 @@ function topicEntries(id) {
 
 function tagFor(entry) {
   const source = entry.sources.find(s => selected.has(s.section)) || entry.sources[0];
-  return tr(TOPICS[source.topic].slice(1));
+  const lesson = entry.lessons.find(id => selected.has(id)) || entry.lessons[0];
+  return lesson ? 'Dossier ' + lesson.split('.')[0] + ' · Leçon ' + lesson.split('.')[1] : tr(TOPICS[source.topic].slice(1));
 }
 
 function lexicalExample(entry) {
-  return entry.example || EXAMPLES[entry.fr.toLowerCase()] || '';
+  return entry.example || EXAMPLES[entry.fr.toLowerCase()] || entry.curriculumExample || '';
+}
+
+function lexicalNote(entry) {
+  if (entry.curriculumNote?.[lang === 'uz' ? 1 : 0]) return tr(entry.curriculumNote);
+  const article = entry.fr.match(/^(un |une |le |la |les )/i)?.[0].trim().toLowerCase();
+  if (article === 'un' || article === 'le') return t('Существительное мужского рода. Запоминай вместе с артиклем.', 'Muzakkar ot. Artikli bilan birga yodlang.');
+  if (article === 'une' || article === 'la') return t('Существительное женского рода. Запоминай вместе с артиклем.', 'Muannas ot. Artikli bilan birga yodlang.');
+  if (article === 'les') return t('Форма множественного числа с определённым артиклем les.', 'Les aniq artikli bilan kelgan ko‘plik shakli.');
+  if (/^s[’']|^se /i.test(entry.fr)) return t('Возвратный глагол. Местоимение меняется вместе с подлежащим.', 'O‘zlik fe’li. Olmosh egaga mos ravishda o‘zgaradi.');
+  const meanings = entry.meanings.map(meaning => meaning[lang]);
+  return t('Значение в уроке: ', 'Darsdagi ma’nosi: ') + meanings.join(' / ');
 }
 
 const EXAMPLES = {
@@ -176,11 +190,14 @@ if ('speechSynthesis' in window) {
   window.speechSynthesis.addEventListener('voiceschanged',() => {
     const hadVoice = voices.length > 0;
     updateVoices();
-    if (hadVoice !== (voices.length>0) && view==='practice' && mode==='dictation' && !practice) render();
+    if (hadVoice !== (voices.length>0) && view==='dictation' && !practice) render();
   });
 }
 const speechText = text => variants(text)[0].replaceAll('…','').trim();
-const recordingFor = text => typeof FR_AUDIO === 'object' ? FR_AUDIO[speechText(text)] : undefined;
+const recordingKey = text => canonicalSpelling(text).replaceAll("'",'’');
+const recordings = new Map(Object.entries(FR_LESSON_AUDIO));
+for (const [text,path] of Object.entries(FR_AUDIO)) recordings.set(recordingKey(text),path);
+const recordingFor = text => recordings.get(recordingKey(speechText(text)));
 const hasFrenchVoice = () => voices.length && 'SpeechSynthesisUtterance' in window;
 
 function say(text, origin, onStart) {
@@ -219,49 +236,42 @@ function updateSelection() {
   storage.write(PREFIX + 'topics:v1', [...selected]);
   cardState = null;
   storage.write(cardsKey,null);
-  if (mode === 'writing') {
-    practice = null;
-    savePractice();
+  grammarSelection = null;
+  grammarTopic = '';
+  saveGrammarChoice();
+  for (const practiceMode of ['writing','dictation']) {
+    const key = PREFIX + 'practice:v1:' + practiceMode;
+    const saved = storage.read(key,null);
+    if (saved) storage.write(key,{...saved,run:null});
+    if (mode===practiceMode) practice = null;
   }
 }
 
 function topicsPage() {
-  const cards = selectedEntries();
-  const keywords = {
-    dialogue:'Salut', family:'Mère', jobs:'Métier', places:'Où', home:'Chez',
-    meetings:'Avec', verbs:'Faire', present:'Je', past:'Hier'
-  };
-  const tiles = Object.entries(TOPICS).map(([id,[fr,ru,uz]]) => {
-    const all = COURSE.sections.filter(section => section.topic === id).every(section => selected.has(section.id));
-    const group = topicEntries(id);
+  const tiles = FR_DOSSIERS.map(([fr,ru,uz,lessons],index) => {
+    const unit = index + 1;
+    const ids = lessons.map((_,lesson) => unit+'.'+(lesson+1));
+    const group = entries.filter(entry => entry.lessons.some(id => ids.includes(id)));
+    const all = ids.every(id => selected.has(id));
     const known = group.filter(entry => progress[entry.id] === 'known').length;
     const hard = group.filter(entry => progress[entry.id] === 'hard').length;
-    return '<button type="button" class="unit-tile" data-action="topic" data-id="' + id + '" aria-pressed="' + all + '">' +
-      '<span class="unit-symbol" lang="fr" aria-hidden="true">' + esc(keywords[id]) + '</span>' +
-      '<span class="unit-body"><span class="unit-number" lang="fr">' + esc(fr) + '</span>' +
-      '<span class="unit-title">' + esc(t(ru,uz)) + '</span><span class="unit-count">' +
-      t('Карточек: ','Kartochkalar: ') + group.length + '</span>' +
-      '<progress class="unit-track" aria-hidden="true" max="' + group.length + '" value="' + known + '"></progress>' +
-      '<span class="unit-stats">' + t('Помню: ', 'Esimda: ') + known + ' · ' + t('Ещё учу: ', 'Hali o‘rganyapman: ') +
-      hard + '</span></span><span class="unit-check" aria-hidden="true">' + (all ? '✓' : '') + '</span></button>';
+    return '<div><button type="button" class="unit-tile" data-action="dossier" data-id="'+unit+'" aria-pressed="'+all+'">'+
+      '<span class="unit-symbol" aria-hidden="true">'+unit+'</span><span class="unit-body"><span class="unit-number" lang="fr">'+
+      esc(fr)+'</span><span class="unit-title">'+esc(t(ru,uz))+'</span><span class="unit-count">'+
+      t('Карточек: ','Kartochkalar: ')+group.length+'</span><progress class="unit-track" max="'+group.length+'" value="'+known+'"></progress>'+
+      '<span class="unit-stats">'+t('Помню: ','Esimda: ')+known+' · '+t('Ещё учу: ','Hali o‘rganyapman: ')+hard+
+      '</span></span><span class="unit-check" aria-hidden="true">'+(all?'✓':'')+'</span></button>'+
+      '<details class="subgroups" data-topic="'+unit+'"'+(String(topicFocus)===String(unit)?' open':'')+'><summary>'+
+      t('Уроки','Darslar')+'</summary><div class="subgroup-list">'+lessons.map(([title,lessonRu,lessonUz],lesson) =>
+        '<label title="'+esc(title)+'"><input type="checkbox" data-section="'+ids[lesson]+'"'+(selected.has(ids[lesson])?' checked':'')+
+        '> '+(lesson+1)+'. '+esc(t(lessonRu,lessonUz))+'</label>').join('')+'</div></details></div>';
   }).join('');
-  const subgroups = Object.entries(TOPICS).filter(([id]) => COURSE.sections.filter(s => s.topic === id).length > 1)
-    .map(([id,[title]]) => '<details class="subgroups" data-topic="' + id + '"' + (topicFocus === id ? ' open' : '') + '><summary lang="fr">' +
-      esc(title) + '</summary><div class="subgroup-list">' +
-      COURSE.sections.filter(s => s.topic === id).map(section => '<label><input type="checkbox" data-section="' +
-        section.id + '"' + (selected.has(section.id) ? ' checked' : '') + '>' + esc(tr(SECTIONS[section.id])) + '</label>').join('') +
-      '</div></details>').join('');
-  return '<section><p class="unit-intro">' +
-    t('Карточки выбранных тем перемешаются в одном круге.', 'Tanlangan mavzulardagi kartochkalar bir davrada aralashtiriladi.') +
-    '</p><div class="selection-tools">' + actionButton(t('Выбрать все','Barchasini tanlash'),'select-all','text-button') +
-    actionButton(t('Снять выбор','Tanlovni bekor qilish'),'select-none','text-button') +
-    '</div><div class="unit-grid">' + tiles + '</div>' +
-    '<details class="box subgroups"' + (topicFocus ? ' open' : '') + '><summary>' + t('Выбрать подразделы','Bo‘limlarni tanlash') +
-    '</summary>' + subgroups + '</details><div class="selection-action"><p role="status">' + esc(selectionSummary()) + '</p>' +
-    '<div class="panel-actions">' +
-    actionButton(t('Перемешать и повторять','Aralashtirib takrorlash'),'begin-cards','primary',cards.length ? '' : 'disabled') +
-    actionButton(t('Письменная практика','Yozma mashq'),'begin-writing','secondary',cards.length ? '' : 'disabled') +
-    '</div></div></section>';
+  return '<section><p class="unit-intro">'+t('Отметь один или несколько уроков. Их карточки перемешаются в общем повторении.',
+    'Bir yoki bir nechta darsni belgila. Tanlangan darslarning kartochkalari bir davrada aralashtiriladi.')+
+    '</p><div class="selection-tools">'+actionButton(t('Выбрать все','Barchasini tanlash'),'select-all','text-button')+
+    actionButton(t('Снять выбор','Tanlovni bekor qilish'),'select-none','text-button')+'</div><div class="unit-grid">'+tiles+
+    '</div><div class="selection-action"><p role="status">'+esc(selectionSummary())+'</p>'+
+    actionButton(t('Перемешать и повторять ↝','Aralashtirib takrorlash ↝'),'begin-cards','primary',selectedEntries().length?'':'disabled')+'</div></section>';
 }
 
 function hardEntries() {
@@ -321,6 +331,8 @@ function cardsPage() {
     '<progress class="progress" aria-label="' + t('Ход повторения','Takrorlash jarayoni') + '" max="' + queue.length + '" value="' + index + '"></progress>' +
     '<button type="button" class="flashcard" data-action="flip" aria-pressed="' + back + '">' +
     '<span class="prompt"' + (displayFrench ? ' lang="fr"' : '') + '>' + esc(text) + '</span>' +
+    (back ? '<span class="translation"'+(displayFrench?'':' lang="fr"')+'>'+
+      esc(displayFrench ? translation(entry) : entry.fr)+'</span><span class="note">'+esc(lexicalNote(entry))+'</span>' : '') +
     (back && example ? '<span class="translation muted" lang="fr">' + esc(example) + '</span>' : '') +
     '<span class="flip-hint">' + (back ? t('Вернуться к вопросу','Savolga qaytish') : t('Показать ответ','Javobni ko‘rish')) + '</span></button>' +
     '<div class="study-nav">' + (back || !toFrench ? sound(entry.fr) : '<span></span>') +
@@ -438,7 +450,47 @@ const DICTATION = [
   ['visit','Il est bien situé.','Он удачно расположен.','U qulay joyda joylashgan.']
 ];
 
-function exercisePool() {
+function selectedUnits() {
+  return [...new Set([...selected].map(id => Number((FR_LEGACY_LESSONS[id] || id).split('.')[0])).filter(unit => unit >= 1 && unit <= 8))];
+}
+
+const DICTATION_LESSONS = {
+  one:'3.2', two:'5.1', three:'1.3', four:'3.1', five:'6.3', six:'4.1', seven:'2.1',
+  eight:'6.3', nine:'6.3', ten:'3.1', 'only-child':'4.2', family:'4.2', apartment:'3.1', visit:'3.1'
+};
+
+function dictationPool(includeLegacy = false) {
+  const activeLessons = new Set(selectedEntries().flatMap(entry => entry.lessons.filter(lesson => selected.has(lesson))));
+  for (const section of selected) if (FR_LEGACY_LESSONS[section]) activeLessons.add(FR_LEGACY_LESSONS[section]);
+  if ([...selected].some(id => id.startsWith('home-'))) activeLessons.add('3.1');
+  const phrases = new Map(FR_LEXICON.filter(row => row[6] && (includeLegacy || activeLessons.has(row[0])))
+    .map(([lesson,word,,,,,example]) => [example,{id:'dictation-context:'+lesson+':'+word,fr:true,clip:example,accepted:[example]}]));
+  for (const [id,fr,ru,uz] of DICTATION) {
+    if (!includeLegacy && !activeLessons.has(DICTATION_LESSONS[id])) continue;
+    phrases.set(fr,{id:'dictation-'+id,fr:true,clip:fr,accepted:[fr],transcripts:[ru,uz]});
+  }
+  return [...phrases.values()].map(item => ({...item, title:'', elision:true, question:item.clip.endsWith('?'),
+    label:['Прослушай и запиши предложение.','Gapni tinglab, yozing.']}));
+}
+
+let grammarQuery = '';
+const grammarChoiceKey = PREFIX + 'grammar-choice:v1';
+const savedGrammarChoice = storage.read(grammarChoiceKey,null);
+let grammarTopic = typeof savedGrammarChoice?.topic==='string' ? savedGrammarChoice.topic : '';
+let grammarSelection = Array.isArray(savedGrammarChoice?.units) ?
+  [...new Set(savedGrammarChoice.units.filter(unit => Number.isInteger(unit) && unit >= 1 && unit <= 8))] : null;
+
+function saveGrammarChoice() {
+  storage.write(grammarChoiceKey,{units:grammarSelection,topic:grammarTopic});
+}
+
+function grammarPool() {
+  const units = grammarSelection || selectedUnits();
+  return FR_UNIT_EXERCISES.filter(item => units.includes(item.unit) && (!grammarTopic || item.topic[0]===grammarTopic));
+}
+
+function exercisePool(restoring = false) {
+  if (mode==='units') return restoring ? FR_UNIT_EXERCISES : grammarPool();
   if (mode==='writing') return selectedEntries().map(e => lexExercise(e,settings.direction==='to-fr'));
   if (mode==='present') {
     const matching = COURSE.present.filter(e => settings.verb==='all' || settings.verb===e.verb);
@@ -459,10 +511,7 @@ function exercisePool() {
     });
     return [...new Map(questions.map(question => [question.id,question])).values()];
   }
-  if (mode==='dictation') return DICTATION.map(([id,fr,ru,uz]) => ({
-    id:'dictation-'+id,fr:true, clip:fr, title:'', note:'', accepted:[fr],
-    label:['Прослушай и запиши предложение.','Gapni tinglab, yozing.'], transcripts:[ru,uz], elision:true
-  }));
+  if (mode==='dictation') return dictationPool(restoring);
   return mode==='context' ? CONTEXT_EXERCISES : CONTEXT_EXERCISES.filter(item=>item.group===mode);
 }
 
@@ -523,7 +572,7 @@ function restorePractice() {
   practice = null;
   const run = saved?.run;
   if (!Array.isArray(run?.ids) || !run.ids.length || (mode==='writing' && saved.selection!==selectionId())) return;
-  const queue = itemsFromIds(exercisePool(),run.ids,questionId);
+  const queue = itemsFromIds(exercisePool(true),run.ids,questionId);
   if (!queue) return;
   const position = restorePosition(run.position,queue.length);
   const languageSessions = new Map();
@@ -543,8 +592,27 @@ function availableExercises() {
 
 function practiceStart(items) {
   updateVoices();
-  let queue = items || shuffle(availableExercises());
-  if (!items) queue = queue.slice(0,HanyuCourse.practiceCount(settings.amount,queue.length));
+  let queue = items;
+  if (!queue && mode==='units') {
+    const units = grammarTopic ? [...new Set(grammarPool().map(item => item.unit))] : grammarSelection || selectedUnits();
+    const amount = Number(settings.amount);
+    if (!units.length || !Number.isSafeInteger(amount) || amount < 1) {
+      soundStatus = t('Выбери юниты и укажи общее число заданий.','Dossyelarni tanlang va topshiriqlar sonini kiriting.');
+      return false;
+    }
+    const result = frenchGrammarRound(grammarPool(),units,amount,shuffle);
+    if (result.shortages.length) {
+      const details = result.shortages.map(({unit,quota,available}) => 'Dossier '+unit+' ('+available+'/'+quota+')').join(', ');
+      soundStatus = t('Не хватает уникальных заданий: ','Noyob mashqlar yetarli emas: ')+details+'. '+
+        t('Уменьши количество или измени выбор.','Sonini kamaytiring yoki tanlovni o‘zgartiring.');
+      return false;
+    }
+    queue = result.queue;
+  }
+  if (!queue) {
+    const pool = availableExercises();
+    queue = shuffle(pool).slice(0,HanyuCourse.practiceCount(settings.amount,pool.length));
+  }
   if (!queue.length) {
     if (mode==='dictation') soundStatus = t('Записи для диктанта недоступны. Попробуй письменное упражнение.','Diktant audiolari mavjud emas. Yozma mashqni sinab ko‘r.');
     return false;
@@ -561,7 +629,25 @@ function selectField(name,title,options) {
       esc(label) + '</option>').join('') + '</select></label>';
 }
 
+function unitGrammarOptions() {
+  const units = grammarSelection || selectedUnits();
+  const topicList = [...new Map(FR_UNIT_EXERCISES.filter(item => units.includes(item.unit) &&
+    item.topic.some(label => searchSpelling(label).includes(searchSpelling(grammarQuery))))
+    .map(item => [item.topic[0],item])).values()];
+  return '<section class="box practice-setup"><fieldset class="row grammar-units"><legend>'+
+    t('Юниты','Dossyelar')+'</legend>'+FR_DOSSIERS.map((_,index) => '<label><input type="checkbox" data-grammar-unit="'+(index+1)+
+    '"'+(units.includes(index+1)?' checked':'')+'> '+(index+1)+'</label>').join('')+'</fieldset>'+
+    '<label class="field"><span>'+t('Поиск по темам','Mavzularni qidirish')+'</span><input type="search" id="grammar-query" value="'+
+    esc(grammarQuery)+'"></label><label class="field"><span>'+t('Тема','Mavzu')+'</span><select id="grammar-topic"><option value="">'+
+    t('Все темы','Barcha mavzular')+'</option>'+topicList.map(({topic,unit}) => '<option value="'+esc(topic[0])+'"'+
+    (topic[0]===grammarTopic?' selected':'')+'>Dossier '+unit+' · '+esc(t(topic[1],topic[2]))+'</option>').join('')+'</select></label>'+
+    '<label class="field"><span>'+t('Всего заданий','Jami topshiriqlar')+'</span><input id="practice-amount" type="number" min="1" step="1" value="'+
+    esc(settings.amount)+'"></label><div>'+actionButton(t('Начать','Boshlash'),'start-practice','primary',units.length?'':'disabled')+
+    '</div>'+soundRegion()+'</section>';
+}
+
 function practiceOptions() {
+  if (mode==='units') return unitGrammarOptions();
   const all = t('Все','Hammasi');
   const fields = [];
   if (mode==='writing') fields.push(selectField('direction',t('Направление','Yo‘nalish'),[
@@ -578,11 +664,11 @@ function practiceOptions() {
     }
   }
   fields.push(HanyuCourse.practiceAmount('practice-amount',settings.amount));
-  const empty = mode==='writing' && !selected.size;
+  const empty = ['writing','dictation'].includes(mode) && !selectedEntries().length;
   const inversionJe = mode==='present' && settings.form==='inversion' && settings.person==='je';
   const agreementAvoir = mode==='past' && settings.pastForm==='agreement' && (
     settings.pastAux==='avoir' || COURSE.past.some(e=>e.verb===settings.verb&&e.aux==='avoir'));
-  const missingDictation = mode==='dictation' && !hasFrenchVoice() && !DICTATION.some(([,text]) => recordingFor(text));
+  const missingDictation = mode==='dictation' && !hasFrenchVoice() && !dictationPool().some(item => recordingFor(item.clip));
   const notice = empty ? t('Сначала выбери темы.','Avval mavzularni tanlang.') : inversionJe ?
     t('Для je выбери вопрос с est-ce que.','Je bilan est-ce que shaklini tanlang.') : agreementAvoir ?
     t('Для этого упражнения выбери être.','Bu mashqda être ni tanlang.') : missingDictation ?
@@ -593,11 +679,11 @@ function practiceOptions() {
     '<nav class="practice-modes" aria-label="'+t('Тема грамматики','Grammatika mavzusi')+'">'+
     Object.entries({context:['Все темы','Barcha mavzular'],...CONTEXT_MODES})
       .map(([id,label])=>anchor('practice/'+id,tr(label),mode===id)).join('')+'</nav>' : '';
-  return '<section class="box practice-setup">' + contextFilters + (mode==='writing'?'<p class="practice-scope">'+esc(selectionSummary())+' · <a href="#topics">'+
+  return '<section class="box practice-setup">' + contextFilters + (['writing','dictation'].includes(mode)?'<p class="practice-scope">'+esc(selectionSummary())+' · <a href="#topics">'+
     t('Изменить темы','Mavzularni o‘zgartirish')+'</a></p>':'') + '<div class="practice-fields">'+fields.join('')+'</div>'+
     '<p class="detail" role="status">'+t('Заданий: ','Mashqlar: ')+count+' / '+available+'</p>'+
     (notice?'<p class="detail">'+esc(notice)+'</p>':'')+
-    (missingDictation?'<a href="#practice">'+t('Открыть письменное упражнение','Yozma mashqni ochish')+'</a>':'')+'<div>'+
+    '<div>'+
     actionButton(t('Начать','Boshlash'),'start-practice','primary',notice||!available?'disabled':'')+'</div>'+soundRegion()+'</section>';
 }
 
@@ -616,6 +702,7 @@ function resultPage() {
   const totals = Object.entries(labels).map(([id,label])=>'<dt>'+tr(label)+'</dt><dd>'+
     rows.filter(row=>row.state===id).length+'</dd>').join('');
   const needsReview = rows.filter(row=>row.state!=='first');
+  const retryable = rows.filter(({reply}) => needsRetry(reply));
   const review = needsReview.map(({item,reply,state})=>'<li><strong>'+esc(item.title||tr(item.label))+
     '</strong> · '+tr(labels[state])+'<p>'+t('Твой ответ','Javobingiz')+' · '+esc(reply?.draft||'—')+'</p><p>'+
     t('Образец','Namuna')+' · '+esc(item.solution||item.accepted[0])+'</p>'+
@@ -623,7 +710,8 @@ function resultPage() {
   return '<section class="box stack"><h2>'+t('Результат','Natija')+'</h2><dl class="summary">'+totals+'</dl>'+
     (review?'<details><summary>'+t('Разбор заданий','Mashqlar tahlili')+'</summary><ol>'+review+'</ol></details>':'')+'<div class="row">'+
     actionButton(t('Назад','Oldingi'),'previous-question','secondary')+
-    (needsReview.length?actionButton(t('Повторить задания','Mashqlarni takrorlash'),'retry','primary'):'')+
+    (retryable.length?actionButton(mode==='dictation' ? t('Повторить ошибки','Xatolarni takrorlash') : t('Повторить задания','Mashqlarni takrorlash'),'retry','primary'):'')+
+    actionButton(t('Новый раунд','Yangi davra'),'new-round','primary')+
     actionButton(t('Настроить практику','Mashqni sozlash'),'practice-settings')+'<a href="#topics">'+t('Выбрать темы','Mavzularni tanlash')+'</a></div></section>';
 }
 
@@ -631,35 +719,48 @@ function questionPage() {
   const item = practice.queue[practice.index];
   const reply = practice.replies[practice.index];
   const last = practice.index === practice.queue.length - 1;
-  const hint = item.transcripts || CONTEXT_HINTS[item.group];
+  const hint = mode==='dictation' ? null : item.transcripts || CONTEXT_HINTS[item.group];
   const detail = hint ? (reply?.hintUsed ? '<p class="detail">'+esc(tr(hint))+'</p>' :
     !reply?.correct && !reply?.shown ? actionButton(t('Подсказка','Yordam'),'practice-hint','text-button') : '') : '';
   return '<section class="box stack"><div class="row"><p class="detail">'+(practice.index+1)+' / '+practice.queue.length+
-    (item.note?' · '+esc(item.note):'')+'</p>'+actionButton(t('Новая попытка','Yangi urinish'),'practice-settings','text-button')+'</div>'+
+    (item.unit?' · Dossier '+item.unit:item.note?' · '+esc(item.note):'')+'</p>'+actionButton(t('Новая попытка','Yangi urinish'),'practice-settings','text-button')+'</div>'+
     '<progress class="progress" max="'+practice.queue.length+'" value="'+practice.index+'" aria-label="'+t('Ход практики','Mashq jarayoni')+'"></progress>'+
     '<p id="instruction">'+esc(tr(item.label))+'</p>'+(item.title?'<p class="prompt"'+(item.promptFr||!item.entry?' lang="fr"':'')+'>'+
       esc(item.title)+'</p>':'')+
     (item.hint?'<p class="detail" id="question-context">'+esc(tr(item.hint))+'</p>':'')+
-    (item.clip ? '<div>' + actionButton(t('Прослушать','Tinglash'),'dictation-audio','secondary',
+    (item.clip ? '<div>' + actionButton(reply?.heard ? t('Послушать ещё раз','Yana tinglash') : t('Прослушать','Tinglash'),'dictation-audio','secondary',
       'data-text="' + esc(item.clip) + '"') + '</div>' : '')+detail+
     '<form id="answer-form" class="answer-form" novalidate><label class="field"><span>'+t('Твой ответ','Javobingiz')+
     '</span><input id="answer" type="text" lang="'+(item.fr?'fr':lang)+'" value="'+esc(reply?.draft || '')+
     '" aria-describedby="instruction '+(item.hint?'question-context ':'')+'feedback" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></label>'+
+    (mode==='dictation' ? frenchKeys() : '')+
     '<div id="feedback" class="feedback" role="status" aria-live="polite"></div><div class="row answer-actions"><button class="primary" id="check" type="submit">'+
     t('Проверить','Tekshirish')+'</button>'+actionButton(t('Показать ответ','Javobni ko‘rish'),'reveal','text-button','id="reveal"')+
     '</div></form><div class="row">'+
     actionButton(t('Назад','Oldingi'),'previous-question','secondary',practice.index===0 ? 'disabled' : '')+
-    actionButton(mode==='dictation' && !reply?.correct && !reply?.shown ? t('Пропустить','O‘tkazish') :
-      last ? t('Результат','Natija') : t('Вперёд','Keyingi'),'next-question','secondary','id="next"')+
+    actionButton(last ? t('Результат','Natija') : t('Вперёд','Keyingi'),'next-question','secondary','id="next"')+
     '</div>'+soundRegion()+'</section>';
+}
+
+function frenchKeys() {
+  const characters = new Set('éèêçœàù');
+  for (const item of practice.queue) for (const char of item.clip.toLowerCase()) {
+    if (/[àâäæçéèêëîïôöœùûüÿ]/u.test(char)) characters.add(char);
+  }
+  return '<div class="row french-keys">'+[...characters,'’'].map(char =>
+    actionButton(char,'insert-letter','secondary','data-text="'+esc(char)+'"')).join('')+'</div>';
+}
+
+function needsRetry(reply) {
+  return mode==='dictation' ? Boolean(reply?.attempts && !reply.firstCorrect) : !reply?.firstCorrect;
 }
 
 function practicePage() {
   const activeMode = Object.hasOwn(CONTEXT_MODES,mode) ? 'context' : mode;
-  const tabs = Object.entries(MODES).map(([id,label])=>anchor(id==='writing'?'practice':'practice/'+id,tr(label),activeMode===id)).join('');
+  const tabs = Object.entries(MODES).filter(([id]) => !['writing','dictation'].includes(id)).map(([id,label])=>anchor(id==='writing'?'practice':'practice/'+id,tr(label),activeMode===id)).join('');
   const body = practice ? (practice.index===practice.queue.length ? resultPage() : questionPage()) : practiceOptions();
-  return '<section class="practice stack"><nav class="practice-modes" aria-label="'+
-    t('Тип практики','Mashq turi')+'">'+tabs+'</nav>'+body+'</section>';
+  return '<section class="practice stack">'+(['dictation','writing','units'].includes(mode) ? '' : '<nav class="practice-modes" aria-label="'+
+    t('Тип практики','Mashq turi')+'">'+tabs+'</nav>')+body+'</section>';
 }
 
 function dictionaryResults() {
@@ -718,7 +819,8 @@ function render() {
   const headings = {
     topics:[HanyuCourse.labels.units,['Можно повторять одну тему или смешать несколько.','Bir yoki bir nechta mavzuni takrorlash mumkin.']],
     cards:[VIEWS.cards,[selectionSummary(),selectionSummary()]],
-    practice:[VIEWS.practice,['Введи ответ и проверь себя.','Javobni yozib, tekshir.']],
+    grammar:[VIEWS.grammar,['Введи ответ и проверь себя.','Javobni yozib, tekshir.']],
+    dictation:[VIEWS.dictation,['Слушай и записывай по-французски.','Tinglang va fransuzcha yozing.']],
     dictionary:[VIEWS.dictionary,['Французский, русский и узбекский.','Fransuz, rus va o‘zbek tillarida.']]
   };
   $('page-title').textContent = tr(headings[view][0]);
@@ -728,7 +830,7 @@ function render() {
   $('language-switch').setAttribute('aria-label',t('Язык обучения','O‘rganish tili'));
   $('help').setAttribute('aria-label',t('Как пользоваться','Qanday foydalaniladi?'));
   $('nav').innerHTML = Object.entries(VIEWS).map(([id,label]) =>
-    anchor(id,tr(HanyuCourse.labels[id === 'topics' ? 'units' : id] || label),view===id)).join('');
+    anchor(id,tr(id==='topics' ? HanyuCourse.labels.units : label),view===id)).join('');
   $('nav').ariaLabel = t('Разделы','Bo‘limlar');
   $('footer-detail').textContent = storage.available ?
     t('Прогресс хранится в этом браузере','Natijalar shu brauzerda saqlanadi') :
@@ -736,11 +838,11 @@ function render() {
   main.innerHTML = ({
     topics:topicsPage,
     cards:cardsPage,
-    practice:practicePage,
+    grammar:practicePage, dictation:practicePage,
     dictionary:dictionaryPage
   })[view]();
   if (view==='dictionary') $('word-list').innerHTML = dictionaryResults();
-  if (view==='practice' && practice && practice.index<practice.queue.length) updateFeedback();
+  if (['grammar','dictation'].includes(view) && practice && practice.index<practice.queue.length) updateFeedback();
 }
 
 const MESSAGES = {
@@ -809,9 +911,22 @@ function updateFeedback() {
   $('reveal').hidden = Boolean(locked);
   box.replaceChildren();
   delete box.dataset.state;
+  if (mode==='dictation'||mode==='units') {
+    $('next').hidden = !locked;
+  }
+  if (mode==='dictation') {
+    const listen = main.querySelector('[data-action="dictation-audio"]');
+    if (reply?.heard) listen.textContent = t('Послушать ещё раз','Yana tinglash');
+  }
   if (!status) return;
   box.dataset.state = ({correct:'ok',shown:'ok',accent:'near',empty:'near'})[status] || 'error';
   box.textContent = tr(MESSAGES[status]);
+  if (mode==='dictation' && status==='accent') {
+    const typed = Array.from(answerSpelling(reply.draft,item));
+    const expected = Array.from(answerSpelling(item.accepted[0],item));
+    const needed = [...new Set(expected.filter((char,index) => char!==typed[index] && /[àâäçéèêëîïôöùûüÿ]/u.test(char)))];
+    if (needed.length) box.textContent = t('Не хватает акцента: ','Urg‘u belgisi yetishmayapti: ') + needed.join(', ');
+  }
   if (locked) {
     const example = document.createElement('strong');
     example.lang = item.fr?'fr':lang;
@@ -887,17 +1002,18 @@ function clearSound() {
 
 function updateRoute(focus = false) {
   const [target,targetMode,rawVerb] = location.hash.slice(1).split('/');
-  const requested = Object.hasOwn(VIEWS,target) ? target : 'topics';
-  const requestedMode = Object.hasOwn(MODES,targetMode)||Object.hasOwn(CONTEXT_MODES,targetMode) ? targetMode : 'writing';
+  const requested = target==='practice' ? (targetMode==='dictation'?'dictation':'grammar') : Object.hasOwn(VIEWS,target) ? target : 'topics';
+  const requestedMode = requested==='dictation' ? 'dictation' : target==='grammar' ? 'units' :
+    Object.hasOwn(MODES,targetMode)||Object.hasOwn(CONTEXT_MODES,targetMode) ? targetMode : 'writing';
   let nextVerb = '';
-  if (requested==='practice' && rawVerb) {
+  if (target==='practice' && rawVerb) {
     try {
       const verb = decodeURIComponent(rawVerb);
       const list = requestedMode==='present'?COURSE.present:requestedMode==='past'?COURSE.past:[];
       if (list.some(e => e.verb===verb)) nextVerb = verb;
     } catch { /* Malformed hash: keep the current selection. */ }
   }
-  if (requested==='practice' && (requestedMode!==mode || nextVerb!==scopedVerb)) {
+  if (['grammar','dictation'].includes(requested) && (requestedMode!==mode || nextVerb!==scopedVerb)) {
     mode = requestedMode;
     scopedVerb = nextVerb;
     restorePractice();
@@ -918,7 +1034,7 @@ window.addEventListener('storage',event=>{
     return;
   }
   if (!event.key?.startsWith(PREFIX+'progress:v1:')) return;
-  const id = event.key.split(':').at(-1);
+  const id = event.key.slice(keyFor('').length);
   if (entries.some(e=>e.id===id)) progress[id] = storage.read(keyFor(id),null);
 });
 window.addEventListener('pageshow', () => setLanguage(readLanguage()));
@@ -951,6 +1067,15 @@ document.addEventListener('click',event=>{
     say(text,button);
     return;
   }
+  if (action==='insert-letter') {
+    const input = $('answer');
+    if (input && !input.readOnly) {
+      input.setRangeText(text,input.selectionStart,input.selectionEnd,'end');
+      input.focus();
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    return;
+  }
   if (action==='dictation-audio' && mode==='dictation' && practice) {
     const current = replyRecord();
     say(text,button,()=>{
@@ -971,8 +1096,9 @@ document.addEventListener('click',event=>{
     return;
   }
   if (action==='close-help') { clearSound(); $('help-dialog').close(); return; }
-  if (action==='topic') {
-    const ids = COURSE.sections.filter(s=>s.topic===id).map(s=>s.id);
+  if (action==='dossier') {
+    const ids = lessonIds.filter(lesson => lesson.startsWith(id+'.'));
+    for (const key of [...selected]) if (!lessonIds.includes(key)) selected.delete(key);
     const remove = ids.every(key=>selected.has(key));
     for (const key of ids) remove ? selected.delete(key) : selected.add(key);
     updateSelection();
@@ -981,7 +1107,7 @@ document.addEventListener('click',event=>{
     return;
   }
   if (action==='select-all'||action==='select-none') {
-    selected = new Set(action==='select-all'?courseSections:[]);
+    selected = new Set(action==='select-all'?lessonIds:[]);
     updateSelection();
   }
   if (action==='begin-cards') { hardOnly=false; cardsStart(); go('cards'); return; }
@@ -1023,7 +1149,8 @@ document.addEventListener('click',event=>{
     $('answer')?.focus();
     return;
   }
-  if (action==='start-practice') {
+  if (action==='start-practice'||action==='new-round') {
+    if (mode==='units' && $('practice-amount')) settings.amount = $('practice-amount').value;
     if (!practiceStart()) {
       const status = $('sound-status');
       if (status) status.textContent = soundStatus || t('Выбери параметры с доступными заданиями.','Mashq mavjud parametrlarni tanlang.');
@@ -1031,7 +1158,7 @@ document.addEventListener('click',event=>{
     }
   }
   if (action==='retry') {
-    const wrong = practice.queue.filter((_,index)=>!practice.replies[index]?.firstCorrect);
+    const wrong = practice.queue.filter((_,index)=>needsRetry(practice.replies[index]));
     if (wrong.length) practiceStart(wrong);
   }
   if (action==='reveal') { displayAnswer(); return; }
@@ -1045,7 +1172,7 @@ document.addEventListener('click',event=>{
   if (action==='flip'||action.startsWith('grade-')||action.endsWith('-card')) {
     main.querySelector('.flashcard')?.focus();
   }
-  if (action==='start-practice'||action==='retry') $('answer')?.focus();
+  if (['start-practice','new-round','retry'].includes(action)) $('answer')?.focus();
 });
 
 main.addEventListener('submit',event=>{
@@ -1061,6 +1188,18 @@ main.addEventListener('input',event=>{
     updateFeedback();
     savePractice();
   }
+  if (event.target.id==='grammar-query') {
+    grammarQuery = event.target.value;
+    const next = document.createElement('div');
+    next.innerHTML = unitGrammarOptions();
+    const options = next.querySelector('#grammar-topic');
+    if (options.value!==grammarTopic) {
+      grammarTopic = '';
+      saveGrammarChoice();
+    }
+    $('grammar-topic').replaceChildren(...options.children);
+    $('grammar-topic').value = grammarTopic;
+  }
   if (event.target.id==='word-query') {
     wordQuery = event.target.value;
     $('word-list').innerHTML = dictionaryResults();
@@ -1068,9 +1207,24 @@ main.addEventListener('input',event=>{
 });
 main.addEventListener('change',event=>{
   const {target} = event;
+  if (target.id==='grammar-topic') {
+    grammarTopic = target.value;
+    saveGrammarChoice();
+  }
+  if (target.dataset.grammarUnit) {
+    const units = new Set(grammarSelection || selectedUnits());
+    target.checked ? units.add(Number(target.dataset.grammarUnit)) : units.delete(Number(target.dataset.grammarUnit));
+    grammarSelection = [...units];
+    grammarTopic = '';
+    saveGrammarChoice();
+    const unit = target.dataset.grammarUnit;
+    render();
+    main.querySelector('[data-grammar-unit="'+unit+'"]').focus();
+  }
   if (target.dataset.section) {
     const id = target.dataset.section;
     topicFocus = target.closest('[data-topic]').dataset.topic;
+    for (const key of [...selected]) if (!lessonIds.includes(key)) selected.delete(key);
     target.checked ? selected.add(id) : selected.delete(id);
     updateSelection();
     render();
@@ -1105,12 +1259,12 @@ updateRoute();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
 if (typeof FR_AUDIO === 'object') {
   const base=new URL('../',location.href);
-  const paths=Object.values(FR_AUDIO);
+  const paths=[...new Set(recordings.values())];
   HanyuCourse.initOfflineAudio($('offline-audio'),paths,base);
   HanyuCourse.initOfflineStatus({base,paths,groups:[
     ...Object.entries(TOPICS).map(([id,[,ru,uz]])=>({
       title:()=>t(ru,uz),paths:topicEntries(id).map(entry=>recordingFor(entry.fr))
     })),
-    {title:()=>t('Диктант','Diktant'),paths:DICTATION.map(([,text])=>recordingFor(text))}
+    {title:()=>t('Диктант','Diktant'),paths:dictationPool(true).map(item=>recordingFor(item.clip))}
   ]});
 }
