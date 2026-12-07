@@ -1,4 +1,4 @@
-import { entries, units } from './data.js?v=1';
+import { entries, units } from './data.js?v=2';
 import { bareArabic, cleanArabic } from './answers.js?v=2';
 
 const pair = (ru, uz) => [ru, uz];

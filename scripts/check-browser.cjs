@@ -543,6 +543,25 @@ async function arabic(context,base) {
   assert.equal(await page.locator('#grammar-answer').inputValue(),'أنا');
   await page.locator('#grammar-answer').press('Enter');
   assert.match(await page.locator('#grammar-feedback strong').textContent(),/Верно/u);
+  await page.goto(base+'ar/#dictionary');
+  await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
+  for (const [id, label] of [
+    ['u07-p10-e01','пусть Аллах примет вашу умру'],
+    ['u08-p11-w11','я готовлю'],
+    ['u08-p11-w26','вегетарианский']
+  ]) {
+    const item=page.locator('#word-list .dictionary-item').filter({has:page.locator('[data-id="'+id+'"]')});
+    assert.ok((await item.locator('summary').textContent()).includes(label),id);
+    const path='/ar/audio/'+id+'.mp3?v=2';
+    const response=page.waitForResponse(r=>r.url().endsWith(path) && r.ok());
+    await item.locator('[data-action=play]').click();
+    await response;
+    await page.waitForFunction(path=>{
+      const audio=document.querySelector('.audio-player:not([hidden]) audio');
+      return audio?.currentSrc.endsWith(path) && audio.currentTime>0;
+    },path);
+    await page.locator('.audio-player [data-close-player]').click();
+  }
 }
 
 async function italian(context,base) {

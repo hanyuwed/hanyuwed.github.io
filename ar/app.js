@@ -1,9 +1,9 @@
-import { cardExamples } from './card-examples.js?v=1';
-import { entries, units } from './data.js?v=1';
+import { cardExamples } from './card-examples.js?v=2';
+import { entries, units } from './data.js?v=2';
 import { searchArabic } from './answers.js?v=2';
-import { recordings } from './speech-data.js';
+import { recordings } from './speech-data.js?v=1';
 
-import { createGrammar } from './grammar.js?v=1';
+import { createGrammar } from './grammar.js?v=2';
 const $ = id => document.getElementById(id);
 const byId = new Map(entries.map(entry => [entry.id, entry]));
 const solo = document.documentElement.hasAttribute('data-standalone');

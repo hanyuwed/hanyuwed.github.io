@@ -1,7 +1,7 @@
 import { balancedGrammarQueue, createGrammarPractice, grammarQueue as makeGrammarQueue } from '../grammar-practice.js';
-import { units } from './data.js?v=1';
+import { units } from './data.js?v=2';
 import { approvedAnswer, cleanArabic, searchArabic } from './answers.js?v=2';
-import { grammarTopics, grammarTopicById, grammarTasks } from './grammar-bank.js?v=1';
+import { grammarTopics, grammarTopicById, grammarTasks } from './grammar-bank.js?v=2';
 
 const latinSearch = text => String(text ?? '').normalize('NFC').toLowerCase()
   .replaceAll('ё','е').replace(/['‘’ʻʼ]/gu,'').replace(/\s+/gu,' ').trim();

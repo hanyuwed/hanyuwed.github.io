@@ -1,4 +1,5 @@
 // Local MP3 recordings generated with Piper ar_JO-kareem-medium.
+const revisedAudio = new Set(['u07-p10-e01', 'u08-p11-w11', 'u08-p11-w26']);
 export const recordings = Object.fromEntries([
   "u01-p03-w01",
   "u01-p03-w02",
@@ -303,4 +304,4 @@ export const recordings = Object.fromEntries([
   "reading-door",
   "reading-vowels",
   "reading-sun-moon"
-].map(id => [id, `audio/${id}.mp3`]));
+].map(id => [id, `audio/${id}.mp3${revisedAudio.has(id) ? '?v=2' : ''}`]));
