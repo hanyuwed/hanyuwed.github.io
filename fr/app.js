@@ -235,6 +235,17 @@ function updateSelection() {
   }
 }
 
+const dossierIcons = [
+  'M4 5h16v11H10l-5 4v-4H4z M8 9h8m-8 3h5',
+  'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z M2 12h20 M12 2c5 5 5 15 0 20-5-5-5-15 0-20Z',
+  'M3 21h18M5 21V10h5v11m0-17h8v17M7.5 13v1m0 3v1m6-10v1m2 2v1m-2 2v1m2 2v1',
+  'M12 21 4 13a5 5 0 0 1 8-6 5 5 0 0 1 8 6z',
+  'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z M12 7v5l4 2',
+  'M3 19 9 8l4 7 2-4 6 8H3Z M16 5a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+  'M19 5c-8-1-14 3-14 9a5 5 0 0 0 5 5c6 0 10-6 9-14ZM5 20l9-9',
+  'M4 10h16v11H4z M3 7h18v4H3z M12 7v14 M12 7C5 7 6 2 9 3c1 0 2 2 3 4Zm0 0c7 0 6-5 3-4-1 0-2 2-3 4Z'
+];
+
 function topicsPage() {
   const tiles = FR_DOSSIERS.map(([,ru,uz,lessons],index) => {
     const unit = index + 1;
@@ -244,7 +255,9 @@ function topicsPage() {
     const known = group.filter(entry=>progress[entry.id]==='known').length;
     const hard = group.filter(entry=>progress[entry.id]==='hard').length;
     return '<button type="button" class="unit-tile'+(all?' is-current':'')+'" data-action="dossier" data-id="'+unit+'" aria-pressed="'+all+'">'+
-      '<span class="unit-symbol" aria-hidden="true">'+unit+'</span><span class="unit-body"><span class="unit-title">'+esc(t(ru,uz))+
+      '<span class="unit-symbol" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="'+
+      dossierIcons[index]+'"/></svg></span><span class="unit-body"><span class="unit-number">'+t('Юнит ','Yunit ')+unit+
+      '</span><span class="unit-title">'+esc(t(ru,uz))+
       '</span><span class="unit-count">'+t('Карточек: ','Kartochkalar: ')+group.length+'</span><progress class="unit-track" max="'+
       group.length+'" value="'+known+'"></progress><span class="unit-stats">'+t('Помню: ','Esimda: ')+known+' · '+
       t('Ещё учу: ','Hali o‘rganyapman: ')+hard+'</span></span><span class="unit-check" aria-hidden="true">'+(all?'✓':'')+'</span></button>';
