@@ -151,17 +151,6 @@ function lexicalExample(entry) {
   return entry.example || EXAMPLES[entry.fr.toLowerCase()] || entry.curriculumExample || '';
 }
 
-function lexicalNote(entry) {
-  if (entry.curriculumNote?.[lang === 'uz' ? 1 : 0]) return tr(entry.curriculumNote);
-  const article = entry.fr.match(/^(un |une |le |la |les )/i)?.[0].trim().toLowerCase();
-  if (article === 'un' || article === 'le') return t('Существительное мужского рода. Запоминай вместе с артиклем.', 'Muzakkar ot. Artikli bilan birga yodlang.');
-  if (article === 'une' || article === 'la') return t('Существительное женского рода. Запоминай вместе с артиклем.', 'Muannas ot. Artikli bilan birga yodlang.');
-  if (article === 'les') return t('Форма множественного числа с определённым артиклем les.', 'Les aniq artikli bilan kelgan ko‘plik shakli.');
-  if (/^s[’']|^se /i.test(entry.fr)) return t('Возвратный глагол. Местоимение меняется вместе с подлежащим.', 'O‘zlik fe’li. Olmosh egaga mos ravishda o‘zgaradi.');
-  const meanings = entry.meanings.map(meaning => meaning[lang]);
-  return t('Значение в уроке: ', 'Darsdagi ma’nosi: ') + meanings.join(' / ');
-}
-
 const EXAMPLES = {
   'la mère':'Ma mère travaille en ville.', 'le père':'Mon père est chauffeur.',
   'le frère aîné':'Mon frère aîné habite à Québec.', 'le frère':'J’ai un frère.',
@@ -324,7 +313,9 @@ function cardsPage() {
         hardOnly?actionButton(t('Ко всем карточкам','Barcha kartochkalarga qaytish'),'all-cards','primary'):'')+
       '</div></section>';
   }
-  const example = lexicalExample(entry);
+  const usage = back ? frenchCardUsage(entry) : null;
+  const note = usage?.note ? tr(usage.note) : '';
+  const example = back ? usage.example || lexicalExample(entry) : '';
   const frontIsTranslation = toFrench && !back;
   const word = frontIsTranslation ? translation(entry) : entry.fr;
   const grade = '<div class="assess"'+(back?'':' hidden')+'>'+
@@ -336,7 +327,8 @@ function cardsPage() {
     '<button type="button" class="flashcard'+(back?' revealed':'')+'" data-action="flip" aria-pressed="'+back+'">'+
     '<span class="corner" aria-hidden="true">FR</span><span class="card-content"><span class="'+
     (frontIsTranslation?'front-ru':'fr-word')+'"'+(frontIsTranslation?'':' lang="fr"')+'>'+esc(word)+'</span>'+
-    (back?'<span class="translation">'+esc(translation(entry))+'</span><span class="note">'+esc(lexicalNote(entry))+'</span>':'')+
+    (back?'<span class="translation">'+esc(translation(entry))+'</span>':'')+
+    (note?'<span class="note">'+esc(note)+'</span>':'')+
     (back && example?'<span class="card-example" lang="fr">'+esc(example)+'</span>':'')+'</span>'+
     '<span class="flip-hint">'+(back?t('Вернуться к вопросу','Savolga qaytish'):t('Нажми, чтобы проверить себя ↗','Javobni ko‘rish uchun bos ↗'))+'</span></button>'+
     '<div class="under-card">'+(back||!toFrench ? actionButton(t('♪ Произношение','♪ Talaffuz'),'sound','text-button','data-text="'+esc(entry.fr)+'"'):'')+'</div>'+
@@ -661,17 +653,6 @@ function selectField(name,title,options) {
       esc(label) + '</option>').join('') + '</select></label>';
 }
 
-function grammarQuotaSummary(amount) {
-  const pool = grammarPool();
-  const units = [...new Set(pool.map(item=>item.unit))];
-  const groups = frenchGrammarQuotas(pool,units,Number(amount));
-  if (!groups.length) return '';
-  const counts = groups.map(({unit,quota})=>t('Юнит ','Yunit ')+unit+' — '+quota).join(' · ');
-  const shortages = groups.filter(({items,quota})=>items.length<quota)
-    .map(({unit,items,quota})=>t('Юнит ','Yunit ')+unit+' ('+items.length+'/'+quota+')');
-  return shortages.length ? counts+'. '+t('Не хватает заданий: ','Mashqlar yetarli emas: ')+shortages.join(', ')+'.' : counts;
-}
-
 function unitGrammarOptions() {
   const selected = grammarPool();
   const styles = [['single',t('По теме','Mavzu bo‘yicha')],['mixed',t('Перемешанный','Aralash')]];
@@ -693,8 +674,8 @@ function unitGrammarOptions() {
     '<p class="meta" role="status">'+t('Выбрано тем: ','Tanlangan mavzular: ')+grammarPicked.size+' · '+
     t('Заданий: ','Mashqlar: ')+selected.length+'</p>'+
     (grammarStyle==='mixed'?'<label class="grammar-limit">'+t('Всего заданий','Jami mashqlar')+
-      '<input id="practice-amount" type="number" min="1" step="1" inputmode="numeric" aria-describedby="grammar-quotas" value="'+
-      esc(settings.amount)+'"></label><p class="meta" id="grammar-quotas" role="status">'+esc(grammarQuotaSummary(settings.amount))+'</p>':'')+
+      '<input id="practice-amount" type="number" min="1" step="1" inputmode="numeric" value="'+
+      esc(settings.amount)+'"></label>':'')+
     soundRegion()+actionButton(t('Начать задания','Mashqlarni boshlash'),'start-practice','primary',selected.length?'':'disabled')+'</div></section>';
 }
 
@@ -1363,9 +1344,6 @@ main.addEventListener('input',event=>{
   if (event.target.id==='grammar-answer-text' && !event.target.readOnly) {
     replyRecord().draft = event.target.value;
     savePractice();
-  }
-  if (event.target.id==='practice-amount' && mode==='units' && $('grammar-quotas')) {
-    $('grammar-quotas').textContent = grammarQuotaSummary(event.target.value);
   }
   if (event.target.id==='answer' && practice && !event.target.readOnly) {
     const reply = replyRecord();
