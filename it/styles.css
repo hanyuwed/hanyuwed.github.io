@@ -25,3 +25,19 @@
   .word .actions { grid-template-columns: 1fr; }
   .word .actions button { padding: 6px 8px; }
 }
+.it-study .flashcard { padding: 42px 24px; }
+.it-study .it-head { font: 400 clamp(2rem, 6vw, 3.8rem)/1.15 Georgia,serif; overflow-wrap: anywhere; }
+.it-study .unit-track { margin-bottom: 16px; }
+.it-study .unit-change { text-decoration: none; }
+.it-study .note { margin-inline: auto; }
+.it-study .under-card { flex-wrap: wrap; }
+.it-study .assess button { margin: 0; width: 100%; }
+.it-grammar .bar { display:flex; flex-wrap:wrap; gap:8px; margin-block: 8px; }
+.it-grammar .grammar-filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:12px; margin-bottom: 12px; }
+.it-grammar .grammar-filters label { display:grid; gap:5px; }
+.it-grammar .grammar-topics button { text-align:start; }
+.it-grammar .grammar-topics small { display:block; }
+.it-grammar .grammar-limit input { border:1px solid var(--line); border-radius:8px; padding:8px; }
+.it-grammar .selection { margin-top: 16px; }
+#italian-round { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+#italian-round button { width:auto; margin:0; }

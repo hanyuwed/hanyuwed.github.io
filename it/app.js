@@ -28,7 +28,8 @@ const selectedUnits = () => IT_UNITS.filter(unit=>chosen.has(unit.id)).map(unit=
 const views = {
   topics: HanyuCourse.labels.units,
   cards: ['Карточки','Kartochkalar'],
-  practice: ['Практика','Mashqlar'],
+  dictation: ['Диктант','Diktant'],
+  grammar: ['Грамматика','Grammatika'],
   dictionary: ['Словарь','Lug‘at']
 };
 const practiceModes = {
@@ -40,7 +41,16 @@ let view = 'topics';
 let deck = restoreDeck();
 let direction = 'to-it';
 let wordAmount = '10';
-let grammarAmount = 'all';
+let grammarAmount = saved(prefix+'grammar-count','all');
+const grammarRuleMap = [[0,1,1,2,2,2,2],[0,0,0,1,1,2,2],[0,0,0,0,2,2,1,1],[0,0,0,1,1,1,2],
+  [0,0,1,1,0,2,2],[0,0,1,1,2,2],[0,0,1,1,1,1,2,2],[0,0,0,1,0,0],
+  [0,1,0,1,1,1],[0,0,0,1,1,0],[0,0,1,1,1,0],[0,0,0,1,1,1]];
+const grammarTopics = IT_LESSONS.flatMap((lesson,unit)=>lesson.rules.map((rule,index)=>({unit,index,rule,id:unit+':'+index})));
+const storedTopics = saved(prefix+'topics:v2',[]);
+const pickedTopics = new Set(Array.isArray(storedTopics)?storedTopics.filter(id=>grammarTopics.some(topic=>topic.id===id)):[]);
+let grammarUnit='all', grammarQuery='', grammarMixed=saved(prefix+'grammar-mixed',false)===true;
+let grammarBrowse=false;
+let practiceError='';
 const originalSession = restoreSession(saved(keys.session));
 const originalMode = originalSession?.mode || (originalSession?.questions[0].prompt === 'dictation' ? 'dictation' :
   originalSession && !originalSession.questions[0].wordId ? 'grammar' : 'translation');
@@ -118,7 +128,11 @@ function restorePracticeSettings() {
 function route() {
   stopAudio();
   const requested = location.hash === '#practice/dialogue' ? 'practice' : location.hash.slice(1);
-  view = grammar.topicAt(location.hash) ? 'grammar' : Object.hasOwn(views,requested) ? requested : 'topics';
+  view = grammar.topicAt(location.hash) ? 'guided' : requested==='practice' ? 'legacy' :
+    Object.hasOwn(views,requested) ? requested : 'topics';
+  const nextMode = view==='dictation'?'dictation':view==='grammar'?'grammar':mode;
+  if(nextMode!==mode){mode=nextMode; session=readPracticeSession(mode); restorePracticeSettings();}
+
   render();
 }
 
@@ -147,9 +161,9 @@ function shuffled(items) {
   return result;
 }
 
-function button(name, action, value = '', className = 'btn', attributes = '') {
+function button(name, action, value = '', className = 'btn', attributes = '', markup = false) {
   return '<button type="button" class="' + className + '" data-action="' + action + '" data-value="' +
-    esc(value) + '" ' + attributes + '>' + esc(name) + '</button>';
+    esc(value) + '" ' + attributes + '>' + (markup ? name : esc(name)) + '</button>';
 }
 
 function btn(ru,uz,action,value,className,attributes) {
@@ -184,14 +198,14 @@ function render() {
   for (const element of $('locale').querySelectorAll('button')) {
     element.setAttribute('aria-pressed',String(element.dataset.language === lang));
   }
-  $('heading').textContent = t(...(views[view] || ['Грамматика','Grammatika']));
+  $('heading').textContent = t(...(views[view] || ['Практика','Mashqlar']));
   $('navigation').innerHTML = Object.entries(views).map(([id,names]) =>
-    button(t(...(HanyuCourse.labels[id === 'topics' ? 'units' : id] || names)),
-      'route',id,'',id === view ? 'aria-current="page"' : '')).join('');
-  content.innerHTML = view === 'grammar' ? grammar.render(grammar.topicAt(location.hash)) :
-    ({topics:renderTopics,cards:renderCards,practice:renderPractice,dictionary:renderDictionary})[view]();
+    button(id==='dictionary'?esc(t(...names))+' <span id="wordCount">'+IT_WORDS.length+'</span>':t(...names),
+      'route',id,'',id === view ? 'aria-current="page"' : '',id==='dictionary')).join('');
+  content.innerHTML = view === 'guided' ? grammar.render(grammar.topicAt(location.hash)) :
+    ({topics:renderTopics,cards:renderCards,legacy:renderPractice,dictation:renderPractice,grammar:renderPractice,dictionary:renderDictionary})[view]();
   if (view === 'dictionary') updateDictionary();
-  const downloadSlot = view === 'practice' && $('practice-audio');
+  const downloadSlot = view === 'dictation' && $('practice-audio');
   if (downloadSlot) {
     downloadSlot.append(audioDownload);
     offlineAudio?.setPaths((session?.units ?? selectedUnits()).flatMap(lessonAudio));
@@ -218,29 +232,28 @@ function cardCount(count) {
   return count + ' ' + noun;
 }
 
+const unitIcons=['✦','☀','♪','✉','☕','✈','♨','▣','◈','◇','▤','♫'];
 function renderTopics() {
-  const list = IT_UNITS.map(unit => {
-    const words = IT_WORDS.filter(word => word.sources.some(source => source.unit === unit.id));
-    const count = words.filter(word => progress.get(word.id) === 'hard').length;
-    const label = '<span class="tile-symbol" aria-hidden="true">' + unit.id + '</span><span><span class="tile-title it-text" lang="it">' +
-      esc(unit.title) + '</span><span class="meta">' + esc(unit[lang]) + '</span><span class="meta">' +
-      cardCount(words.length) + (count ? ' · '+count+t(' трудных',' ta qiyin') : '') +
-      '</span></span><span class="tick" aria-hidden="true">' + (chosen.has(unit.id) ? '✓' : '') + '</span>';
-    return '<button type="button" class="tile" data-action="unit" data-value="' + unit.id +
-      '" aria-pressed="' + chosen.has(unit.id) + '">' + label + '</button>';
+  const list=IT_UNITS.map(unit=>{
+    const words=wordsForPractice(unit.id);
+    const known=words.filter(word=>progress.get(word.id)==='known').length;
+    const hard=words.filter(word=>progress.get(word.id)==='hard').length;
+    const active=chosen.has(unit.id);
+    return button('<span class="unit-symbol" aria-hidden="true">'+unitIcons[unit.id]+'</span><span class="unit-body">'+
+      '<span class="unit-number">'+t('Юнит ','Yunit ')+unit.id+'</span><span class="unit-title">'+esc(unit[lang])+
+      '</span><span class="unit-count">'+cardCount(words.length)+'</span><progress class="unit-track" max="'+words.length+'" value="'+known+
+      '"></progress><span class="unit-stats">'+t('Помню: ','Esimda: ')+known+' · '+t('Ещё учу: ','Hali o‘rganyapman: ')+hard+
+      '</span></span><span class="unit-check" aria-hidden="true">'+(active?'✓':'')+'</span>',
+      'unit',unit.id,'unit-tile'+(active?' is-current':''),'aria-pressed="'+active+'"',true);
   }).join('');
-  const disabled = !chosen.size ? 'disabled' : '';
-  return '<section><div class="selection-tools">' +
-    btn('Выбрать все','Barchasini tanlash','select-all-units','','text-button') +
-    btn('Снять выбор','Tanlovni bekor qilish','clear-units','','text-button') +
-    '</div><div class="tile-grid">' +
-    list + '</div><div class="selection actions">' +
-    btn('Карточки','Kartochkalar','begin','all','primary',disabled) +
-    btn('Практика','Mashqlar','open-practice','','btn',disabled) + '</div></section>';
+  return '<section><div class="selection-tools">'+btn('Выбрать все','Barchasini tanlash','select-all-units','','text-button')+
+    btn('Снять выбор','Tanlovni bekor qilish','clear-units','','text-button')+'</div><div class="unit-grid">'+list+
+    '</div><div class="selection-action"><p>'+t('Выбрано карточек: ','Tanlangan kartochkalar: ')+selectedWords().length+'</p>'+
+    btn('Перемешать и повторять ↝','Aralashtirib takrorlash ↝','begin','all','primary',chosen.size?'':'disabled')+'</div></section>';
 }
 
 function beginDeck(hard, direction = deck?.direction || 'from-it') {
-  deck = {hard,direction,entries:hard ? hardWords() : selectedWords(),index:0,opened:new Set()};
+  deck = {hard,direction,entries:shuffled(hard ? hardWords() : selectedWords()),index:0,opened:new Set()};
   saveDeck();
 }
 
@@ -267,37 +280,34 @@ function nounForms(word) {
 
 function renderCards() {
   if (!deck) beginDeck(false);
-  const word = deck.entries[deck.index];
-  const controls = '<div class="bar choices">' +
-    button('IT → ' + lang.toUpperCase(),'direction','from-it','', 'aria-pressed="' + (deck.direction === 'from-it') + '"') +
-    button(lang.toUpperCase() + ' → IT','direction','to-it','', 'aria-pressed="' + (deck.direction === 'to-it') + '"') +
-    button(t('Трудные','Qiyinlar') + ' · ' + hardWords().length,'begin',deck.hard ? 'all' : 'hard','', 'aria-pressed="' + deck.hard + '"') + '</div>';
-  if (!word) {
-    const message = deck.hard && !hardWords().length ?
-      t('Нет трудных слов в выбранных юнитах. Пометь нужные слова кнопкой «Ещё учу».','Tanlangan bo‘limlarda qiyin so‘zlar yo‘q. Keraklilarini «Hali o‘rganyapman» bilan belgilang.') :
-      deck.entries.length ? t('Карточки пройдены.','Kartochkalar tugadi.') : t('Выбери хотя бы один юнит.','Kamida bitta bo‘limni tanlang.');
-    return '<section>' + controls + '<div class="surface empty"><p>' + message + '</p><div class="actions">' +
-      (deck.index > 0 ? btn('Назад','Oldingi','card-move','-1') : '') +
-      btn('Выбрать юниты','Bo‘lim tanlash','route','topics') +
-      btn('Повторить трудные','Qiyinlarini takrorlash','begin','hard','btn',hardWords().length ? '' : 'disabled') + '</div></div></section>';
-  }
-  const revealed = deck.opened.has(word.id);
-  const fromItalian = deck.direction === 'from-it';
-  const main = fromItalian ? it(word.it) : '<span class="meaning">' + esc(word[lang]) + '</span>';
-  const back = fromItalian ? '<span class="meaning">' + esc(word[lang]) + '</span>' : it(word.it);
-  const state = progress.get(word.id);
-  return '<section>' + controls + '<p class="meta">' + (deck.index+1) + '/' + deck.entries.length +
-    (state === 'hard' ? ' · ' + t('Ещё учу','Hali o‘rganyapman') : state === 'known' ? ' · ' + t('Знаю','Bilaman') : '') +
-    '</p><button type="button" class="surface flash" data-action="flip" aria-expanded="' + revealed + '">' + main +
-    (revealed ? back : '<small>' + t('Показать перевод','Tarjimani ko‘rsatish') + '</small>') + '</button>' +
-    (revealed ? nounForms(word) : '') +
-    (fromItalian || revealed ? '<div class="listen-controls">' + player(word.it,true) +
-      (revealed && word.forms ? btn('Артикль + слово','Artikl + so‘z','audio',word.forms.singular) : '') + '</div>' : '') +
-    '<div class="actions">' +
-    btn('Ещё учу','Hali o‘rganyapman','grade','hard','btn',revealed ? '' : 'disabled') +
-    btn('Знаю','Bilaman','grade','known','primary',revealed ? '' : 'disabled') +
-    btn('Назад','Oldingi','card-move','-1','btn',deck.index ? '' : 'disabled') +
-    btn('Вперёд','Keyingi','card-move','1') + '</div></section>';
+  const word=deck.entries[deck.index];
+  const fromItalian=deck.direction==='from-it';
+  const controls='<div class="filters"><a href="#topics" class="unit-change">'+t('Выбрать уроки','Darslarni tanlash')+' ⌄</a>'+
+    button((fromItalian?'IT → '+lang.toUpperCase():lang.toUpperCase()+' → IT')+' ⇄','direction',fromItalian?'to-it':'from-it','text-button')+
+    '</div><div class="session-tools"><div class="segments">'+btn('Все','Barchasi','begin','all',deck.hard?'':'selected')+
+    button(t('Трудные ','Qiyinlar ')+hardWords().length,'begin','hard',deck.hard?'selected':'')+'</div>'+
+    btn('↝ Перемешать','↝ Aralashtirish','begin',deck.hard?'hard':'all','text-button')+'</div>';
+  if(!word) return controls+'<div class="empty"><h2>'+ (deck.entries.length?t('Круг завершён','Takrorlash tugadi'):
+    deck.hard?t('Трудных слов пока нет','Hozircha qiyin so‘zlar yo‘q'):t('Выбери уроки','Darslarni tanlang'))+
+    '</h2>'+btn('Начать новый круг','Yangi davra','begin','all','primary',chosen.size?'':'disabled')+
+    btn('Повторить трудные','Qiyinlarini takrorlash','begin','hard','secondary',hardWords().length?'':'disabled')+'</div>';
+  const reveal=deck.opened.has(word.id);
+  const usage=italianUsage(word,lang);
+  const unit=word.sources.find(source=>chosen.has(source.unit))?.unit ?? word.sources[0].unit;
+  return '<section class="it-study">'+controls+'<div class="card-top"><span>Unità '+unit+'</span><span>'+
+    (deck.index+1)+' / '+deck.entries.length+'</span></div><progress class="unit-track" max="'+deck.entries.length+'" value="'+deck.index+'"></progress>'+
+    '<button type="button" class="flashcard'+(reveal?' revealed':'')+'" data-action="flip" aria-pressed="'+reveal+'">'+
+    '<span class="corner" aria-hidden="true">IT</span><span class="it-head"'+(reveal||fromItalian?' lang="it"':'')+'>'+
+    esc(reveal||fromItalian?word.it:word[lang])+'</span>'+
+    (reveal?'<span class="translation">'+esc(word[lang])+'</span>'+
+      (usage?'<span class="note">'+esc(usage)+'</span>':''):'')+
+    '<span class="flip-hint">'+(reveal?t('Вернуться к вопросу','Savolga qaytish'):t('Нажми, чтобы проверить себя ↗','Javobni ko‘rish uchun bos ↗'))+'</span></button>'+
+    (reveal?nounForms(word):'')+'<div class="under-card">'+(fromItalian||reveal?player(word.it,true):'')+'</div>'+
+    (reveal?'<div class="assess">'+btn('↺ Ещё учу','↺ Hali o‘rganyapman','grade','hard','secondary')+
+      btn('Помню ✓','Esimda ✓','grade','known','primary')+'</div>':
+      '<div class="before-answer">'+t('Вспомни значение, затем открой ответ.','Ma’nosini esla, keyin javobni och.')+'</div>')+
+    '<div class="deck-nav">'+button('←','card-move','-1','round','aria-label="'+t('Назад','Oldingi')+'"'+(deck.index?'':' disabled'))+
+    button('→','card-move','1','round','aria-label="'+t('Вперёд','Keyingi')+'"')+'</div></section>';
 }
 
 function practiceType() {
@@ -305,16 +315,17 @@ function practiceType() {
 }
 
 function renderPractice() {
-  const modes = '<div class="practice-modes" role="group" aria-label="' + t('Тип практики','Mashq turi') + '">' +
+  const modes = view!=='legacy' ? '' : '<div class="practice-modes" role="group" aria-label="' + t('Тип практики','Mashq turi') + '">' +
     Object.entries(practiceModes).map(([id,labels]) => button(t(...labels),'practice-mode',id,'btn',
       'aria-pressed="' + (mode === id) + '"')).join('') + '</div>';
   const download = mode === 'dictation' && (chosen.size || session) ?
     '<div class="practice-download" id="practice-audio"></div>' : '';
-  if (session) return '<section>' + modes + (session.done ? renderResults() : renderQuestion()) + download + '</section>';
+  if (session && !(mode==='grammar' && grammarBrowse)) return '<section>' + modes + (session.done ? renderResults() : renderQuestion()) + download + '</section>';
+  if (mode==='grammar' && view==='grammar') return renderGrammarPicker();
   const selected = chosen.size === IT_UNITS.length ? t('Все юниты','Barcha bo‘limlar') :
     chosen.size ? t('Выбрано юнитов: ','Tanlangan bo‘limlar: ') + chosen.size :
       t('Юниты не выбраны','Bo‘limlar tanlanmagan');
-  const scope = '<p class="meta practice-scope">' + selected + ' · <a href="#topics">' +
+  const scope = (mode==='grammar'?renderGrammarPicker():'')+'<p class="meta practice-scope">' + selected + ' · <a href="#topics">' +
     t('Выбрать уроки','Darslarni tanlash') + '</a></p><div class="bar">' + selectAllUnitsButton() + '</div>';
   const directions = mode === 'translation' ? '<label class="field">' + t('Направление','Yo‘nalish') + '<select id="practice-direction">' +
     [['to-it',lang.toUpperCase()+' → IT'],['from-it','IT → '+lang.toUpperCase()]]
@@ -328,10 +339,51 @@ function renderPractice() {
     btn('Начать','Boshlash','start','','primary',available?'':'disabled') + '</div>' + download + '</section>';
 }
 
+function matchingGrammarTopics() {
+  const search=HanyuCourse.normalizeSearch;
+  return grammarTopics.filter(topic=>(grammarUnit==='all'||Number(grammarUnit)===topic.unit) &&
+    [...topic.rule.slice(0,2),IT_UNITS[topic.unit].title,String(topic.unit)].some(label=>search(label).includes(search(grammarQuery))));
+}
+
+function grammarTiles() {
+  return matchingGrammarTopics().map(({id,unit,rule,index})=>button(
+    '<span class="tile-symbol">'+unit+'</span><span><small class="meta">'+t('Юнит ','Yunit ')+unit+'</small>'+
+    '<span class="tile-title">'+esc(rule[lang==='uz'?1:0])+'</span><small class="meta">'+
+    t('Заданий: ','Mashqlar: ')+drillQuestions(unit).filter(q=>q.ruleIndex===index).length+'</small></span>'+
+    '<span class="tick">'+(pickedTopics.has(id)?'✓':'')+'</span>','grammar-topic',id,'tile',
+    'aria-pressed="'+pickedTopics.has(id)+'"',true)).join('');
+}
+
+function grammarSelectedQuestions() {
+  return IT_UNITS.flatMap(unit=>drillQuestions(unit.id).filter(q=>pickedTopics.has(q.unit+':'+q.ruleIndex)));
+}
+
+function renderGrammarPicker() {
+  return '<section class="grammar it-grammar"><div class="bar"><div class="choices grammar-modes">'+
+    btn('По теме','Mavzu bo‘yicha','grammar-style','single','btn','aria-pressed="'+!grammarMixed+'"')+
+    btn('Перемешанный','Aralash','grammar-style','mixed','btn','aria-pressed="'+grammarMixed+'"')+'</div>'+
+    (session&&!session.done?btn('Продолжить задания','Mashqlarni davom ettirish','grammar-resume'):'')+
+    '</div><div class="controls grammar-filters"><label>'+t('Юнит','Yunit')+'<select id="grammar-unit">'+
+    unitOptions(grammarUnit)+'</select></label><label>'+t('Поиск по юниту или теме','Yunit yoki mavzu bo‘yicha izlash')+
+    '<input id="grammar-query" type="search" value="'+esc(grammarQuery)+'"></label></div>'+
+    (grammarMixed?'<div class="bar">'+btn('Выбрать все','Barchasini tanlash','grammar-all')+
+      btn('Снять выбор','Tanlovni bekor qilish','grammar-none')+'</div>':'')+
+    '<div class="tile-grid grammar-topics" id="grammar-topics">'+grammarTiles()+'</div><div class="selection">'+
+    '<p class="meta">'+t('Выбрано тем: ','Tanlangan mavzular: ')+pickedTopics.size+' · '+
+    t('Заданий: ','Mashqlar: ')+grammarSelectedQuestions().length+'</p>'+
+    (grammarMixed?'<label class="grammar-limit">'+t('Всего заданий','Jami mashqlar')+
+      '<input id="grammar-count" type="number" min="1" step="1" value="'+esc(grammarAmount==='all'?10:grammarAmount)+'"></label>':'')+
+    '<p role="status" class="grammar-error">'+esc(practiceError)+'</p>'+
+    btn('Начать задания','Mashqlarni boshlash','start','','primary',grammarSelectedQuestions().length?'':'disabled')+'</div></section>';
+}
+
 function drillQuestions(unit) {
-  return IT_LESSONS[unit].drills.map(([ru,uz,frame,list,sound],drillIndex) => ({
-    unit, drillIndex, prompts:{ru,uz}, prompt:ru, frame, accepted:list.split('|'), language:'it', sound:Boolean(sound)
+  const authored=IT_LESSONS[unit].drills.map(([ru,uz,frame,list,sound],drillIndex) => ({
+    unit, drillIndex, ruleIndex:grammarRuleMap[unit][drillIndex]??0, prompts:{ru,uz}, prompt:ru, frame,
+    accepted:list.split('|'), language:'it', sound:Boolean(sound)
   }));
+  return [...new Map([...authored,...italianExtraQuestions(unit),...italianSeriesQuestions(unit)]
+    .map(q=>[JSON.stringify([q.ruleIndex,q.frame,q.accepted]),q])).values()];
 }
 
 function wordsForPractice(unit) {
@@ -341,7 +393,8 @@ function wordsForPractice(unit) {
 function dictationPool(unit) {
   const lesson = IT_LESSONS[unit];
   const leading = lesson.sounds || lesson.scene.map(([line]) => line);
-  return [...new Set([...leading,...wordsForPractice(unit).map(word=>word.it)])].filter(line=>Object.hasOwn(IT_AUDIO,line));
+  return [...new Set([...leading,...lesson.scene.map(([line])=>line),...wordsForPractice(unit).map(word=>word.it)])]
+    .filter(line=>Object.hasOwn(IT_AUDIO,line) && !/^(?:a|ha|o|ho|ai|hai|anno|hanno|e|è|ce|c’è|da|dà|di|dì|si|sì|li|lì|la|là|se|sé|ne|né)$/iu.test(line.trim()));
 }
 
 function lessonAudio(unit) {
@@ -389,6 +442,29 @@ function practiceGroups(type, randomize = false) {
 }
 
 function newPracticeQuestions() {
+  if(view==='grammar') {
+    const pool=grammarSelectedQuestions();
+    if(!grammarMixed) return shuffled(pool);
+    const amount=Number($('grammar-count').value);
+    if(!Number.isSafeInteger(amount) || amount<1) {
+      practiceError=t('Введи общее количество заданий.','Mashqlarning jami sonini kiriting.');
+      return [];
+    }
+    grammarAmount=String(amount);
+    const ids=[...new Set(pool.map(q=>q.unit))];
+    const base=Math.floor(amount/ids.length);
+    const extra=amount%ids.length;
+    const groups=ids.map(unit=>({unit,items:pool.filter(q=>q.unit===unit)}))
+      .sort((a,b)=>Number(b.items.length>base)-Number(a.items.length>base)||b.unit-a.unit);
+    const quotas=groups.map((group,i)=>({...group,count:base+(i<extra?1:0)}));
+    const short=quotas.filter(group=>group.items.length<group.count);
+    if(short.length) {
+      practiceError=t('Не хватает заданий. Уменьши число или измени темы. ','Mashqlar yetarli emas. Sonni kamaytiring yoki mavzularni o‘zgartiring. ')+
+        short.map(group=>'Unità '+group.unit+' ('+group.items.length+'/'+group.count+')').join(', ');
+      return [];
+    }
+    return shuffled(quotas.flatMap(group=>shuffled(group.items).slice(0,group.count)));
+  }
   const type = practiceType();
   const groups = practiceGroups(type,true);
   const available = groups.reduce((count,group)=>count+group.length,0);
@@ -427,11 +503,12 @@ function questionForLocale(question) {
 }
 
 function start(questions, locale = lang, units = selectedUnits()) {
-  if (!questions.length) return;
+  if (!questions.length) { render(); return; }
+  grammarBrowse=false;
   session = {index:0,done:false,units,mode,locale,questions,replies:[]};
   saveSession();
   render();
-  $('answer')?.focus();
+  ($('italian-round') || $('answer'))?.focus();
 }
 
 function saveSession() { write(keys.attempt(mode,selectedUnits()),{session}); }
@@ -473,26 +550,42 @@ function renderQuestion() {
   const last = session.index === session.questions.length-1;
   const clue = q.frame ? it(q.frame) : word ? q.prompt === 'from-it' ? it(word.it) :
     '<span lang="' + session.locale + '">' + esc(word[session.locale]) + '</span>' : '';
-  const locked = a.solved || a.assisted;
-  const feedback = a.result ? t(...(feedbacks[a.result] || feedbacks.wrong)) : '';
+  const locked = a.solved || a.assisted || mode==='grammar' && a.attempts>0;
+  let feedback = a.result ? t(...(feedbacks[a.result] || feedbacks.wrong)) : '';
+  if(q.audio && a.result==='accent') {
+    const typed=Array.from(italianSpelling(a.text));
+    const expected=Array.from(italianSpelling(q.accepted[0]));
+    const missing=[...new Set(expected.filter((letter,index)=>/[àèéìòóù]/u.test(letter)&&letter!==typed[index]))];
+    if(missing.length) feedback=t('Проверь ударение: ','Urg‘uni tekshiring: ')+missing.join(', ');
+  }
   const tone = a.result === 'correct' ? 'good' : a.result === 'shown' ? 'shown' : 'bad';
-  return '<section class="surface practice"><p class="meta">' + (session.index+1) + ' / ' + session.questions.length +
+  const ruleIndex=q.ruleIndex ?? grammarRuleMap[q.unit]?.[q.drillIndex] ?? 0;
+  const rule=mode==='grammar' ? IT_LESSONS[q.unit]?.rules[ruleIndex] : null;
+  const explanation=rule ? esc(rule[lang==='uz'?3:2]) : '';
+  const sample=q.frame?.includes('___') ? q.frame.replace('___',q.accepted[0]) : q.accepted[0];
+  return (rule?'<div class="row" id="italian-round" tabindex="-1"><strong>Unità '+q.unit+' · '+
+    esc(rule[lang==='uz'?1:0])+'</strong>'+btn('К темам','Mavzularga','grammar-back','','secondary')+'</div>':'')+
+    '<section class="surface practice"><p class="meta">' + (session.index+1) + ' / ' + session.questions.length +
     '</p><progress class="progress" value="' +(session.index+1)+ '" max="' + session.questions.length +
     '" aria-label="' + t('Ход практики','Mashq jarayoni') + '"></progress>' +
     '<label for="answer">' + esc(questionLabel(q)) + '</label>' +
     (clue ? '<div class="prompt">' + clue + '</div>' : '') +
     (q.audio ? '<div class="listen-controls" data-question-audio>' + player(q.audio,true,true) + '</div>' : '') +
     '<input id="answer" lang="' + q.language + '" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="' +
-    esc(a.text) + '"' + (locked?' readonly':'') + '><p id="feedback" role="status" data-tone="' + tone + '">' + esc(feedback) + '</p>' +
+    esc(a.text) + '"' + (locked?' readonly':'') + '>'+
+    (q.audio&&!locked?'<div class="listen-controls">'+['à','è','é','ì','ò','ó','ù','’'].map(letter=>button(letter,'accent',letter,'secondary')).join('')+'</div>':'')+
+    '<p id="feedback" role="status" data-tone="' + tone + '">' + esc(feedback) + '</p>' +
+    (rule && (locked || a.attempts) ? '<div class="grammar-feedback"><strong lang="it">'+esc(sample)+'</strong><p>'+explanation+'</p></div>':'')+
     (a.assisted ? '<p>' + q.accepted.map(s=>q.language === 'it' ? it(s) : esc(s)).join(' · ') + '</p>' : '') +
     ((a.solved || a.assisted) && q.language === 'it' && Object.hasOwn(IT_AUDIO,q.accepted[0]) ?
       '<div class="audio-answer">' + player(q.accepted[0],true) + '</div>' : '') +
     '<div class="actions">' + (locked ? '' : btn('Проверить','Tekshirish','check','','primary',q.audio && !a.heard ? 'disabled' : '') +
     btn('Показать образец','Namunani ko‘rsatish','answer')) +
     btn('Назад','Oldingi','question-move','-1','btn',session.index ? '' : 'disabled') +
-    button(q.audio && !locked ? t('Пропустить','O‘tkazish') :
-      last ? t('Результат','Natija') : t('Вперёд','Keyingi'),'question-move','1') + '</div>' +
-    btn('Новая попытка','Yangi urinish','practice-clear','','quiet') + '</section>';
+    button(!locked && (q.audio||rule) ? t('Пропустить','O‘tkazish') :
+      last ? t('Результат','Natija') : t('Следующее задание','Keyingi mashq'),'question-move','1') + '</div>' +
+    (!rule?btn('Новая попытка','Yangi urinish','practice-clear','','quiet'):'')+'</section>'+
+    (rule?'<details class="surface grammar-rule"><summary>'+t('Правило','Qoida')+'</summary><p>'+explanation+'</p></details>':'');
 }
 
 function resultAt(index) {
@@ -521,15 +614,20 @@ function renderResults() {
   return '<section class="surface practice"><h2>' + t('Результат','Natija') + '</h2><dl class="summary">' + totals +
     '</dl><details><summary>' + t('Посмотреть ответы','Javoblarni ko‘rish') + '</summary><ol>' + review +
     '</ol></details><div class="actions">' + btn('Повторить ошибки','Xatolarni takrorlash','retry','','primary',
-      stats.every(s=>s==='first')?'disabled':'') +
+      retryQuestions().length?'':'disabled') +
     btn('Повторить трудные','Qiyinlarini takrorlash','begin','hard','btn',hardWords().length?'':'disabled') +
     btn('К последнему вопросу','Oxirgi savolga','question-move','-1') +
-    btn('К настройкам','Sozlamalarga','practice-clear') + '</div></section>';
+    (mode==='grammar'?btn('К темам','Mavzularga','grammar-back'):btn('К настройкам','Sozlamalarga','practice-clear')) + '</div></section>';
+}
+
+function retryQuestions() {
+  return session.questions.filter((q,index)=>resultAt(index)!=='first' &&
+    (mode!=='dictation' || session.replies[index]?.[replyKey(q)]?.attempts>0));
 }
 
 function verify() {
   const a = reply();
-  if (a.solved || a.assisted) return;
+  if (a.solved || a.assisted || mode==='grammar' && a.attempts>0) return;
   const q = questionForLocale(session.questions[session.index]);
   if (q.audio && !a.heard) return;
   const value = $('answer').value;
@@ -548,10 +646,10 @@ function verify() {
 }
 
 function renderDictionary() {
-  return '<section><div class="dictionary-filters"><label>' + t('Поиск','Qidiruv') +
-    '<input id="word-search" type="search" value="' + esc(query) + '" autocomplete="off" placeholder="' +
+  return '<section class="it-dictionary"><label class="search"><span aria-hidden="true">⌕</span>'+
+    '<input id="word-search" aria-label="'+t('Поиск слова','So‘z qidirish')+'" type="search" value="' + esc(query) + '" autocomplete="off" placeholder="' +
     t('Слово или выражение на IT, RU, UZ','IT, RU, UZ tilidagi so‘z yoki ibora') + '"></label><label>' +
-    t('Тема','Mavzu') + '<select id="dict-unit">' + unitOptions(dictUnit) + '</select></label></div>' +
+    '<span class="sr">'+t('Юнит','Yunit')+'</span><select id="dict-unit" class="dictionary-unit">' + unitOptions(dictUnit) + '</select></label>' +
     '<div class="dictionary-toolbar"><p class="meta" id="word-results" role="status"></p>' +
     btn('Трудные','Qiyinlar','dict-hard','','btn','aria-pressed="' + dictHard + '"') +
     '</div><ul class="dictionary-list" id="word-list"></ul>' +
@@ -600,6 +698,34 @@ document.addEventListener('click',event => {
   const target = event.target.closest('button[data-action]');
   if (!target) return;
   const {action,value} = target.dataset;
+  if(action==='accent') {
+    const input=$('answer');
+    if(input&&!input.readOnly){input.setRangeText(value,input.selectionStart,input.selectionEnd,'end');input.focus();input.dispatchEvent(new Event('input',{bubbles:true}));}
+    return;
+  }
+  if(action==='grammar-back'||action==='grammar-resume') {
+    grammarBrowse=action==='grammar-back';
+    render();
+    ($(grammarBrowse?'grammar-unit':'italian-round'))?.focus();
+    return;
+  }
+  if(['grammar-style','grammar-topic','grammar-all','grammar-none'].includes(action)) {
+    if(action==='grammar-style') {
+      grammarMixed=value==='mixed';
+      if(!grammarMixed && pickedTopics.size>1) pickedTopics.clear();
+      write(prefix+'grammar-mixed',grammarMixed);
+    } else if(action==='grammar-none') pickedTopics.clear();
+    else if(action==='grammar-all') matchingGrammarTopics().forEach(topic=>pickedTopics.add(topic.id));
+    else if(pickedTopics.has(value)) pickedTopics.delete(value);
+    else {
+      if(!grammarMixed) pickedTopics.clear();
+      pickedTopics.add(value);
+    }
+    write(prefix+'topics:v2',[...pickedTopics]);
+    practiceError='';
+    render();
+    return;
+  }
   if (action === 'audio' || action === 'audio-slow') {
     const answer = target.closest('[data-question-audio]') && reply();
     speak(value,action === 'audio-slow',target,answer ? ()=>{
@@ -689,7 +815,7 @@ document.addEventListener('click',event => {
     return;
   }
   if (action === 'retry') {
-    start(session.questions.filter((_,i) => resultAt(i)!=='first'),session.locale,session.units);
+    start(retryQuestions(),session.locale,session.units);
     return;
   }
   if (action === 'practice-clear') {
@@ -728,6 +854,10 @@ document.addEventListener('click',event => {
 });
 
 content.addEventListener('input',event => {
+  if(event.target.id==='grammar-query') {
+    grammarQuery=event.target.value;
+    $('grammar-topics').innerHTML=grammarTiles();
+  }
   if (event.target.id === 'word-search') {
     query = event.target.value;
     dictLimit = 35;
@@ -747,6 +877,8 @@ content.addEventListener('input',event => {
 
 content.addEventListener('change',event => {
   const {id,value} = event.target;
+  if(id==='grammar-unit') {grammarUnit=value; $('grammar-topics').innerHTML=grammarTiles();}
+  if(id==='grammar-count') {grammarAmount=value;write(prefix+'grammar-count',value);}
   if (id === 'dict-unit') { dictUnit = value; dictLimit = 35; updateDictionary(); }
   if (id === 'amount') {
     if (mode === 'grammar') grammarAmount = value;
