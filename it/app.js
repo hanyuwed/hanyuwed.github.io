@@ -62,7 +62,6 @@ restorePracticeSettings();
 let query = '';
 let dictUnit = 'all';
 let dictHard = false;
-let dictLimit = 35;
 const pronunciation = HanyuPlayback.createPlayer();
 const courseBase = new URL('./', location.href);
 const audioDownload = document.createElement('div');
@@ -652,8 +651,7 @@ function renderDictionary() {
     '<span class="sr">'+t('Юнит','Yunit')+'</span><select id="dict-unit" class="dictionary-unit">' + unitOptions(dictUnit) + '</select></label>' +
     '<div class="dictionary-toolbar"><p class="meta" id="word-results" role="status"></p>' +
     btn('Трудные','Qiyinlar','dict-hard','','btn','aria-pressed="' + dictHard + '"') +
-    '</div><ul class="dictionary-list" id="word-list"></ul>' +
-    btn('Показать ещё','Yana ko‘rsatish','dict-more','','btn','id="dict-more" hidden') + '</section>';
+    '</div><ul class="dictionary-list" id="word-list"></ul></section>';
 }
 
 function updateDictionary() {
@@ -666,10 +664,9 @@ function updateDictionary() {
     word => [word.it,word.ru,word.uz,word.forms?.singular,word.forms?.plural,...(word.aliases || [])],
     text => HanyuCourse.normalizeSearch(italianSearch(text)));
   $('word-results').textContent = t('Найдено: ','Topildi: ') + rows.length;
-  $('dict-more').hidden = rows.length <= dictLimit;
   const empty = '<li class="dictionary-empty"><p>' +
     t('Слова не найдены.','So‘z topilmadi.') + '</p></li>';
-  $('word-list').innerHTML = rows.length ? rows.slice(0,dictLimit).map(word => {
+  $('word-list').innerHTML = rows.length ? rows.map(word => {
     const hard = progress.get(word.id) === 'hard';
     const listenLabel = t('Слушать · ','Tinglash · ') + word.it;
     const hardLabel = t('В трудные · ','Qiyinlarga · ') + word.it;
@@ -827,16 +824,8 @@ document.addEventListener('click',event => {
   }
   if (action === 'dict-hard') {
     dictHard = !dictHard;
-    dictLimit = 35;
     target.setAttribute('aria-pressed',String(dictHard));
     updateDictionary();
-    return;
-  }
-  if (action === 'dict-more') {
-    const firstNew = dictLimit;
-    dictLimit += 35;
-    updateDictionary();
-    $('word-list').querySelectorAll('.word')[firstNew]?.querySelector('button').focus();
     return;
   }
   if (action === 'word-hard') {
@@ -860,7 +849,6 @@ content.addEventListener('input',event => {
   }
   if (event.target.id === 'word-search') {
     query = event.target.value;
-    dictLimit = 35;
     updateDictionary();
   }
   if (event.target.id === 'answer') {
@@ -879,7 +867,7 @@ content.addEventListener('change',event => {
   const {id,value} = event.target;
   if(id==='grammar-unit') {grammarUnit=value; $('grammar-topics').innerHTML=grammarTiles();}
   if(id==='grammar-count') {grammarAmount=value;write(prefix+'grammar-count',value);}
-  if (id === 'dict-unit') { dictUnit = value; dictLimit = 35; updateDictionary(); }
+  if (id === 'dict-unit') { dictUnit = value; updateDictionary(); }
   if (id === 'amount') {
     if (mode === 'grammar') grammarAmount = value;
     else wordAmount = value;
