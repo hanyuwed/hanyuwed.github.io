@@ -42,11 +42,8 @@ let deck = restoreDeck();
 let direction = 'to-it';
 let wordAmount = '10';
 let grammarAmount = saved(prefix+'grammar-count','all');
-const grammarRuleMap = [[0,1,1,2,2,2,2],[0,0,0,1,1,2,2],[0,0,0,0,2,2,1,1],[0,0,0,1,1,1,2],
-  [0,0,1,1,0,2,2],[0,0,1,1,2,2],[0,0,1,1,1,1,2,2],[0,0,0,1,0,0],
-  [0,1,0,1,1,1],[0,0,0,1,1,0],[0,0,1,1,1,0],[0,0,0,1,1,1]];
-const grammarTopics = IT_LESSONS.flatMap((lesson,unit)=>lesson.rules.map((rule,index)=>({unit,index,rule,id:unit+':'+index})));
-const storedTopics = saved(prefix+'topics:v2',[]);
+const grammarTopics = [...IT_TOPICS].sort((a,b)=>a.unit-b.unit);
+const storedTopics = saved(prefix+'grammar-topics:v3',[]);
 const pickedTopics = new Set(Array.isArray(storedTopics)?storedTopics.filter(id=>grammarTopics.some(topic=>topic.id===id)):[]);
 let grammarUnit='all', grammarQuery='', grammarMixed=saved(prefix+'grammar-mixed',false)===true;
 let grammarBrowse=false;
@@ -68,18 +65,8 @@ const audioDownload = document.createElement('div');
 audioDownload.hidden = true;
 audioDownload.innerHTML = '<button type="button" class="btn"></button><p class="meta" role="status"></p>';
 const offlineAudio = HanyuCourse.initOfflineAudio(audioDownload,[],new URL('../',courseBase));
-const grammar = HanyuGuided.grammar({
-  prefix:'hanyuwed:it', language:'it', lessons:IT_LESSONS, questionsForUnit:drillQuestions,
-  check:checkItalian, audio:phrase=>player(phrase),
-  topics:[
-    {id:'articles',unit:0,rule:1,words:['zaino','lo zaino','gli zaini','amica','l’amica','le amiche'],drills:[['zaino',1],['amica',2]]},
-    {id:'introductions',unit:0,rule:2,words:['essere','avere','chiamarsi','come ti chiami?'],drills:[['essere',3],['avere',5],['chiamarsi',6]]},
-    {id:'present',unit:1,rule:0,words:['lavorare','finire','prendere','dormire'],drills:[['lavorare',0],['finire',1],['prendere',2]]},
-    {id:'modal-verbs',unit:2,rule:0,words:['potere','volere','dovere'],drills:[['potere',0],['volere',1],['dovere',2]]},
-    {id:'combined-prepositions',unit:3,rule:0,words:['cinema','andare al cinema','pane','tavolo'],drills:[['tavolo',0],['cinema',1],['pane',2]]},
-    {id:'there-is',unit:3,rule:1,words:['pacco','lettera','busta'],drills:[['plural',3],['singular',4]]}
-  ]
-});
+const grammarById = new Map(IT_TOPICS.map(topic=>[topic.id,topic]));
+const grammarLinks = {articles:'definite',introductions:'names','modal-verbs':'modal','combined-prepositions':'combined','there-is':'there'};
 
 function restoreSession(value) {
   if (!value || !Array.isArray(value.questions) || !value.questions.length ||
@@ -114,7 +101,9 @@ function migratePracticeSessions() {
 }
 
 function readPracticeSession(mode) {
-  return restoreSession(saved(keys.attempt(mode,selectedUnits()))?.session);
+  const key = mode==='grammar' ? prefix+'grammar-session:v3' : keys.attempt(mode,selectedUnits());
+  return restoreSession(saved(key)?.session);
+
 }
 
 function restorePracticeSettings() {
@@ -127,7 +116,16 @@ function restorePracticeSettings() {
 function route() {
   stopAudio();
   const requested = location.hash === '#practice/dialogue' ? 'practice' : location.hash.slice(1);
-  view = grammar.topicAt(location.hash) ? 'guided' : requested==='practice' ? 'legacy' :
+  const routeTopic = requested.startsWith('grammar/') ? requested.slice('grammar/'.length) : '';
+  const topic = grammarById.get(grammarLinks[routeTopic] || routeTopic);
+  if (topic) {
+    grammarBrowse=true;
+    grammarMixed=false;
+    grammarUnit=String(topic.unit);
+    pickedTopics.clear();
+    pickedTopics.add(topic.id);
+  }
+  view = routeTopic ? 'grammar' : requested==='practice' ? 'legacy' :
     Object.hasOwn(views,requested) ? requested : 'topics';
   const nextMode = view==='dictation'?'dictation':view==='grammar'?'grammar':mode;
   if(nextMode!==mode){mode=nextMode; session=readPracticeSession(mode); restorePracticeSettings();}
@@ -201,8 +199,7 @@ function render() {
   $('navigation').innerHTML = Object.entries(views).map(([id,names]) =>
     button(id==='dictionary'?esc(t(...names))+' <span id="wordCount">'+IT_WORDS.length+'</span>':t(...names),
       'route',id,'',id === view ? 'aria-current="page"' : '',id==='dictionary')).join('');
-  content.innerHTML = view === 'guided' ? grammar.render(grammar.topicAt(location.hash)) :
-    ({topics:renderTopics,cards:renderCards,legacy:renderPractice,dictation:renderPractice,grammar:renderPractice,dictionary:renderDictionary})[view]();
+  content.innerHTML = ({topics:renderTopics,cards:renderCards,legacy:renderPractice,dictation:renderPractice,grammar:renderPractice,dictionary:renderDictionary})[view]();
   if (view === 'dictionary') updateDictionary();
   const downloadSlot = view === 'dictation' && $('practice-audio');
   if (downloadSlot) {
@@ -345,16 +342,16 @@ function matchingGrammarTopics() {
 }
 
 function grammarTiles() {
-  return matchingGrammarTopics().map(({id,unit,rule,index})=>button(
+  return matchingGrammarTopics().map(({id,unit,rule,tasks})=>button(
     '<span class="tile-symbol">'+unit+'</span><span><small class="meta">'+t('Юнит ','Yunit ')+unit+'</small>'+
     '<span class="tile-title">'+esc(rule[lang==='uz'?1:0])+'</span><small class="meta">'+
-    t('Заданий: ','Mashqlar: ')+drillQuestions(unit).filter(q=>q.ruleIndex===index).length+'</small></span>'+
+    t('Заданий: ','Mashqlar: ')+tasks.length+'</small></span>'+
     '<span class="tick">'+(pickedTopics.has(id)?'✓':'')+'</span>','grammar-topic',id,'tile',
     'aria-pressed="'+pickedTopics.has(id)+'"',true)).join('');
 }
 
 function grammarSelectedQuestions() {
-  return IT_UNITS.flatMap(unit=>drillQuestions(unit.id).filter(q=>pickedTopics.has(q.unit+':'+q.ruleIndex)));
+  return grammarTopics.filter(topic=>pickedTopics.has(topic.id)).flatMap(topic=>topic.tasks);
 }
 
 function renderGrammarPicker() {
@@ -377,12 +374,7 @@ function renderGrammarPicker() {
 }
 
 function drillQuestions(unit) {
-  const authored=IT_LESSONS[unit].drills.map(([ru,uz,frame,list,sound],drillIndex) => ({
-    unit, drillIndex, ruleIndex:grammarRuleMap[unit][drillIndex]??0, prompts:{ru,uz}, prompt:ru, frame,
-    accepted:list.split('|'), language:'it', sound:Boolean(sound)
-  }));
-  return [...new Map([...authored,...italianExtraQuestions(unit),...italianSeriesQuestions(unit)]
-    .map(q=>[JSON.stringify([q.ruleIndex,q.frame,q.accepted]),q])).values()];
+  return grammarTopics.filter(topic=>topic.unit===unit).flatMap(topic=>topic.tasks);
 }
 
 function wordsForPractice(unit) {
@@ -390,18 +382,16 @@ function wordsForPractice(unit) {
 }
 
 function dictationPool(unit) {
-  const lesson = IT_LESSONS[unit];
-  const leading = lesson.sounds || lesson.scene.map(([line]) => line);
-  return [...new Set([...leading,...lesson.scene.map(([line])=>line),...wordsForPractice(unit).map(word=>word.it)])]
+  const lesson = IT_DICTATION[unit];
+  const leading = lesson.sounds || lesson.scene;
+  return [...new Set([...leading,...lesson.scene,...wordsForPractice(unit).map(word=>word.it)])]
     .filter(line=>Object.hasOwn(IT_AUDIO,line) && !/^(?:a|ha|o|ho|ai|hai|anno|hanno|e|è|ce|c’è|da|dà|di|dì|si|sì|li|lì|la|là|se|sé|ne|né)$/iu.test(line.trim()));
 }
 
 function lessonAudio(unit) {
-  const lesson = IT_LESSONS[unit];
+  const lesson = IT_DICTATION[unit];
   const words = wordsForPractice(unit).flatMap(word=>[word.it,word.forms?.singular,word.forms?.plural]);
-  const phrases = [...dictationPool(unit),...words,...lesson.rules.flatMap(rule=>rule[4]),
-    ...lesson.scene.map(([line])=>line),lesson.model[0],
-    ...lesson.drills.flatMap(drill=>drill[3].split('|'))];
+  const phrases = [...dictationPool(unit),...words,...lesson.scene,...lesson.extras];
   return phrases.filter(text=>Object.hasOwn(IT_AUDIO,text)).map(text=>'audio/'+IT_AUDIO[text]+'.mp3');
 }
 
@@ -413,8 +403,8 @@ function questionsForPractice(unit, type, randomize) {
   if (type === 'dictation') {
     let phrases = dictationPool(unit);
     if (randomize) {
-      const lesson = IT_LESSONS[unit];
-      const focus = new Set(lesson.sounds || lesson.scene.map(([line])=>line));
+      const lesson = IT_DICTATION[unit];
+      const focus = new Set(lesson.sounds || lesson.scene);
       const recordedFocus = shuffled(phrases.filter(line=>focus.has(line)));
       const priority = lesson.sounds ? recordedFocus.length : 2;
       const rest = shuffled(phrases.filter(line=>!focus.has(line)));
@@ -480,15 +470,7 @@ function newPracticeQuestions() {
 
 function questionForLocale(question) {
   const locale = session.locale;
-  if (question.prompts) {
-    const unit = question.unit ?? session.unit;
-    const drills = IT_LESSONS[unit]?.drills || session.units.flatMap(unit=>IT_LESSONS[unit].drills);
-    const matches = ([ru,,frame,answers]) =>
-      ru===question.prompts.ru && frame===question.frame && answers.split('|')[0]===question.accepted[0];
-    const indexed = drills[question.drillIndex];
-    const drill = indexed && matches(indexed) ? indexed : drills.find(matches);
-    return drill ? {...question,accepted:drill[3].split('|')} : question;
-  }
+  if (question.prompts) return question;
   const word = wordById.get(question.wordId);
   if (!word) return question;
   if (question.prompt === 'from-it') {
@@ -510,7 +492,10 @@ function start(questions, locale = lang, units = selectedUnits()) {
   ($('italian-round') || $('answer'))?.focus();
 }
 
-function saveSession() { write(keys.attempt(mode,selectedUnits()),{session}); }
+function saveSession() {
+  const key = mode==='grammar' ? prefix+'grammar-session:v3' : keys.attempt(mode,selectedUnits());
+  write(key,{session});
+}
 
 function questionLabel(q) {
   if (q.prompts) return q.prompts[lang];
@@ -558,10 +543,9 @@ function renderQuestion() {
     if(missing.length) feedback=t('Проверь ударение: ','Urg‘uni tekshiring: ')+missing.join(', ');
   }
   const tone = a.result === 'correct' ? 'good' : a.result === 'shown' ? 'shown' : 'bad';
-  const ruleIndex=q.ruleIndex ?? grammarRuleMap[q.unit]?.[q.drillIndex] ?? 0;
-  const rule=mode==='grammar' ? IT_LESSONS[q.unit]?.rules[ruleIndex] : null;
+  const rule=mode==='grammar' ? grammarById.get(q.topicId)?.rule : null;
   const explanation=rule ? esc(rule[lang==='uz'?3:2]) : '';
-  const sample=q.frame?.includes('___') ? q.frame.replace('___',q.accepted[0]) : q.accepted[0];
+  const sample=q.frame?.includes('___') ? q.frame.replace('___',q.accepted[0]).replace(/\s*\([^()]*\)/g,'') : q.accepted[0];
   return (rule?'<div class="row" id="italian-round" tabindex="-1"><strong>Unità '+q.unit+' · '+
     esc(rule[lang==='uz'?1:0])+'</strong>'+btn('К темам','Mavzularga','grammar-back','','secondary')+'</div>':'')+
     '<section class="surface practice"><p class="meta">' + (session.index+1) + ' / ' + session.questions.length +
@@ -570,15 +554,19 @@ function renderQuestion() {
     '<label for="answer">' + esc(questionLabel(q)) + '</label>' +
     (clue ? '<div class="prompt">' + clue + '</div>' : '') +
     (q.audio ? '<div class="listen-controls" data-question-audio>' + player(q.audio,true,true) + '</div>' : '') +
-    '<input id="answer" lang="' + q.language + '" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="' +
-    esc(a.text) + '"' + (locked?' readonly':'') + '>'+
+    (rule && q.choices?.length ? '<div class="grammar-options listen-controls" role="group" aria-label="'+
+      t('Варианты ответа','Javob variantlari')+'">'+q.choices.map(choice=>button(choice,'grammar-choice',choice,'secondary',
+      'lang="it"'+(locked?' disabled':'')+(locked && choice===q.accepted[0]?' data-graded="right"':
+        locked && choice===a.text?' data-graded="wrong"':''))).join('')+'</div>' :
+      '<input id="answer" lang="' + q.language + '" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="' +
+      esc(a.text) + '"' + (locked?' readonly':'') + '>')+
     (q.audio&&!locked?'<div class="listen-controls">'+['à','è','é','ì','ò','ó','ù','’'].map(letter=>button(letter,'accent',letter,'secondary')).join('')+'</div>':'')+
     '<p id="feedback" role="status" data-tone="' + tone + '">' + esc(feedback) + '</p>' +
     (rule && (locked || a.attempts) ? '<div class="grammar-feedback"><strong lang="it">'+esc(sample)+'</strong><p>'+explanation+'</p></div>':'')+
     (a.assisted ? '<p>' + q.accepted.map(s=>q.language === 'it' ? it(s) : esc(s)).join(' · ') + '</p>' : '') +
     ((a.solved || a.assisted) && q.language === 'it' && Object.hasOwn(IT_AUDIO,q.accepted[0]) ?
       '<div class="audio-answer">' + player(q.accepted[0],true) + '</div>' : '') +
-    '<div class="actions">' + (locked ? '' : btn('Проверить','Tekshirish','check','','primary',q.audio && !a.heard ? 'disabled' : '') +
+    '<div class="actions">' + (locked ? '' : (rule && q.choices?.length?'':btn('Проверить','Tekshirish','check','','primary',q.audio && !a.heard ? 'disabled' : '')) +
     btn('Показать образец','Namunani ko‘rsatish','answer')) +
     btn('Назад','Oldingi','question-move','-1','btn',session.index ? '' : 'disabled') +
     button(!locked && (q.audio||rule) ? t('Пропустить','O‘tkazish') :
@@ -624,12 +612,13 @@ function retryQuestions() {
     (mode!=='dictation' || session.replies[index]?.[replyKey(q)]?.attempts>0));
 }
 
-function verify() {
+function verify(choice) {
   const a = reply();
   if (a.solved || a.assisted || mode==='grammar' && a.attempts>0) return;
   const q = questionForLocale(session.questions[session.index]);
   if (q.audio && !a.heard) return;
-  const value = $('answer').value;
+  if (choice!==undefined && !(mode==='grammar' && q.choices?.includes(choice))) return;
+  const value = choice ?? $('answer')?.value ?? '';
   const result = checkItalian(value,q);
   if (result !== 'empty' && a.last !== italianSpelling(value,q.language)) {
     a.attempts++;
@@ -640,8 +629,8 @@ function verify() {
   a.solved = result === 'correct';
   saveSession();
   render();
-  if (a.solved) content.querySelector('[data-action="question-move"][data-value="1"]').focus();
-  else $('answer').focus();
+  if (a.solved || mode==='grammar' && a.attempts>0) content.querySelector('[data-action="question-move"][data-value="1"]')?.focus();
+  else $('answer')?.focus();
 }
 
 function renderDictionary() {
@@ -718,7 +707,7 @@ document.addEventListener('click',event => {
       if(!grammarMixed) pickedTopics.clear();
       pickedTopics.add(value);
     }
-    write(prefix+'topics:v2',[...pickedTopics]);
+    write(prefix+'grammar-topics:v3',[...pickedTopics]);
     practiceError='';
     render();
     return;
@@ -793,6 +782,7 @@ document.addEventListener('click',event => {
     return;
   }
   if (action === 'check') { verify(); return; }
+  if (action === 'grammar-choice') { verify(value); return; }
   if (action === 'answer') {
     const a = reply();
     if (!a.solved) {
