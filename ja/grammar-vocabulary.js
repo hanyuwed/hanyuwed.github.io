@@ -1,4 +1,4 @@
-import { entries } from './data.js';
+import { lessonVocabulary } from './data.js';
 
 const grammarForms = [
   'は です か も の じゃありません ではありません',
@@ -29,14 +29,14 @@ const inflect = entry => {
 };
 
 const vocabularyUnits = new Map();
-for (const entry of entries) {
+for (const entry of lessonVocabulary) {
   for (const spelling of [...entry.forms,entry.reading].map(normalize)) {
     if (!vocabularyUnits.has(spelling)) vocabularyUnits.set(spelling,entry.unit);
   }
 }
 
 const learnedForms = grammarForms.map((_, index) => new Set([
-  ...entries.filter(entry => entry.unit <= index+1).flatMap(inflect).map(normalize),
+  ...lessonVocabulary.filter(entry => entry.unit <= index+1).flatMap(inflect).map(normalize),
   ...particlesAndEndings.slice(0,index+1).flat(),
   'A', 'B', 'kitob'
 ].filter(Boolean)));

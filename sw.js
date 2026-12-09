@@ -4,7 +4,7 @@ const CACHE=CACHE_PREFIX+'v69';
 const MEDIA_CACHE='hanyuwed-media:'+BASE.pathname;
 const assetUrl=path=>new URL(path,BASE).href;
 const PAGES=new Map([
-  ['./','./'],['index.html','./'],['chinese.html','chinese.html'],
+  ['./','./'],['index.html','./'],['chinese.html','chinese.html'],['legal.html','legal.html'],
   ['fr','fr/'],['fr/','fr/'],['fr/index.html','fr/'],
   ['ko','ko/'],['ko/','ko/'],['ko/index.html','ko/'],
   ['ja','ja/'],['ja/','ja/'],['ja/index.html','ja/'],
@@ -13,12 +13,13 @@ const PAGES=new Map([
   ['es','es/'],['es/','es/'],['es/index.html','es/'],
 ].map(([path,canonical])=>[new URL(path,BASE).pathname,assetUrl(canonical)]));
 const ASSETS=[
+  'legal.html','legal.css','legal.css?v=2','legal.js',
   './','index.html','chinese.html','courses.css','courses.js?v=5','course-common.js?v=4','ui.css?v=7','guided-learning.js?v=1',
   'style.css','style.css?v=6','dictionary.css?v=2','course-audio.css','course-audio.js?v=2','data.js?v=2','uz-words.js?v=1','app.js?v=13','audio-player.js?v=4','pinyin-practice.js?v=6',
   'manifest.webmanifest','icon.svg?v=2','icon-192.png?v=2','icon-512.png?v=2','apple-touch-icon.png?v=2',
   'grammar-practice.js','grammar-practice.css',
   'chinese-grammar.js?v=1','chinese-grammar-bank.js?v=1','chinese-grammar.css',
-  'fr/','fr/index.html','fr/styles.css?v=10','fr/course-data.js','fr/grammar.js?v=3','fr/answers.js?v=3','fr/app.js?v=19','fr/audio-index.js?v=2',
+  'fr/','fr/index.html','fr/styles.css?v=10','fr/course-data.js','fr/grammar.js?v=3','fr/answers.js?v=3','fr/app.js?v=20','fr/audio-index.js?v=2',
   'fr/card-usage.js',
   'fr/curriculum.js','fr/grammar-supplement.js','fr/grammar-guidance.js','fr/unit-grammar.js?v=5','fr/book-lexicon.js','fr/lesson-audio.js?v=3',
   'ko/','ko/index.html','ko/styles.css','ko/styles.css?v=4','ko/course.css','ko/data.js?v=3','ko/answers.js?v=4','ko/app.js?v=17','ko/card-examples.js?v=1','ko/card-example-note.js?v=1','ko/card-example-translations.js?v=1','ko/audio-index.js?v=2','ko/grammar.js?v=1','ko/grammar-bank.js?v=1',

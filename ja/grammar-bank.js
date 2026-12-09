@@ -7,15 +7,19 @@ export const grammarTopicById = new Map();
 export const grammarTasks = new Map();
 
 const fill = ['Восстанови пропуск.', 'Bo‘sh joyni to‘ldir.'];
+const reasonFormCues = new Set([2,4,6,8,10,12,14]);
 
 function topic(unit, id, term, title, rule, rows, newRows = []) {
   const exercises = [...rows, ...(additionalRows.get(id) || []), ...newRows];
   const tasks = exercises.map(([prompt, correct, cueRu, cueUz, distractors = [], tokens, explanation], index) => {
     const answers = Array.isArray(correct) ? correct : [correct];
+    const cue = id === 'reason' && reasonFormCues.has(index + 1)
+      ? [`${cueRu} Используй ${correct}.`, `${cueUz} ${correct} ni ishlat.`]
+      : cueRu ? [cueRu, cueUz] : fill;
     const task = {
       id: `${id}-${index + 1}`, topic: id, unit,
       kind: distractors.length ? 'choice' : 'input',
-      prompt, cue: cueRu ? [cueRu, cueUz] : fill, answers,
+      prompt, cue, answers,
       options: distractors.length ? [answers[0], ...distractors] : [],
       why: explanation ?? rule, tokens
     };

@@ -23,7 +23,7 @@ import {KO_AUDIO as koAudio} from '../ko/audio-index.js';
 import {grammarTasks as koTasks, grammarTopics as koTopics} from '../ko/grammar-bank.js';
 import {checkGrammarAnswer as checkKoreanGrammar} from '../ko/grammar.js';
 
-import {entries as japanese, units as jaUnits} from '../ja/data.js';
+import {entries as japanese, lessonVocabulary as jaLessonVocabulary, units as jaUnits} from '../ja/data.js';
 import {JA_AUDIO as jaAudio} from '../ja/audio-index.js';
 import {kanaAudio} from '../ja/kana.js';
 import {grammarTasks as jaTasks, grammarTopics as jaTopics} from '../ja/grammar-bank.js';
@@ -34,7 +34,7 @@ import {spellingTask as japaneseTask, evaluate as evaluateJapanese} from '../ja/
 for (const [translations, ids] of [
   [cardExampleTranslations, Object.keys(koExamples)],
   [arExampleTranslations, Object.keys(arExamples)],
-  [jaExampleTranslations, japanese.map(word=>word.id)]
+  [jaExampleTranslations, jaLessonVocabulary.map(word=>word.id)]
 ]) {
   assert.deepEqual(Object.keys(translations).sort(), ids.sort());
   for (const [id, translation] of Object.entries(translations)) {
@@ -97,7 +97,7 @@ translations('Japanese', japanese, 'forms');
 const japaneseUnitIds = Array.from({length:10},(_,i)=>i+1);
 assert.equal(jaUnits.length,10);
 assert.deepEqual(japaneseUnitIds.map(unit=>japanese.filter(word=>word.unit===unit).length),
-  [47,46,50,61,62,56,46,62,56,50]);
+  [40,45,50,57,62,52,46,62,56,48]);
 for (const [word,unit] of [['学校',5],['新聞',2],['紅茶',6],['箱',10]]) {
   assert.equal(usesLearnedJapanese(unit-1,word),false,word);
   assert.equal(usesLearnedJapanese(unit,word),true,word);
