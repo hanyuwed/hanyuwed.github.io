@@ -230,7 +230,9 @@ function cardCount(count) {
 
 const unitIcons=['✦','☀','♪','✉','☕','✈','♨','▣','◈','◇','▤','♫'];
 function renderTopics() {
-  const list=IT_UNITS.map(unit=>{
+  const list=[...IT_UNITS]
+    .sort((a,b)=>Number(chosen.has(b.id))-Number(chosen.has(a.id)))
+    .map(unit=>{
     const words=wordsForPractice(unit.id);
     const known=words.filter(word=>progress.get(word.id)==='known').length;
     const hard=words.filter(word=>progress.get(word.id)==='hard').length;
@@ -342,7 +344,12 @@ function matchingGrammarTopics() {
 }
 
 function grammarTiles() {
-  return matchingGrammarTopics().map(({id,unit,rule,tasks})=>button(
+  const selectedGrammarUnits = new Set(grammarTopics.filter(topic=>pickedTopics.has(topic.id)).map(topic=>topic.unit));
+  const topics = matchingGrammarTopics().sort((a,b)=>
+    Number(selectedGrammarUnits.has(b.unit))-Number(selectedGrammarUnits.has(a.unit)) ||
+    a.unit-b.unit ||
+    Number(pickedTopics.has(b.id))-Number(pickedTopics.has(a.id)));
+  return topics.map(({id,unit,rule,tasks})=>button(
     '<span class="tile-symbol">'+unit+'</span><span><small class="meta">'+t('Юнит ','Yunit ')+unit+'</small>'+
     '<span class="tile-title">'+esc(rule[lang==='uz'?1:0])+'</span><small class="meta">'+
     t('Заданий: ','Mashqlar: ')+tasks.length+'</small></span>'+
