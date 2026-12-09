@@ -1,6 +1,6 @@
 const BASE=new URL(self.registration.scope);
 const CACHE_PREFIX=`hanyuwed:${BASE.pathname}:`;
-const CACHE=CACHE_PREFIX+'v66';
+const CACHE=CACHE_PREFIX+'v67';
 const MEDIA_CACHE='hanyuwed-media:'+BASE.pathname;
 const assetUrl=path=>new URL(path,BASE).href;
 const PAGES=new Map([
@@ -19,7 +19,7 @@ const ASSETS=[
   'manifest.webmanifest','icon.svg?v=2','icon-192.png?v=2','icon-512.png?v=2','apple-touch-icon.png?v=2',
   'grammar-practice.js','grammar-practice.css',
   'chinese-grammar.js?v=1','chinese-grammar-bank.js?v=1','chinese-grammar.css',
-  'fr/','fr/index.html','fr/styles.css?v=10','fr/course-data.js','fr/grammar.js?v=3','fr/answers.js?v=3','fr/app.js?v=19','fr/audio-index.js?v=2',
+  'fr/','fr/index.html','fr/styles.css?v=10','fr/course-data.js','fr/grammar.js?v=3','fr/answers.js?v=3','fr/app.js?v=20','fr/audio-index.js?v=2',
   'fr/card-usage.js',
   'fr/curriculum.js','fr/grammar-supplement.js','fr/grammar-guidance.js','fr/unit-grammar.js?v=5','fr/book-lexicon.js','fr/lesson-audio.js?v=3',
   'ko/','ko/index.html','ko/styles.css','ko/styles.css?v=4','ko/course.css','ko/data.js?v=3','ko/answers.js?v=4','ko/app.js?v=17','ko/card-examples.js?v=1','ko/card-example-note.js?v=1','ko/card-example-translations.js?v=1','ko/audio-index.js?v=2','ko/grammar.js?v=1','ko/grammar-bank.js?v=1',

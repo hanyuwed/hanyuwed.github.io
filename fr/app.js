@@ -36,7 +36,7 @@ const MODES = {
   writing:['Перевод','Tarjima'],
   present:['Présent','Présent'], past:['Passé composé','Passé composé'],
   context:['Грамматика в контексте','Kontekstda grammatika'],
-  dictation:['Диктант','Diktant'], units:['По юнитам','Dossyelar bo‘yicha']
+  dictation:['Диктант','Diktant'], units:['По урокам','Darslar bo‘yicha']
 };
 const CONTEXT_MODES = {
   article:['Артикли','Artikllar'], agreement:['Согласование','Moslashuv'], location:['Предлоги','Predloglar']
@@ -256,13 +256,13 @@ function topicsPage() {
     const hard = group.filter(entry=>progress[entry.id]==='hard').length;
     return '<button type="button" class="unit-tile'+(all?' is-current':'')+'" data-action="dossier" data-id="'+unit+'" aria-pressed="'+all+'">'+
       '<span class="unit-symbol" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="'+
-      dossierIcons[index]+'"/></svg></span><span class="unit-body"><span class="unit-number">'+t('Юнит ','Yunit ')+unit+
+      dossierIcons[index]+'"/></svg></span><span class="unit-body"><span class="unit-number">'+t('Урок ','Dars ')+unit+
       '</span><span class="unit-title">'+esc(t(ru,uz))+
       '</span><span class="unit-count">'+t('Карточек: ','Kartochkalar: ')+group.length+'</span><progress class="unit-track" max="'+
       group.length+'" value="'+known+'"></progress><span class="unit-stats">'+t('Помню: ','Esimda: ')+known+' · '+
       t('Ещё учу: ','Hali o‘rganyapman: ')+hard+'</span></span><span class="unit-check" aria-hidden="true">'+(all?'✓':'')+'</span></button>';
   }).join('');
-  return '<section><p class="unit-intro">'+t('Отметь один или несколько юнитов.','Bir yoki bir nechta yunitni belgila.')+
+  return '<section><p class="unit-intro">'+t('Отметь один или несколько уроков.','Bir yoki bir nechta darsni belgila.')+
     '</p><div class="selection-tools">'+actionButton(t('Выбрать все','Barchasini tanlash'),'select-all','text-button')+
     actionButton(t('Снять выбор','Tanlovni bekor qilish'),'select-none','text-button')+'</div><div class="unit-grid">'+tiles+
     '</div><div class="selection-action"><p role="status">'+esc(selectionSummary())+'</p>'+
@@ -304,8 +304,8 @@ function cardsPage() {
   const toFrench = cardDirection === 'to-fr';
   const units = [...new Set(selectedEntries().map(item=>item.bookLesson?.split('.')[0]).filter(Boolean))];
   const unitLabel = units.length===1 ? 'Dossier '+units[0] :
-    units.length===8 ? t('Все юниты','Barcha dossyelar') : units.length ?
-      t('Юниты: ','Dossyelar: ')+units.join(', ') : t('Выбрать уроки','Darslarni tanlash');
+    units.length===8 ? t('Все уроки','Barcha darslar') : units.length ?
+      t('Уроки: ','Darslar: ')+units.join(', ') : t('Выбрать уроки','Darslarni tanlash');
   const direction = toFrench ? lang.toUpperCase()+' → FR' : 'FR → '+lang.toUpperCase();
   const controls = '<div class="filters"><a href="#topics" class="unit-change">'+esc(unitLabel)+' <span aria-hidden="true">⌄</span></a>'+
     actionButton(direction+' ⇄','card-direction','text-button','aria-label="'+esc(t('Сменить направление','Yo‘nalishni almashtirish'))+'"')+
@@ -506,7 +506,7 @@ function grammarPool() {
 function filteredGrammarTopics() {
   const query = searchSpelling(grammarQuery);
   return grammarTopics.filter(({unit,labels})=>(!grammarFilter || unit===grammarFilter) &&
-    [...labels,'Dossier '+unit,t('Юнит ','Yunit ')+unit].some(label=>searchSpelling(label).includes(query)));
+    [...labels,'Dossier '+unit,t('Урок ','Dars ')+unit].some(label=>searchSpelling(label).includes(query)));
 }
 
 function grammarTiles() {
@@ -515,7 +515,7 @@ function grammarTiles() {
     const active = grammarPicked.has(id);
     return '<button type="button" class="tile" data-action="grammar-pick" data-id="'+esc(id)+'" aria-pressed="'+active+
       '"><span class="tile-symbol" aria-hidden="true">'+unit+'</span><span><small class="meta grammar-unit-label">'+
-      t('Юнит ','Yunit ')+unit+'</small><span class="tile-title">'+esc(t(labels[1],labels[2]))+
+      t('Урок ','Dars ')+unit+'</small><span class="tile-title">'+esc(t(labels[1],labels[2]))+
       '</span><small lang="fr">'+esc(labels[0])+'</small><small class="meta">'+t('Заданий: ','Mashqlar: ')+tasks.length+
       '</small></span><span class="tick" aria-hidden="true">'+(active?'✓':'')+'</span></button>';
   }).join(''):'<p class="section-note">'+t('Темы не найдены.','Mavzular topilmadi.')+'</p>';
@@ -633,7 +633,7 @@ function practiceStart(items) {
     const units = [...new Set(pool.map(item=>item.unit))];
     const amount = grammarStyle==='single' ? pool.length : Number(settings.amount);
     if (!units.length || !Number.isSafeInteger(amount) || amount < 1) {
-      soundStatus = t('Выбери юниты и укажи общее число заданий.','Dossyelarni tanlang va topshiriqlar sonini kiriting.');
+      soundStatus = t('Выбери уроки и укажи общее число заданий.','Darslarni belgila va topshiriqlar sonini kiriting.');
       return false;
     }
     const result = frenchGrammarRound(pool,units,amount,shuffle);
@@ -675,14 +675,14 @@ function unitGrammarOptions() {
     (grammarTopicsOpen && practice && practice.index<practice.queue.length ?
       actionButton(t('Продолжить задания','Mashqlarni davom ettirish'),'grammar-resume','secondary'):'')+
     '</div><div class="controls grammar-filters">'+
-    '<label>'+t('Юнит','Yunit')+'<select id="grammar-unit"><option value="0">'+t('Все юниты','Barcha yunitlar')+
+    '<label>'+t('Урок','Dars')+'<select id="grammar-unit"><option value="0">'+t('Все уроки','Barcha darslar')+
     '</option>'+FR_DOSSIERS.map(([,ru,uz],index)=>'<option value="'+(index+1)+'"'+(grammarFilter===index+1?' selected':'')+
       '>'+(index+1)+' · '+esc(t(ru,uz))+'</option>').join('')+'</select></label><label>'+
-    t('Поиск по юниту или теме','Yunit yoki mavzu bo‘yicha izlash')+'<input type="search" autocomplete="off" id="grammar-query" value="'+
+    t('Поиск по уроку или теме','Dars yoki mavzu bo‘yicha izlash')+'<input type="search" autocomplete="off" id="grammar-query" value="'+
     esc(grammarQuery)+'" placeholder="'+t('Например, артикли','Masalan, artikllar')+'"></label></div>'+
     (grammarStyle==='mixed'?'<div class="bar">'+actionButton(t('Выбрать все','Barchasini tanlash'),'grammar-all','secondary')+
       actionButton(t('Снять выбор','Tanlovni bekor qilish'),'grammar-clear','secondary')+'</div>':
-      grammarFilter?'<div class="bar">'+actionButton(t('Все задания юнита','Yunitdagi barcha mashqlar'),'grammar-all-unit','secondary')+'</div>':'')+
+      grammarFilter?'<div class="bar">'+actionButton(t('Все задания урока','Darsdagi barcha mashqlar'),'grammar-all-unit','secondary')+'</div>':'')+
     '<div class="tile-grid grammar-topics" id="grammar-topics">'+grammarTiles()+'</div><div class="selection">'+
     '<p class="meta" role="status">'+t('Выбрано тем: ','Tanlangan mavzular: ')+grammarPicked.size+' · '+
     t('Заданий: ','Mashqlar: ')+selected.length+'</p>'+
@@ -783,7 +783,7 @@ function grammarQuestionPage(item, reply, last) {
   const status = reply?.correct ? t('Верно','To‘g‘ri') : reply?.attempts ?
     t('Правильный ответ','To‘g‘ri javob') : t('Пропущено','O‘tkazildi');
   return '<div class="grammar fr-grammar grammar-quiz"><div class="row fr-grammar-round" id="grammar-round" tabindex="-1"><div>'+
-    '<strong class="grammar-quiz-unit">'+t('Юнит ','Yunit ')+item.unit+' · '+esc(t(unit[1],unit[2]))+
+    '<strong class="grammar-quiz-unit">'+t('Урок ','Dars ')+item.unit+' · '+esc(t(unit[1],unit[2]))+
     '</strong><p class="meta">'+esc(t(item.topic[1],item.topic[2]))+'</p></div>'+
     actionButton(t('К темам','Mavzularga'),'grammar-back','secondary')+'</div>'+
     '<p class="meta">'+(practice.index+1)+' '+t('из','/ ')+' '+practice.queue.length+'</p>'+
@@ -875,8 +875,8 @@ function dictionaryResults() {
 
 function dictionaryPage() {
   const units = selectedUnits();
-  const label = dictFilter==='all' || units.length===8 ? t('Все юниты','Barcha yunitlar') :
-    (units.length===1 ? t('Юнит ','Yunit ') : t('Юниты: ','Yunitlar: '))+units.join(', ');
+  const label = dictFilter==='all' || units.length===8 ? t('Все уроки','Barcha darslar') :
+    (units.length===1 ? t('Урок ','Dars ') : t('Уроки: ','Darslar: '))+units.join(', ');
   return '<section class="dictionary fr-dictionary"><label class="search"><span aria-hidden="true">⌕</span>'+
     '<input type="search" id="word-query" autocomplete="off" aria-label="'+t('Поиск слова','So‘z qidirish')+
     '" value="'+esc(wordQuery)+'" placeholder="'+t('Французское слово или перевод','Fransuzcha so‘z yoki tarjima')+
