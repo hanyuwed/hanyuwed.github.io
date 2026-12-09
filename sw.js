@@ -1,6 +1,6 @@
 const BASE=new URL(self.registration.scope);
 const CACHE_PREFIX=`hanyuwed:${BASE.pathname}:`;
-const CACHE=CACHE_PREFIX+'v68';
+const CACHE=CACHE_PREFIX+'v69';
 const MEDIA_CACHE='hanyuwed-media:'+BASE.pathname;
 const assetUrl=path=>new URL(path,BASE).href;
 const PAGES=new Map([
@@ -13,7 +13,7 @@ const PAGES=new Map([
   ['es','es/'],['es/','es/'],['es/index.html','es/'],
 ].map(([path,canonical])=>[new URL(path,BASE).pathname,assetUrl(canonical)]));
 const ASSETS=[
-  'legal.html','legal.css','legal.js',
+  'legal.html','legal.css','legal.css?v=2','legal.js',
   './','index.html','chinese.html','courses.css','courses.js?v=5','course-common.js?v=4','ui.css?v=7','guided-learning.js?v=1',
   'style.css','style.css?v=6','dictionary.css?v=2','course-audio.css','course-audio.js?v=2','data.js?v=2','uz-words.js?v=1','app.js?v=13','audio-player.js?v=4','pinyin-practice.js?v=6',
   'manifest.webmanifest','icon.svg?v=2','icon-192.png?v=2','icon-512.png?v=2','apple-touch-icon.png?v=2',

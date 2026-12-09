@@ -10,6 +10,10 @@
   margin-block: 1rem;
 }
 
+.course-feedback .legal-links {
+  justify-content: center;
+}
+
 .legal-page section {
   margin-block: 1rem;
   padding: clamp(1rem, 3vw, 2rem);
