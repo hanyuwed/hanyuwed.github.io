@@ -585,9 +585,20 @@ const spellingAliases = {
 
 const readingAudio = new Set(['何','人','時','分','階','月','日','歳','屋','語','年','IMC','AKC','CD','ATM']);
 
-export const entries = vocabulary.flatMap((list, index) => list.split('\n').map((row, offset) => {
+export const lessonVocabulary = vocabulary.flatMap((list, index) => list.split('\n').map((row, offset) => {
   const [word, reading, ru, uz] = row.split('|');
   const unit = index + 1;
   return {id: `ja-${unit}-${offset + 1}`, unit, forms: [word, ...(spellingAliases[word] || [])],
     reading, expression: expressions.has(word), example: cardExamples[index][offset], romanized: romaji(reading), spoken: word.includes('～') || /[0-9]/u.test(word) || readingAudio.has(word) ? reading : word, ru, uz};
 }));
+
+// Keep the original positions for saved progress and existing example notes.
+const excludedCards = {
+  1: ['IMC', 'AKC', 'パワー電気', 'ブラジルエアー', '神戸病院', 'さくら大学', '富士大学'],
+  2: ['CD'],
+  4: ['あすか', 'アップル銀行', 'みどり図書館', 'やまと美術館'],
+  6: ['大阪デパート', 'つるや', 'フランス屋', '毎日屋'],
+  10: ['ATM', 'アジアストア']
+};
+
+export const entries = lessonVocabulary.filter(entry => !excludedCards[entry.unit]?.includes(entry.forms[0]));
