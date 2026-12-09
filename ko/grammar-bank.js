@@ -458,9 +458,10 @@ topic(6,'counters','개 · 병 · 잔 · 그릇',pair('Счётные слова
   rows.forEach(([noun,counter,[ru,uz]],i) => {
     const n = i+1;
     const word = counterForms[i];
-    pick(`${noun} ___ ${counter} 주세요.`,pair(`Вставь число ${n} словами.`,`${n} sonini harflar bilan yoz.`),word,
+    const [ruHint,uzHint] = noun==='물' ? pair('물 — вода. ','물 — suv. ') : pair('','');
+    pick(`${noun} ___ ${counter} 주세요.`,pair(`${ruHint}Вставь число ${n} словами.`,`${uzHint}${n} sonini harflar bilan yoz.`),word,
       [amounts[i],sino(n),counterForms[(i+1)%counterForms.length]]);
-    type(`${noun} ${word} ___ 주세요.`,pair(`Количество — ${n} ${ru}. Впиши счётное слово.`,`${n} ${uz}. Sanoq so‘zini yoz.`),counter);
+    type(`${noun} ${word} ___ 주세요.`,pair(`${ruHint}Количество — ${n} ${ru}. Впиши счётное слово.`,`${uzHint}${n} ${uz}. Sanoq so‘zini yoz.`),counter);
     if (i<4) type(`${noun} ___ 주세요.`,pair(`Количество — ${n} ${ru}. Допиши число и счётное слово.`,`${n} ${uz}. Son va sanoq so‘zini yoz.`),`${word} ${counter}`);
   });
 });
@@ -507,6 +508,11 @@ topic(7,'irregular-b','ㅂ 불규칙',pair('Чередование ㅂ в при
   });
 });
 
+const interestHints = {
+  '재미있어요': pair('재미있다 — интересно. ', '재미있다 — qiziqarli. '),
+  '재미없어요': pair('재미없다 — неинтересно. ', '재미없다 — qiziq emas. ')
+};
+
 topic(7,'but','-지만',pair('Противопоставление «но»','«Lekin» bilan qarama-qarshilik'),
   pair('Добавь -지만 к основе первой части. Следом поставь то, что ей противопоставляется. -지만 присоединяется к глаголам и прилагательным.',
     'Birinchi qismdagi fe’l yoki sifat o‘zagiga -지만 qo‘sh. Keyin unga qarama-qarshi fikrni ayt.'), ({drill}) => {
@@ -518,8 +524,11 @@ topic(7,'but','-지만',pair('Противопоставление «но»','«
     ['책을','읽다','신문은 안 읽어요'],['공부를','하다','숙제는 안 해요'],['일을','하다','오늘은 안 해요'],
     ['시장에서 옷을','사다','가방은 안 사요'],['커피를','마시다','물은 안 마셔요'],['운동을','하다','태권도는 안 배워요'],['집에서','자다','회사에서는 안 자요']
   ];
-  drill(rows, ([head,base,end],add) => add(`${head} ___ ${end}.`,pair(`${contrast[0]} Используй ${base}.`,`${contrast[1]} ${base} ni ishlat.`),
-    stemOf(base)+'지만',[stemOf(base)+'고',stemOf(base)+'다']));
+  drill(rows, ([head,base,end],add) => {
+    const [ru,uz] = interestHints[end] ?? pair('','');
+    add(`${head} ___ ${end}.`,pair(`${ru}${contrast[0]} Используй ${base}.`,`${uz}${contrast[1]} ${base} ni ishlat.`),
+      stemOf(base)+'지만',[stemOf(base)+'고',stemOf(base)+'다']);
+  });
 });
 
 topic(7,'formal-predicate','-습니다/ㅂ니다 · -습니까/ㅂ니까',pair('Официальные окончания глаголов и прилагательных','Fe’l va sifatlarning rasmiy qo‘shimchalari'),
@@ -546,8 +555,11 @@ topic(7,'adjective-and','A/V-고',pair('Два признака или факт�
     ['신문이','싸다','재미있어요'],['사전이','무겁다','비싸요'],['숙제가','쉽다','재미있어요'],['한국어가','어렵다','재미있어요'],
     ['눈이','오다','날씨가 추워요'],['비가','오다','날씨가 흐려요'],['책을','읽다','공부해요'],['공원에서 운동을','하다','친구를 만나요']
   ];
-  drill(rows, ([head,base,end],add) => add(`${head} ___ ${end}.`,pair(`${join[0]} Используй ${base}.`,`${join[1]} ${base} ni ishlat.`),
-    stemOf(base)+'고',[stemOf(base)+'지만',stemOf(base)+'다']));
+  drill(rows, ([head,base,end],add) => {
+    const [ru,uz] = interestHints[end] ?? pair('','');
+    add(`${head} ___ ${end}.`,pair(`${ru}${join[0]} Используй ${base}.`,`${uz}${join[1]} ${base} ni ishlat.`),
+      stemOf(base)+'고',[stemOf(base)+'지만',stemOf(base)+'다']);
+  });
 });
 
 const leisure = [
@@ -601,7 +613,7 @@ topic(8,'demonstrative-noun','이 · 그 · 저 + N',pair('«Этот» и «т�
     '사과를 먹어요.','김밥을 먹어요.','자전거를 타요.','피아노를 쳐요.',
     '모자를 사요.','책을 읽어요.','사전을 봐요.','우산을 사요.'];
   drill(rows, (sentence,add,i) => add(`___ ${sentence}`,distanceCues[i%3],forms[i%3],forms));
-  type('어제 영화를 봤어요. ___ 영화가 재미있었어요.',pair('Укажи фильм, который уже упоминался.','Oldin tilga olingan filmni ko‘rsat.'),'그');
+  type('어제 영화를 봤어요. ___ 영화가 재미있었어요.',pair('재미있었어요 — было интересно. Укажи фильм, который уже упоминался.','재미있었어요 — qiziqarli edi. Oldin tilga olingan filmni ko‘rsat.'),'그');
   pick('월요일에 사전을 샀어요. ___ 사전이 좋아요.',pair('Речь о словаре из первой фразы.','Birinchi gapda aytilgan lug‘at nazarda tutilgan.'),'그',forms);
 });
 

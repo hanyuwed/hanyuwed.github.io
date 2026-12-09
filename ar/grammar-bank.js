@@ -188,8 +188,8 @@ topic(2,'possession','ضَمَائِرُ الْمِلْكِيَّةِ',pair('М�
         const expected = generated[index];
         if (index===1||index===2||i%2===0) pick((f?'هَذِهِ ':'هَذَا ')+'___.',cue,expected,
           [generated[(index+1)%5],generated[(index+4)%5],generated[(index+2)%5]]);
-        else type('___  ‹ '+word+' ›',pair(cue[0]+' Используй именительный падеж.',
-          cue[1]+' Bosh kelishikni ishlat.'),expected);
+        else type('___  ‹ '+word+' ›',cue,[expected,...['َ','ِ'].map(mark=>
+          expected.replace('ُه',mark+'ه').replace(/ِهُ$/u,'ِهِ'))]);
       }
     });
 });
@@ -241,8 +241,8 @@ topic(3,'idafa','الإِضَافَةُ',pair('Идафа: «директор ш
     pick('___',pair('Выбери правильное сочетание: «'+ru+'».','To‘g‘ri birikmani tanla: «'+uz+'».'),head+' '+tail,
       [def(first,'ُ')+' '+tail, n(first)+' '+tail, tail+' '+head]);
     if (i%2) type(head+' ___',pair('«'+ru+'». Напиши второе слово с артиклем.','«'+uz+'». Ikkinchi so‘zni artikl bilan yoz.'),tail);
-    else type('___ '+tail,pair('«'+ru+'». Напиши первое слово в именительном падеже без артикля и танвина.',
-      '«'+uz+'». Birinchi so‘zni bosh kelishikda, artikl va tanvinsiz yoz.'),head);
+    else type('___ '+tail,pair('«'+ru+'». Напиши первое слово без артикля и танвина.',
+      '«'+uz+'». Birinchi so‘zni artikl va tanvinsiz yoz.'),[head,caseEnd(first,'َ'),caseEnd(first,'ِ')]);
   });
 });
 
@@ -559,7 +559,7 @@ topic(9,'numbers','الْعَدَدُ وَالْمَعْدُودُ',pair('Чис
       number+' ta quti. عُلْبَةٌ birlikda muannas.'),f,[m,numeral[(i+1)%8][1]]);
     const word=i%2?tickets:bottles;
     type('___ '+word,pair('Напиши число '+number+' словом: '+(i%2?'билеты':'бутылки')+'.',
-      number+' sonini harflar bilan yoz: '+(i%2?'chiptalar':'butilkalar')+'.'),f);
+      number+' sonini harflar bilan yoz: '+(i%2?'chiptalar':'butilkalar')+'.'),uncase(f));
   });
 });
 
