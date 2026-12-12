@@ -11,7 +11,8 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.cg :is(.choices, .cg-formats) .btn[aria-pressed="true"], .cg .cg-nav .primary, .cg .cg-actions .primary {
+.cg :is(.choices, .cg-formats) .btn[aria-pressed="true"], .cg .cg-nav .primary, .cg .cg-actions .primary,
+:is(#chineseGrammar, #koGrammar) .cg .cg-formats .btn[aria-pressed="true"] {
   background: var(--green);
   color: white;
 }
@@ -42,6 +43,15 @@
   font: inherit;
   background: var(--paper);
 }
+.cg .cg-topic-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+.cg .cg-topic-controls p { margin: 0; }
 .cg .cg-quota input { max-width: 7rem; }
 .cg .cg-checked { outline: 2px solid var(--green); outline-offset: -2px; background: var(--soft); }
 .cg .grammar-topics > .tile { padding-inline: 16px; }

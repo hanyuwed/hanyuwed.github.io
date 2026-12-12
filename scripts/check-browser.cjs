@@ -693,7 +693,19 @@ async function chineseGrammar(context,base) {
   const page=await context.newPage();
   const action=(name,value)=>grammarAction(page,name,value);
   await page.goto(base+'chinese.html#grammar');
+  assert.equal(await action('toggle-all-topics').count(),0);
+  const topicCount=await action('topic').count();
   await action('mode','mixed').click();
+  const bulkSelect=action('toggle-all-topics');
+  await page.locator('#cg-search').fill('5');
+  await bulkSelect.click();
+  assert.equal(await bulkSelect.innerText(),'Снять выбор');
+  assert.equal(await page.locator('.cg-selection p').innerText(),'Тем выбрано: '+topicCount);
+  await page.reload();
+  assert.equal(await page.locator('[data-cg-action=topic][aria-pressed=true]').count(),topicCount);
+  await bulkSelect.click();
+  assert.equal(await bulkSelect.innerText(),'Выбрать все');
+  assert.ok(await action('setup').isDisabled());
   for(const id of ['shi','ma','ye']) await action('topic',id).click();
   await page.locator('#cg-search').fill('5');
   await action('topic','dates').click();
@@ -703,6 +715,18 @@ async function chineseGrammar(context,base) {
   assert.equal(await total.innerText(),'24');
   await action('format','write').click();
   assert.equal(await total.innerText(),'16');
+  const formatStyle=value=>action('format',value).evaluate(el=>({
+    pressed:el.getAttribute('aria-pressed'),
+    background:getComputedStyle(el).backgroundColor,
+    color:getComputedStyle(el).color,
+  }));
+  const active=await formatStyle('pick');
+  const inactive=await formatStyle('write');
+  assert.equal(active.pressed,'true');
+  assert.equal(inactive.pressed,'false');
+  assert.notEqual(active.background,inactive.background);
+  assert.notEqual(active.color,inactive.color);
+  assert.deepEqual(active,await formatStyle('build'));
   await action('format','pick').click();
   assert.equal(await total.innerText(),'8');
   await action('format','build').click();

@@ -70,6 +70,8 @@ const strings = {
   placeholder: ['Название или номер юнита', 'Mavzu yoki dars raqami'],
   noTopics: ['По этому запросу тем нет.', 'Bu so‘rov bo‘yicha mavzu topilmadi.'],
   pickTopics: ['Отметь темы и выбери форматы.', 'Mavzularni belgila va mashq turlarini tanla.'],
+  selectAll: ['Выбрать все', 'Barchasini tanlash'],
+  clearSelection: ['Снять выбор', 'Tanlovni bekor qilish'],
   chooseFormats: ['Выбрать форматы', 'Mashq turlarini tanlash'],
   setup: ['Форматы тренировки', 'Mashq turlari'],
   quota: ['Заданий на каждую тему в каждом формате', 'Har bir mavzu va mashq turi uchun topshiriqlar soni'],
@@ -204,7 +206,8 @@ export function createCourseGrammar({
       '</div>' + (run ? '<div class="bar">' + action('resume', run.done ? 'openResult' : 'resume') + '</div>' : '') +
       '<label class="cg-search">' + label('search') + '<input id="cg-search" type="search" placeholder="' +
       label('placeholder') + '" value="' + escape(query) + '"></label>' +
-      (mode === 'mixed' ? '<p class="section-note">' + label('pickTopics') + '</p>' : '') +
+      (mode === 'mixed' ? '<div class="cg-topic-controls"><p class="section-note">' + label('pickTopics') + '</p>' +
+        action('toggle-all-topics', selected.size === grammarTopics.length ? 'clearSelection' : 'selectAll') + '</div>' : '') +
       '<div id="cg-topic-results">' + renderTopicResults() + '</div>' +
       (mode === 'mixed' ? '<div class="cg-selection">' +
         '<p aria-live="polite">' + escape(t('Тем выбрано: ' + ids().length, 'Tanlangan mavzular: ' + ids().length)) + '</p>' +
@@ -545,6 +548,12 @@ export function createCourseGrammar({
           else selected.add(value);
           update('[data-cg-action="topic"][data-value="' + value + '"]');
         }
+        break;
+      case 'toggle-all-topics':
+        if (mode !== 'mixed') break;
+        if (selected.size === grammarTopics.length) selected.clear();
+        else selected = new Set(topicsById.keys());
+        update('[data-cg-action="toggle-all-topics"]');
         break;
       case 'setup':
         if (selected.size) setScreen('setup');
