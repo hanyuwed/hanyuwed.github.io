@@ -30,9 +30,9 @@
 }
 .cg button:disabled { opacity: .48; cursor: default; }
 .cg :is(.cg-modes, .cg-formats) { width: fit-content; max-width: 100%; margin-bottom: 16px; }
-.cg .grammar-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 10px; margin-bottom: 14px; }
-.cg .grammar-filters label, .cg .cg-quota { display: grid; gap: 5px; }
-.cg .grammar-filters :is(select, input), .cg .cg-quota input, .cg input.grammar-answer {
+.cg .cg-search { margin-bottom: 14px; }
+.cg :is(.cg-search, .cg-quota) { display: grid; gap: 5px; }
+.cg .cg-search input, .cg .cg-quota input, .cg input.grammar-answer {
   min-height: 44px;
   padding: 8px 12px;
   border: 1px solid var(--line);

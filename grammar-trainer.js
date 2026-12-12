@@ -66,7 +66,7 @@ const statuses = ['first', 'fixed', 'wrong', 'skip'];
 const strings = {
   single: ['Одна тема', 'Bitta mavzu'], mixed: ['Несколько тем', 'Bir nechta mavzu'],
   pick: ['Выбери', 'Tanla'], build: ['Собери', 'Tuz'], write: ['Напиши', 'Yoz'],
-  allUnits: ['Все юниты', 'Barcha darslar'], unit: ['Юнит', 'Dars'], search: ['Поиск темы', 'Mavzuni qidirish'],
+  search: ['Поиск темы', 'Mavzuni qidirish'],
   placeholder: ['Название или номер юнита', 'Mavzu yoki dars raqami'],
   noTopics: ['По этому запросу тем нет.', 'Bu so‘rov bo‘yicha mavzu topilmadi.'],
   pickTopics: ['Отметь темы и выбери форматы.', 'Mavzularni belgila va mashq turlarini tanla.'],
@@ -127,7 +127,6 @@ export function createCourseGrammar({
   let screen = saved !== legacy && (saved.screen === 'setup' || run && ['task', 'review'].includes(saved.screen))
     ? saved.screen : 'topics';
   let mode = saved.mode === 'mixed' ? 'mixed' : 'single';
-  let unit = unitInfo.some(item => item.id === saved.unit) ? saved.unit : 0;
   let query = '';
   let selected = new Set(restoreIds(saved.selected ?? saved.mixed));
   let single = topicsById.has(saved.single) ? saved.single : '';
@@ -141,7 +140,7 @@ export function createCourseGrammar({
   const unitName = id => t('Юнит ' + id, id + '-dars');
   const language = pair => escape(t(...pair));
   const persist = () => HanyuCourse.writeStored(key, {
-    screen, mode, unit, selected: [...selected], single, chosen: [...chosen], quota, run,
+    screen, mode, selected: [...selected], single, chosen: [...chosen], quota, run,
   });
   const ids = () => grammarTopics.filter(topic => selected.has(topic.id)).map(topic => topic.id);
   const activeFormats = () => formats.filter(format => chosen.has(format));
@@ -168,18 +167,17 @@ export function createCourseGrammar({
     }
   }
 
-  function listTopics() {
+  function renderTopicResults() {
     const q = normalizeAnswer(query).toLowerCase().replace(/[№#]/gu, '');
     const number = q.match(/^(?:(?:юнит|урок|unit|yunit|dars))?0*(\d+)(?:-?(?:урок|dars|课))?$/u);
+    const unit = number ? Number(number[1]) : null;
     const matches = grammarTopics.filter(topic => {
-      if (unit && topic.unit !== unit) return false;
-      if (number) return topic.unit === Number(number[1]);
+      if (unit !== null) return topic.unit === unit;
       const info = unitInfo.find(lesson => lesson.id === topic.unit) ?? {};
       return !q || [...topic.title, topic.term, info.title, info.uz]
         .some(value => value && normalizeAnswer(value).toLowerCase().includes(q));
     });
-    if (!matches.length) return '<p class="section-note">' + label('noTopics') + '</p>';
-    return matches.map(topic => {
+    const cards = matches.map(topic => {
       const checked = mode === 'mixed' && selected.has(topic.id);
       const count = formats.reduce((sum, format) => sum + available(topic.id, format).length, 0);
       return button('topic', '<span class="cg-topic-text"><small class="meta">' + escape(unitName(topic.unit)) + '</small><strong>' +
@@ -188,6 +186,9 @@ export function createCourseGrammar({
       { value: topic.id, cls: 'tile ' + (checked ? 'cg-checked' : ''),
         attrs: mode === 'mixed' ? 'aria-pressed="' + checked + '"' : '' });
     }).join('');
+    const words = unit === null ? null : matches.find(topic => topic.words?.length)?.words;
+    return glossaryBox(words) + '<div class="grammar-topics tile-grid" id="cg-topics">' +
+      (cards || '<p class="section-note">' + label('noTopics') + '</p>') + '</div>';
   }
 
   function glossaryBox(words) {
@@ -198,17 +199,13 @@ export function createCourseGrammar({
   }
 
   function renderTopics() {
-    const choices = [[0, tr('allUnits')], ...unitInfo.map(item => [item.id, unitName(item.id)])];
     return '<div data-screen-heading tabindex="-1" class="choices cg-modes" role="group" aria-label="' + label('theme') + '">' +
       ['single', 'mixed'].map(value => action('mode', value, { value, attrs: 'aria-pressed="' + (mode === value) + '"' })).join('') +
       '</div>' + (run ? '<div class="bar">' + action('resume', run.done ? 'openResult' : 'resume') + '</div>' : '') +
-      '<div class="grammar-filters"><label>' + label('unit') + '<select id="cg-unit">' +
-      choices.map(([id, text]) => '<option value="' + id + '"' + (id === unit ? ' selected' : '') + '>' +
-        escape(text) + '</option>').join('') + '</select></label><label>' + label('search') +
-      '<input id="cg-search" type="search" placeholder="' + label('placeholder') + '" value="' +
-      escape(query) + '"></label></div>' + (mode === 'mixed' ? '<p class="section-note">' + label('pickTopics') + '</p>' : '') +
-      glossaryBox(grammarTopics.find(topic => topic.unit === unit && topic.words)?.words) +
-      '<div class="grammar-topics tile-grid" id="cg-topics">' + listTopics() + '</div>' +
+      '<label class="cg-search">' + label('search') + '<input id="cg-search" type="search" placeholder="' +
+      label('placeholder') + '" value="' + escape(query) + '"></label>' +
+      (mode === 'mixed' ? '<p class="section-note">' + label('pickTopics') + '</p>' : '') +
+      '<div id="cg-topic-results">' + renderTopicResults() + '</div>' +
       (mode === 'mixed' ? '<div class="cg-selection">' +
         '<p aria-live="polite">' + escape(t('Тем выбрано: ' + ids().length, 'Tanlangan mavzular: ' + ids().length)) + '</p>' +
         action('setup', 'chooseFormats', { cls: 'primary', attrs: ids().length ? '' : 'disabled' }) + '</div>' : '');
@@ -598,17 +595,11 @@ export function createCourseGrammar({
     }
   });
 
-  root.addEventListener('change', event => {
-    if (event.target.id === 'cg-unit') {
-      unit = Number(event.target.value);
-      update('#cg-unit');
-    }
-  });
   root.addEventListener('input', event => {
     const input = event.target;
     if (input.id === 'cg-search') {
       query = input.value;
-      root.querySelector('#cg-topics').innerHTML = listTopics();
+      root.querySelector('#cg-topic-results').innerHTML = renderTopicResults();
     } else if (input.id === 'cg-quota') {
       quota = input.value;
       persist();

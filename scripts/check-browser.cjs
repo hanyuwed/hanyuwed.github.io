@@ -211,11 +211,12 @@ async function singleGrammar(page,course,topic){
 async function mixedGrammar(page,first,second,units) {
   const action=(name,value)=>grammarAction(page,name,value);
   await action('mode','mixed').click();
-  await page.locator('#cg-search').fill('юнит '+units[0]);
+  assert.equal(await page.locator('#cg-unit').count(),0);
+  const search=page.locator('#cg-search');
+  await search.fill('юнит '+units[0]);
   assert.equal(await action('topic').count(),first.count);
   await action('topic',first.id).click();
-  await page.locator('#cg-search').clear();
-  await page.locator('#cg-unit').selectOption(String(units[1]));
+  await search.fill(String(units[1]));
   await action('topic',second).click();
   assert.equal(await page.locator('.cg-selection p').innerText(),'Тем выбрано: 2');
   await action('setup').click();
@@ -232,7 +233,7 @@ async function mixedGrammar(page,first,second,units) {
   assert.match(await page.locator('.cg-progress').textContent(),new RegExp('Юнит ('+units.join('|')+') ·'));
   await action('topics').click();
   await action('mode','single').click();
-  await page.locator('#cg-unit').selectOption('1');
+  await search.fill('1');
 }
 
 async function koreanGrammar(context,base) {
