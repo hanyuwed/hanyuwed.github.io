@@ -1,4 +1,4 @@
-import { createCourseGrammar, normalizeSpaced } from '../grammar-trainer.js';
+import { createCourseGrammar, normalizeSpaced } from '../grammar-trainer.js?v=73';
 import { createFrenchBank } from './grammar-formats.js';
 
 const TOPICS = {

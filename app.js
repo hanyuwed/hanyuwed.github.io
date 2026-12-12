@@ -1,6 +1,6 @@
 import {words,selectWords,shuffled,restoreUnits} from './data.js?v=2';
 import {createPronunciationPlayer} from './audio-player.js?v=4';
-import {createChineseGrammar} from './chinese-grammar-formats.js';
+import {createChineseGrammar} from './chinese-grammar-formats.js?v=73';
 import {createPinyinPractice} from './pinyin-practice.js?v=6';
 const $=id=>document.getElementById(id), key='hanyu-progress-v1';
 const {languageKey, readLanguage, readText, readStored, writeText, writeStored, rankedDictionary, normalizeSearch} = HanyuCourse;

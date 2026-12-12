@@ -1,6 +1,6 @@
 const BASE=new URL(self.registration.scope);
 const CACHE_PREFIX=`hanyuwed:${BASE.pathname}:`;
-const CACHE=CACHE_PREFIX+'v72';
+const CACHE=CACHE_PREFIX+'v73';
 const MEDIA_CACHE='hanyuwed-media:'+BASE.pathname;
 const assetUrl=path=>new URL(path,BASE).href;
 const PAGES=new Map([
@@ -16,19 +16,19 @@ const ASSETS=[
   'previous-tasks.js','revised.js','ja/revised.js','ko/revised.js','fr/revised.js','ar/revised.js',
   'legal.html','legal.css','legal.css?v=2','legal.js',
   './','index.html','chinese.html','courses.css','courses.js?v=5','course-common.js?v=4','ui.css?v=7','guided-learning.js?v=1',
-  'style.css','style.css?v=6','dictionary.css?v=2','course-audio.css','course-audio.js?v=2','data.js?v=2','uz-words.js?v=1','app.js?v=14','audio-player.js?v=4','pinyin-practice.js?v=6',
+  'style.css','style.css?v=6','dictionary.css?v=2','course-audio.css','course-audio.js?v=2','data.js?v=2','uz-words.js?v=1','app.js?v=15','audio-player.js?v=4','pinyin-practice.js?v=6',
   'manifest.webmanifest','icon.svg?v=2','icon-192.png?v=2','icon-512.png?v=2','apple-touch-icon.png?v=2',
-  'grammar-practice.js','grammar-practice.css','grammar-trainer.js','grammar-trainer.css','grammar-brief.js','grammar-diff.js',
-  'chinese-grammar-formats.js','chinese-grammar-topics.js','chinese-grammar-early.js','chinese-grammar-middle.js','chinese-grammar-late.js',
-  'ar/grammar-formats.js','ar/grammar-mix-bank.js','ko/grammar-formats.js','ko/grammar-mix-bank.js','ja/grammar-formats.js','ja/grammar-mix-bank.js',
+  'grammar-practice.js','grammar-practice.css','grammar-trainer.js?v=73','grammar-trainer.css?v=73','grammar-brief.js','grammar-diff.js',
+  'chinese-grammar-formats.js?v=73','chinese-grammar-topics.js','chinese-grammar-early.js','chinese-grammar-middle.js','chinese-grammar-late.js',
+  'ar/grammar-formats.js?v=73','ar/grammar-mix-bank.js','ko/grammar-formats.js?v=73','ko/grammar-mix-bank.js','ja/grammar-formats.js?v=73','ja/grammar-mix-bank.js',
   'grammar-from-course.js','fr/grammar-formats.js',
   'chinese-grammar.js?v=1','chinese-grammar-bank.js?v=1','chinese-grammar.css',
-  'fr/','fr/index.html','fr/styles.css?v=10','fr/course-data.js','fr/grammar.js?v=3','fr/answers.js?v=3','fr/app.js?v=21','fr/audio-index.js?v=2',
+  'fr/','fr/index.html','fr/styles.css?v=10','fr/course-data.js','fr/grammar.js?v=3','fr/answers.js?v=3','fr/app.js?v=22','fr/audio-index.js?v=2',
   'fr/card-usage.js',
   'fr/curriculum.js','fr/grammar-supplement.js','fr/grammar-guidance.js','fr/unit-grammar.js?v=5','fr/book-lexicon.js','fr/lesson-audio.js?v=3',
-  'ko/','ko/index.html','ko/styles.css','ko/styles.css?v=4','ko/course.css','ko/data.js?v=3','ko/answers.js?v=4','ko/app.js?v=18','ko/card-examples.js?v=1','ko/card-example-note.js?v=1','ko/card-example-translations.js?v=1','ko/audio-index.js?v=2','ko/grammar.js?v=1','ko/grammar-bank.js?v=1',
-  'vocabulary-course.js?v=4','chinese-grammar.css?v=2','ja/','ja/index.html','ja/app.js?v=3','ja/card-example-note.js?v=1','ja/card-example-translations.js?v=1','ja/card-example-translations-a.js?v=1','ja/card-example-translations-b.js?v=1','ja/styles.css?v=1','ja/kana.js','ja/card-examples.js?v=3','ja/data.js?v=1','ja/answers.js?v=1','ja/grammar.js?v=1','ja/grammar-bank.js?v=1','ja/grammar-exercises.js?v=1','ja/audio-index.js',
-  'ar/','ar/index.html','ar/styles.css?v=7','ar/data.js?v=2','ar/answers.js?v=2','ar/app.js?v=19','ar/card-example-translations.js?v=1','ar/card-example-usage.js?v=1','ar/card-examples.js?v=2','ar/speech-data.js?v=1',
+  'ko/','ko/index.html','ko/styles.css','ko/styles.css?v=4','ko/course.css','ko/data.js?v=3','ko/answers.js?v=4','ko/app.js?v=19','ko/card-examples.js?v=1','ko/card-example-note.js?v=1','ko/card-example-translations.js?v=1','ko/audio-index.js?v=2','ko/grammar.js?v=1','ko/grammar-bank.js?v=1',
+  'vocabulary-course.js?v=4','chinese-grammar.css?v=2','ja/','ja/index.html','ja/app.js?v=4','ja/card-example-note.js?v=1','ja/card-example-translations.js?v=1','ja/card-example-translations-a.js?v=1','ja/card-example-translations-b.js?v=1','ja/styles.css?v=1','ja/kana.js','ja/card-examples.js?v=3','ja/data.js?v=1','ja/answers.js?v=1','ja/grammar.js?v=1','ja/grammar-bank.js?v=1','ja/grammar-exercises.js?v=1','ja/audio-index.js',
+  'ar/','ar/index.html','ar/styles.css?v=7','ar/data.js?v=2','ar/answers.js?v=2','ar/app.js?v=20','ar/card-example-translations.js?v=1','ar/card-example-usage.js?v=1','ar/card-examples.js?v=2','ar/speech-data.js?v=1',
   'ar/grammar.js?v=2','ar/grammar-bank.js?v=2',
   'it/','it/index.html','it/styles.css?v=3','it/course-data.js?v=2','it/grammar-bank.js','it/dictation-data.js','it/answers.js','it/audio-index.js?v=2','it/learning.js?v=2','it/app.js?v=17',
   'es/','es/index.html','es/styles.css?v=2','es/course-data.js','es/grammar.js?v=3','es/answers.js','es/audio-index.js?v=2','es/app.js?v=14',
@@ -36,7 +36,7 @@ const ASSETS=[
 const SHELL_ASSETS=new Set(ASSETS);
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(CACHE);
-  await cache.addAll(ASSETS);
+  await cache.addAll(ASSETS.map(url=>new Request(url,{cache:'reload'})));
   await self.skipWaiting();
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
@@ -102,7 +102,7 @@ async function shellResponse(event, url, page) {
   const controller=new AbortController();
   const timeout=cached && setTimeout(()=>controller.abort(),4000);
   try {
-    const response=await fetch(request,{signal:controller.signal});
+    const response=await fetch(request,{cache:'no-cache',signal:controller.signal});
     if(response.status===429 || response.status>=500) {
       if(cached) return cached;
       if(page) return unavailable();

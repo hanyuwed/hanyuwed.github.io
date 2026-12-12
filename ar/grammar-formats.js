@@ -1,5 +1,5 @@
 // revision-5
-import { createCourseGrammar } from '../grammar-trainer.js';
+import { createCourseGrammar } from '../grammar-trainer.js?v=73';
 import { units } from './data.js?v=2';
 import {topics as grammarTopics} from './revised.js';
 import { arabic, previousBank } from './grammar-mix-bank.js';

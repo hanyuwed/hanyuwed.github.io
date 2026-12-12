@@ -1,5 +1,5 @@
 // revision-5
-import { createCourseGrammar, normalizeSpaced } from '../grammar-trainer.js';
+import { createCourseGrammar, normalizeSpaced } from '../grammar-trainer.js?v=73';
 import { units } from './data.js?v=3';
 import {topics as grammarTopics} from './revised.js';
 import { korean, previousBank } from './grammar-mix-bank.js';

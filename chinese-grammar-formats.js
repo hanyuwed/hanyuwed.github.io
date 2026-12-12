@@ -1,5 +1,5 @@
 // revision-5
-import { createCourseGrammar } from './grammar-trainer.js';
+import { createCourseGrammar } from './grammar-trainer.js?v=73';
 import { topics as grammarTopics } from './revised.js';
 import { early } from './chinese-grammar-early.js';
 import { middle } from './chinese-grammar-middle.js';
