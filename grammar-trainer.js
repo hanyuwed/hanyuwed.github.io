@@ -179,6 +179,9 @@ export function createCourseGrammar({
       return !q || [...topic.title, topic.term, info.title, info.uz]
         .some(value => value && normalizeAnswer(value).toLowerCase().includes(q));
     });
+    if (mode === 'mixed') {
+      matches.sort((a, b) => Number(selected.has(b.id)) - Number(selected.has(a.id)));
+    }
     const cards = matches.map(topic => {
       const checked = mode === 'mixed' && selected.has(topic.id);
       const count = formats.reduce((sum, format) => sum + available(topic.id, format).length, 0);
