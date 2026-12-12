@@ -116,22 +116,13 @@ async function japanese(context,base) {
   await page.waitForFunction(()=>!document.getElementById('check').disabled);
   await page.locator('[data-language=ru]').click();
   await page.locator('[data-view=grammar]').click();
-  await page.locator('#grammar-search').fill('урок 10');
-  assert.equal(await page.locator('[data-grammar=topic]').count(),3);
-  await page.locator('[data-grammar=topic][data-value=existence]').click();
-  await page.locator('[data-grammar=start]').click();
-  assert.ok(Number(await page.locator('.grammar progress').getAttribute('max'))>=20);
-  await page.locator('[data-grammar=option]').getByText('います',{exact:true}).click();
-  assert.match(await page.locator('#grammar-feedback strong').textContent(),/Верно/u);
-  await page.locator('[data-grammar=next]').click();
-  await page.locator('.grammar-keyboard summary').click();
-  for (const key of 'あります') await page.locator('[data-grammar=key][data-value="'+key+'"]').click();
-  await page.locator('[data-grammar=check]').click();
-  assert.match(await page.locator('#grammar-feedback strong').textContent(),/Верно/u);
+  await page.locator('#cg-search').fill('урок 10');
+  assert.equal(await grammarAction(page,'topic').count(),3);
+  await singleGrammar(page,'ja','existence');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await context.setOffline(true);
   await page.reload();
-  await page.locator('#grammar-feedback').waitFor();
+  await page.locator('#cg-feedback').waitFor();
   const cached=await page.evaluate(async url=>{
     const response=await fetch(url,{headers:{Range:'bytes=0-99'}});
     return [response.status,(await response.arrayBuffer()).byteLength];
@@ -140,34 +131,115 @@ async function japanese(context,base) {
   assert.deepEqual(errors,[]);
 }
 
+const grammarAction=(page,command,value)=>page.locator('[data-cg-action="'+command+'"]'+
+  (value===undefined?'':'[data-value="'+value+'"]'));
+
+async function grammarRun(page) {
+  return page.evaluate(()=>{
+    const key=Object.keys(localStorage).find(name=>name.endsWith(':formats-v1'));
+    return JSON.parse(localStorage.getItem(key)).run;
+  });
+}
+
+async function singleGrammar(page,course,topic){
+  const {bank}=await import('../'+(course==='zh'?'':course+'/')+'revised.js');
+  const action=(name,value)=>grammarAction(page,name,value);
+  const next=()=>action('next').click();
+  const feedback=page.locator('#cg-feedback');
+  await action('topic',topic).click();
+  const {queue}=await grammarRun(page);
+  assert.deepEqual(queue.map(q=>q.format),['pick','build','write'].flatMap(f=>Array(8).fill(f)));
+  assert.ok(queue.every(q=>q.topic===topic));
+  assert.equal(await page.locator('.grammar progress').getAttribute('max'),'24');
+  assert.equal(await action('check').count(),0);
+  const options=page.locator('.cg-option bdi');
+  const order=await options.allTextContents();
+  assert.equal(new Set(order).size,4);
+  await action('option',1).click();
+  assert.equal(await feedback.locator(':scope > strong').innerText(),'Неверно');
+  assert.equal(await action('option',1).getAttribute('data-graded'),'wrong');
+  assert.equal(await action('option',0).getAttribute('data-graded'),'right');
+  assert.equal((await grammarRun(page)).index,0);
+  await next();
+  await action('prev').click();
+  assert.deepEqual(await options.allTextContents(),order);
+  assert.equal(await action('option',1).getAttribute('aria-pressed'),'true');
+  await action('option',0).click();
+  assert.equal(await feedback.locator(':scope > strong').innerText(),'Верно');
+  assert.ok(await feedback.locator('.cg-explanation p').first().isVisible());
+  // The target sentence and the correction are distinct for a "find the error" task.
+  const find=queue.findIndex((q,i)=>i>0&&q.format==='pick'&&bank[topic].pick[q.index].find);
+  assert.ok(find>0);
+  for(let i=1;i<=8;i++){
+    await next();
+    if(i===find){
+      const task=bank[topic].pick[queue[i].index];
+      await action('option',2).click();
+      assert.equal(await feedback.locator('.cg-line-target bdi').textContent(),task.options[0]);
+      assert.equal(await feedback.locator('.cg-line-key bdi').textContent(),task.correction);
+    }
+  }
+  const parts=bank[topic].build[queue[8].index].parts;
+  await action('add',0).click();
+  await next();
+  await action('prev').click();
+  assert.deepEqual((await grammarRun(page)).queue[8].assembled,[0]);
+  for(let i=1;i<parts.length;i++) await action('add',i).click();
+  await action('check').click();
+  assert.equal(await feedback.locator(':scope > strong').innerText(),'Верно');
+  for(let i=8;i<16;i++) await next();
+  const answer=bank[topic].write[queue[16].index].answers[0];
+  const input=page.locator('#cg-answer');
+  if(course==='ar') assert.equal(await input.getAttribute('dir'),'rtl');
+  await input.fill(answer);
+  await page.reload();
+  assert.equal(await input.inputValue(),answer);
+  await input.press('Enter');
+  assert.equal(await feedback.locator(':scope > strong').innerText(),'Верно');
+  for(let i=16;i<24;i++) await next();
+  assert.equal(await page.locator('.cg-review-list > li').count(),24);
+  for(const [status,count] of Object.entries({fixed:1,wrong:1,first:2,skip:20})){
+    assert.equal(await page.locator('[data-count="'+status+'"]').textContent(),String(count));
+  }
+  assert.ok(await page.locator('details[data-result=wrong]').evaluate(el=>el.open));
+  assert.ok((await page.locator('details[data-result=fixed]').textContent()).includes(order[queue[0].order.indexOf(1)]));
+  await page.locator('.cg-review-item').nth(16).locator(':scope > summary').click();
+  await action('jump',16).click();
+  assert.equal(await input.inputValue(),answer);
+}
+
+async function mixedGrammar(page,first,second,units) {
+  const action=(name,value)=>grammarAction(page,name,value);
+  await action('mode','mixed').click();
+  await page.locator('#cg-search').fill('юнит '+units[0]);
+  assert.equal(await action('topic').count(),first.count);
+  await action('topic',first.id).click();
+  await page.locator('#cg-search').clear();
+  await page.locator('#cg-unit').selectOption(String(units[1]));
+  await action('topic',second).click();
+  assert.equal(await page.locator('.cg-selection p').innerText(),'Тем выбрано: 2');
+  await action('setup').click();
+  assert.equal(await page.locator('[data-total]').innerText(),'12');
+  await page.locator('#cg-quota').fill('4');
+  await action('launch').click();
+  assert.equal(await page.locator('.grammar progress').getAttribute('max'),'24');
+  const {queue}=await grammarRun(page);
+  for(const topic of [first.id,second]){
+    for(const format of ['pick','build','write']){
+      assert.equal(queue.filter(q=>q.topic===topic&&q.format===format).length,4);
+    }
+  }
+  assert.match(await page.locator('.cg-progress').textContent(),new RegExp('Юнит ('+units.join('|')+') ·'));
+  await action('topics').click();
+  await action('mode','single').click();
+  await page.locator('#cg-unit').selectOption('1');
+}
+
 async function koreanGrammar(context,base) {
   const page=await context.newPage();
-  const action=name=>page.locator('[data-grammar="'+name+'"]');
-  const topic=id=>page.locator('[data-grammar=topic][data-value="'+id+'"]');
   await page.goto(base+'ko/#grammar');
-  await action('mode').filter({hasText:'Перемешанный'}).click();
-  await page.locator('#grammar-search').fill('юнит 5');
-  assert.equal(await action('topic').count(),4);
-  await topic('past-tense').click();
-  await page.locator('#grammar-search').clear();
-  await page.locator('#grammar-unit').selectOption('1');
-  assert.equal(await action('topic').first().getAttribute('data-value'),'past-tense');
-  await topic('greetings').click();
-  await page.locator('#grammar-limit').fill('23');
-  assert.equal(await page.locator('#grammar-selection').innerText(),'Тем выбрано: 2 · Заданий: 23 из 48');
-  await action('start').click();
-  assert.equal(await page.locator('.grammar progress').getAttribute('max'),'23');
-  assert.match(await page.locator('.grammar-quiz-unit').textContent(),/Юнит (1|5) ·/u);
-  await action('topics').click();
-  await action('mode').filter({hasText:'По теме'}).click();
-  await topic('greetings').click();
-  await action('start').click();
-  await action('option').filter({hasText:/^안녕하세요$/u}).click();
-  assert.match(await page.locator('#grammar-feedback strong').textContent(),/Верно/u);
-  await action('next').click();
-  await page.locator('#grammar-answer').fill('안녕하세요');
-  await action('check').click();
-  assert.match(await page.locator('#grammar-feedback strong').textContent(),/Верно/u);
+  await mixedGrammar(page,{id:'past-tense',count:4},'greetings',[5,1]);
+  await singleGrammar(page,'ko','greetings');
 }
 
 async function offlineAudit(context,base){
@@ -179,10 +251,10 @@ async function offlineAudit(context,base){
     const offlineRoutes=[];
     for(const [file,state,field] of [
       ['', '', '.course-list'],['chinese.html','#pinyin','#pinyinPractice button'],['ar','#dictionary','#word-list .dictionary-item'],
-      ['chinese.html','#grammar','#chineseGrammar .tile'],['ar/','#grammar','#grammar-topics .tile'],
-      ['ko/','#practice','#practice-limit-number'],['ko/','#grammar','#grammar-topics .tile'],
-      ['ja/','#dictionary','#word-list .word'],['ja/','#grammar','#grammar-topics .tile'],
-      ['fr/','#practice/context','#practice-amount-number'],
+      ['chinese.html','#grammar','#cg-topics .tile'],['ar/','#grammar','#cg-topics .tile'],
+      ['ko/','#practice','#practice-limit-number'],['ko/','#grammar','#cg-topics .tile'],
+      ['ja/','#dictionary','#word-list .word'],['ja/','#grammar','#cg-topics .tile'],
+      ['fr/','#practice/context','#practice-amount-number'],['fr/','#grammar','#cg-topics .tile'],
       ['it/','#practice','.practice-setup'],['es/','#practice','.practice-setup']
     ]){
       await page.goto(base+file+state);
@@ -206,7 +278,7 @@ async function offlineAudit(context,base){
     failedPath='';
     const missing=await page.goto(base+'no-such-course/');
     assert.equal(missing.status(),404);
-    assert.equal(offlineRoutes.length,12);
+    assert.equal(offlineRoutes.length,13);
   } finally {failedPath='';}
 }
 
@@ -467,7 +539,11 @@ async function guidedLayout(context,base) {
         await tools.getByRole('button',{name:'Barchasini tanlash',exact:true}).waitFor();
         await tools.getByRole('button',{name:'Tanlovni bekor qilish',exact:true}).waitFor();
       }
-      if (/#[^/]*(?:practice|pinyin)/u.test(route)) {
+      if (route==='fr/#practice') {
+        // The direct writing exercise has an amount selector instead of mode tabs.
+        await page.locator('#practice-amount-number').waitFor();
+        await page.locator('[data-action=start-practice]').waitFor();
+      } else if (/#[^/]*(?:practice|pinyin)/u.test(route)) {
         const modes=page.locator('.practice-modes:visible').first();
         await modes.waitFor();
         assert.equal(await modes.locator('[aria-pressed=true], [aria-current=page]').count(),1,route);
@@ -516,41 +592,12 @@ async function arabic(context,base) {
   assert.equal(await page.locator('#card-example').count(),0);
   await flash.click();
   assert.match(await page.locator('#card-example').textContent(),/\p{Script=Arabic}/u);
-  const action=name=>page.locator('[data-grammar="'+name+'"]');
-  const topic=id=>page.locator('[data-grammar=topic][data-value="'+id+'"]');
   await page.goto(base+'ar/#practice');
   await page.getByRole('heading',{name:'Грамматика',level:1}).waitFor();
   assert.equal(new URL(page.url()).hash,'#grammar');
-  assert.equal(await action('topic').count(),24);
-  await page.locator('[data-grammar=mode][data-value=mixed]').click();
-  await page.locator('#grammar-search').fill('юнит 5');
-  assert.equal(await action('topic').count(),2);
-  await topic('housing-location').click();
-  await page.locator('#grammar-search').fill('');
-  await page.locator('#grammar-unit').selectOption('8');
-  assert.equal(await action('topic').first().getAttribute('data-value'),'housing-location');
-  await topic('want').click();
-  await page.locator('#grammar-limit').fill('23');
-  assert.equal(await page.locator('#grammar-selection').innerText(),'Тем выбрано: 2 · Заданий: 23 из 45');
-  await action('start').click();
-  assert.equal(await page.locator('.grammar progress').getAttribute('max'),'23');
-  assert.match(await page.locator('.grammar-quiz-unit').textContent(),/Юнит (5|8) ·/u);
-  await action('topics').click();
-  await page.locator('[data-grammar=mode][data-value=single]').click();
-  await page.locator('#grammar-unit').selectOption('1');
-  await topic('pronouns').click();
-  await action('start').click();
-  await action('option').filter({hasText:'أَنْتِ'}).click();
-  assert.match(await page.locator('#grammar-feedback strong').textContent(),/Верно/u);
-  await action('next').click();
-  await action('option').filter({hasText:'هُوَ'}).click();
-  assert.match(await page.locator('#grammar-feedback').textContent(),/Правильный ответ/u);
-  await action('next').click();
-  await page.locator('#grammar-answer').fill('أنا');
-  await page.reload();
-  assert.equal(await page.locator('#grammar-answer').inputValue(),'أنا');
-  await page.locator('#grammar-answer').press('Enter');
-  assert.match(await page.locator('#grammar-feedback strong').textContent(),/Верно/u);
+  assert.equal(await grammarAction(page,'topic').count(),37);
+  await mixedGrammar(page,{id:'housing-location',count:2},'want',[6,9]);
+  await singleGrammar(page,'ar','pronouns');
   await page.goto(base+'ar/#dictionary');
   await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
   for (const [id, label] of [
@@ -643,32 +690,42 @@ async function chinese(context,base) {
 
 async function chineseGrammar(context,base) {
   const page=await context.newPage();
-  const action=name=>page.locator('[data-grammar="'+name+'"]');
-  const topic=id=>page.locator('[data-grammar=topic][data-value="'+id+'"]');
-  const limit=page.locator('#grammar-limit');
+  const action=(name,value)=>grammarAction(page,name,value);
   await page.goto(base+'chinese.html#grammar');
-  await action('mode').filter({hasText:'Перемешанный'}).click();
-  await topic('shi').click();
-  await page.locator('#grammar-search').fill('5');
-  assert.equal(await action('topic').first().getAttribute('data-value'),'shi');
-  await topic('dates').click();
+  await action('mode','mixed').click();
+  for(const id of ['shi','ma','ye']) await action('topic',id).click();
+  await page.locator('#cg-search').fill('5');
+  await action('topic','dates').click();
+  await action('setup').click();
+  const limit=page.locator('#cg-quota');
+  const total=page.locator('[data-total]');
+  assert.equal(await total.innerText(),'24');
+  await action('format','write').click();
+  assert.equal(await total.innerText(),'16');
+  await action('format','pick').click();
+  assert.equal(await total.innerText(),'8');
+  await action('format','build').click();
+  assert.ok(await action('launch').isDisabled());
+  for(const format of ['pick','build','write']) await action('format',format).click();
   await limit.fill('0');
-  assert.equal(await action('start').isDisabled(),true);
-  await limit.fill('100');
-  assert.match(await page.locator('#grammar-limit-message').innerText(),/48/);
-  await limit.fill('23');
-  await action('start').click();
-  assert.equal(await page.locator('.grammar progress').getAttribute('max'),'23');
-
+  assert.ok(await action('launch').isDisabled());
+  await limit.fill('9');
+  assert.ok(await action('launch').isDisabled());
+  assert.equal(await page.locator('.grammar-error li').count(),12);
+  await action('use-limit',8).click();
+  assert.equal(await total.innerText(),'96');
+  await limit.fill('2');
+  await action('launch').click();
+  const run=await grammarRun(page);
+  assert.equal(run.queue.length,24);
+  assert.equal(new Set(run.queue.map(q=>[q.topic,q.format,q.index].join(':'))).size,24);
   await page.reload();
-  assert.equal(await page.locator('.grammar progress').getAttribute('max'),'23');
+  assert.equal(await page.locator('.grammar progress').getAttribute('max'),'24');
+  assert.deepEqual(await grammarRun(page),run);
   await action('topics').click();
-  await action('mode').filter({hasText:'По теме'}).click();
-  await page.locator('#grammar-search').fill('4');
-  await topic('numbers-small').click();
-  await action('start').click();
-  await action('skip').click();
-  assert.match(await page.locator('#grammar-feedback .grammar-hanzi').textContent(),/十/u);
+  await action('mode','single').click();
+  await page.locator('#cg-search').fill('4');
+  await singleGrammar(page,'zh','numbers-small');
 }
 
 async function french(context,base) {
@@ -687,6 +744,8 @@ async function french(context,base) {
   assert.equal(await page.locator('#check').isDisabled(),true);
   await page.locator('[data-action=dictation-audio]').click();
   await page.waitForFunction(()=>!document.querySelector('#check').disabled);
+  await page.goto(base+'fr/#grammar');
+  await singleGrammar(page,'fr','Se présenter');
 }
 
 async function italianOffline(context,base) {

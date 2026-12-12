@@ -2,7 +2,7 @@ import { startVocabularyCourse } from '../vocabulary-course.js?v=4';
 import { entries, units } from './data.js?v=1';
 import { evaluate, forSearch, spellingTask } from './answers.js?v=1';
 import { JA_AUDIO } from './audio-index.js';
-import { createGrammar } from './grammar.js?v=1';
+import { createGrammar } from './grammar-formats.js';
 import { cardExampleNote } from './card-example-note.js?v=1';
 
 startVocabularyCourse({

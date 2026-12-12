@@ -1,4 +1,5 @@
-'use strict';
+import { createCourseGrammar, normalizeSpaced } from '../grammar-trainer.js';
+import { createFrenchBank } from './grammar-formats.js';
 
 const TOPICS = {
   dialogue:['Rencontres et voyages','Знакомство и поездки','Tanishuv va sayohat'],
@@ -902,6 +903,14 @@ function renderHints() {
     '</summary><div class="stack">'+examples+'</div>'+'</details>';
 }
 
+const frenchTraining = createCourseGrammar({
+  ...createFrenchBank(FR_UNIT_EXERCISES, FR_GRAMMAR_GROUPS),
+  root:main, rerender:render, t, storageKey:PREFIX+'grammar', lang:'fr', separator:' ', normalize:normalizeSpaced,
+  unitInfo:FR_DOSSIERS.map(([,title,uz],i)=>({id:i+1,title,uz})),
+});
+
+// The grammar tab and the existing #practice links share the same navigation item.
+// Keep verb, translation and context exercises available at their original URLs.
 function render() {
   document.documentElement.lang = lang;
   document.title = t('LingUWED — Карточки французского', 'LingUWED — Fransuz tili kartochkalari');
@@ -909,7 +918,9 @@ function render() {
   const headings = {
     topics:[HanyuCourse.labels.units,['Можно повторять одну тему или смешать несколько.','Bir yoki bir nechta mavzuni takrorlash mumkin.']],
     cards:[VIEWS.cards,[selectionSummary(),selectionSummary()]],
-    grammar:[VIEWS.grammar,['Введи ответ и проверь себя.','Javobni yozib, tekshir.']],
+    grammar:mode==='units'
+      ? [VIEWS.grammar,['Выбери одну или несколько тем.','Bitta yoki bir nechta mavzuni tanla.']]
+      : [['Практика','Mashqlar'],['Введи ответ и проверь себя.','Javobni yozib, tekshir.']],
     dictation:[VIEWS.dictation,['Слушай и записывай по-французски.','Tinglang va fransuzcha yozing.']],
     dictionary:[VIEWS.dictionary,['Французский, русский и узбекский.','Fransuz, rus va o‘zbek tillarida.']]
   };
@@ -930,7 +941,7 @@ function render() {
   main.innerHTML = ({
     topics:topicsPage,
     cards:cardsPage,
-    grammar:practicePage, dictation:practicePage,
+    grammar:mode==='units' ? frenchTraining.render : practicePage, dictation:practicePage,
     dictionary:dictionaryPage
   })[view]();
   if (view==='dictionary') $('word-list').innerHTML = dictionaryResults();
